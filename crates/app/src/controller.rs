@@ -1,0 +1,1069 @@
+//! Glue between the pure `strict90-core` engine, the platform layer and the Slint UI.
+//!
+//! The UI is purely declarative: this controller owns all state, handles every
+//! intent coming from `AppState.act(...)` and pushes fresh view-models back.
+
+use crate::platform::{self, Platform};
+use crate::*;
+use slint::{Color, ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
+use std::{
+    cell::RefCell,
+    path::PathBuf,
+    rc::Rc,
+    sync::{
+        atomic::{AtomicU32, AtomicU64, Ordering::Relaxed},
+        Arc, Mutex,
+    },
+    time::Duration,
+};
+use strict90_core::{
+    clock::{self, Now},
+    engine::{DayOutcome, Engine, Period},
+    format::{initial, parse_hm, thousands, time_12h},
+    model::*,
+    sensors::{RideTracker, StepDetector},
+    storage,
+};
+
+const TABS: [&str; 5] = ["home", "challenges", "targets", "progress", "profile"];
+const PLANS: [u32; 4] = [30, 60, 90, 0];
+const EXPLORE: [&str; 6] =
+    ["Digital Detox", "Read 30 Books", "Run 5K", "Meditate 10 min", "No Alcohol", "Learn a Language"];
+
+const PRIVACY: &str = "Strict 90 keeps everything on this device. There are no accounts, no servers and no analytics. Step and GPS data is only used to fill today's activity card and is never uploaded.";
+const TERMS: &str = "Strict 90 is a personal habit tracker provided as is. It is not medical advice. Keep moving at a pace that is safe for you.";
+
+/// State shared with the sensor threads.
+#[derive(Default)]
+struct Shared {
+    detector: Mutex<StepDetector>,
+    ride: Mutex<RideTracker>,
+    steps: AtomicU32,
+    /// Bike distance waiting to be added, in millionths of a kilometre.
+    micro_km: AtomicU64,
+}
+
+pub struct Ctrl {
+    ui: slint::Weak<MainWindow>,
+    eng: Engine,
+    plat: Box<dyn Platform>,
+    path: PathBuf,
+    stack: Vec<String>,
+    screen: String,
+    shared: Arc<Shared>,
+    tracking: bool,
+    riding: bool,
+    period: usize,
+    bar_sel: Option<usize>,
+    trend_sel: usize,
+    ch_tab: usize,
+    tg_filter: usize,
+    cl_days: u32,
+    cat: usize,
+    minutes: u32,
+    mood: usize,
+    height_edit: u32,
+    last_fired: Option<(String, u32)>,
+}
+
+fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
+    ModelRc::new(VecModel::from(v))
+}
+
+fn ss(s: impl AsRef<str>) -> SharedString {
+    SharedString::from(s.as_ref())
+}
+
+fn hex(c: &str) -> Color {
+    let v = u32::from_str_radix(c.trim_start_matches('#'), 16).unwrap_or(0x3DCB7A);
+    Color::from_rgb_u8((v >> 16) as u8, (v >> 8) as u8, v as u8)
+}
+
+fn pair(l: &str, v: impl AsRef<str>, s: &str) -> Pair {
+    Pair { label: ss(l), value: ss(v), sub: ss(s) }
+}
+
+pub fn start(ui: &MainWindow) {
+    let plat = platform::current();
+    let path = plat.data_dir().join("state.json");
+    let loaded = storage::load(&path);
+    let screen = if loaded.as_ref().is_some_and(|s| s.onb) { "home" } else { "welcome" };
+    let eng = Engine::new(loaded.unwrap_or_default());
+    let ctrl = Rc::new(RefCell::new(Ctrl {
+        ui: ui.as_weak(),
+        eng,
+        plat,
+        path,
+        stack: vec![],
+        screen: screen.into(),
+        shared: Arc::new(Shared::default()),
+        tracking: false,
+        riding: false,
+        period: 2,
+        bar_sel: None,
+        trend_sel: 13,
+        ch_tab: 0,
+        tg_filter: 0,
+        cl_days: 30,
+        cat: 0,
+        minutes: 540,
+        mood: 1,
+        height_edit: 170,
+        last_fired: None,
+    }));
+
+    {
+        let mut c = ctrl.borrow_mut();
+        let now = clock::now();
+        let _ = c.eng.rollover(&now);
+        c.eng.s.sg = if c.eng.s.sg == 0 { 10000 } else { c.eng.s.sg };
+        c.refresh_all();
+    }
+
+    let st = ui.global::<AppState>();
+    {
+        let c = ctrl.clone();
+        st.on_nav(move |s| c.borrow_mut().nav(&s));
+        let c = ctrl.clone();
+        st.on_back(move || c.borrow_mut().back());
+        let c = ctrl.clone();
+        st.on_tab(move |i| c.borrow_mut().tab(i as usize));
+        let c = ctrl.clone();
+        st.on_act(move |n, i| c.borrow_mut().act(&n, i));
+        let c = ctrl.clone();
+        st.on_trend_select(move |f| c.borrow_mut().trend_select(f));
+        let c = ctrl.clone();
+        st.on_bar_select(move |f| c.borrow_mut().bar_select(f));
+    }
+
+    // One heartbeat per second: countdown, sensor totals, day rollover, reminders.
+    let timer = Timer::default();
+    let c = ctrl.clone();
+    timer.start(TimerMode::Repeated, Duration::from_secs(1), move || c.borrow_mut().tick());
+    // Keep the timer alive for the lifetime of the app.
+    std::mem::forget(timer);
+}
+
+impl Ctrl {
+    // ------------------------------------------------------------------ helpers
+
+    fn with_ui(&self, f: impl FnOnce(&MainWindow)) {
+        if let Some(ui) = self.ui.upgrade() {
+            f(&ui);
+        }
+    }
+
+    fn save(&self) {
+        let _ = storage::save(&self.path, &self.eng.s);
+    }
+
+    fn today(&self) -> clock::Date {
+        clock::now().date
+    }
+
+    fn buzz(&self, ms: u32) {
+        if self.eng.s.hap {
+            self.plat.vibrate(ms);
+        }
+    }
+
+    fn toast(&self, text: &str) {
+        let text = text.to_string();
+        self.with_ui(|ui| {
+            let st = ui.global::<AppState>();
+            st.set_toast(ss(&text));
+            st.set_toast_visible(true);
+        });
+        let weak = self.ui.clone();
+        Timer::single_shot(Duration::from_millis(2200), move || {
+            if let Some(ui) = weak.upgrade() {
+                ui.global::<AppState>().set_toast_visible(false);
+            }
+        });
+    }
+
+    fn burst(&self) {
+        let weak = self.ui.clone();
+        self.with_ui(|ui| ui.global::<AppState>().set_burst(0));
+        let w2 = weak.clone();
+        Timer::single_shot(Duration::from_millis(40), move || {
+            if let Some(ui) = weak.upgrade() {
+                ui.global::<AppState>().set_burst(1);
+            }
+        });
+        Timer::single_shot(Duration::from_millis(2100), move || {
+            if let Some(ui) = w2.upgrade() {
+                ui.global::<AppState>().set_burst(0);
+            }
+        });
+    }
+
+    fn open_sheet(&self, name: &str) {
+        self.with_ui(|ui| ui.global::<AppState>().set_sheet(ss(name)));
+    }
+
+    // --------------------------------------------------------------- navigation
+
+    fn set_screen(&mut self, s: &str) {
+        self.screen = s.into();
+        let idx = TABS.iter().position(|t| *t == s);
+        self.with_ui(|ui| {
+            let st = ui.global::<AppState>();
+            st.set_screen(ss(s));
+            st.set_show_tabs(idx.is_some());
+            if let Some(i) = idx {
+                st.set_tab_index(i as i32);
+            }
+            st.set_sheet(ss(""));
+        });
+    }
+
+    fn nav(&mut self, s: &str) {
+        if s == self.screen {
+            return;
+        }
+        self.stack.push(self.screen.clone());
+        self.set_screen(s);
+        self.refresh_all();
+    }
+
+    fn back(&mut self) {
+        let prev = self.stack.pop().unwrap_or_else(|| "home".into());
+        self.set_screen(&prev);
+        self.refresh_all();
+    }
+
+    fn tab(&mut self, i: usize) {
+        self.stack.clear();
+        self.set_screen(TABS[i.min(4)]);
+        self.refresh_all();
+    }
+
+    // ------------------------------------------------------------------ heartbeat
+
+    fn tick(&mut self) {
+        let now = clock::now();
+        if let Some(out) = self.eng.rollover(&now) {
+            self.after_day(out);
+            self.save();
+            self.refresh_all();
+        }
+        let steps = self.shared.steps.swap(0, Relaxed);
+        let micro = self.shared.micro_km.swap(0, Relaxed);
+        if steps > 0 || micro > 0 {
+            let today = now.date;
+            let mut reached = false;
+            if steps > 0 {
+                reached = self.eng.add_steps(&today, steps);
+            }
+            if micro > 0 {
+                self.eng.activity(&today).bike += micro as f64 / 1_000_000.0;
+            }
+            if reached {
+                self.buzz(60);
+                self.burst();
+                self.toast("Step goal reached 🎉");
+            }
+            self.save();
+            self.refresh_steps();
+        }
+        let left = now.countdown_to_midnight();
+        self.with_ui(|ui| ui.global::<AppState>().set_warn_countdown(ss(&left)));
+        self.check_reminders(&now);
+    }
+
+    fn check_reminders(&mut self, now: &Now) {
+        if !self.eng.s.rem || !self.eng.s.onb {
+            return;
+        }
+        let key = (now.date.iso(), now.minutes_of_day());
+        if self.last_fired.as_ref() == Some(&key) {
+            return;
+        }
+        let due: Vec<String> = self
+            .eng
+            .s
+            .reminders
+            .iter()
+            .filter(|r| r.on && parse_hm(&r.t) == Some(now.minutes_of_day()))
+            .map(|r| r.n.clone())
+            .collect();
+        if due.is_empty() {
+            return;
+        }
+        self.last_fired = Some(key);
+        for n in due {
+            self.plat.notify("Strict 90", &n);
+        }
+        self.buzz(120);
+    }
+
+    fn after_day(&mut self, out: DayOutcome) {
+        match out {
+            DayOutcome::Completed(n) => {
+                self.buzz(80);
+                self.burst();
+                self.toast(&format!("Day {n} complete 🔥"));
+            }
+            DayOutcome::Won(n) => {
+                self.buzz(200);
+                self.burst();
+                let (t, b) = if self.eng.lifetime() {
+                    (format!("{n}-day milestone!"), format!("You have kept every rule for {n} days. Keep the streak alive."))
+                } else {
+                    ("Challenge complete!".to_string(), format!("{n} days, every rule, every day. That is real discipline."))
+                };
+                self.with_ui(|ui| {
+                    let st = ui.global::<AppState>();
+                    st.set_win_title(ss(&t));
+                    st.set_win_body(ss(&b));
+                });
+                self.open_sheet("win");
+            }
+            DayOutcome::StrictReset => {
+                self.buzz(300);
+                self.open_sheet("fail");
+            }
+            DayOutcome::Missed => {
+                self.buzz(150);
+                self.toast("Day missed — streak reset");
+            }
+        }
+    }
+
+    // ----------------------------------------------------------------- selections
+
+    fn trend_select(&mut self, f: f32) {
+        self.trend_sel = ((f * 13.0).round() as i32).clamp(0, 13) as usize;
+        self.refresh_trend();
+    }
+
+    fn bar_select(&mut self, f: f32) {
+        let n = self.eng.scores(self.period_enum()).len();
+        if n == 0 {
+            return;
+        }
+        let i = ((f * n as f32).floor() as i32).clamp(0, n as i32 - 1) as usize;
+        self.bar_sel = Some(i);
+        self.refresh_progress();
+    }
+
+    fn period_enum(&self) -> Period {
+        match self.period {
+            0 => Period::Week,
+            1 => Period::Month,
+            _ => Period::Days90,
+        }
+    }
+
+    // ------------------------------------------------------------------- actions
+
+    fn act(&mut self, name: &str, i: i32) {
+        let idx = i.max(0) as usize;
+        let today = self.today();
+        match name {
+            // sheets
+            "close-sheet" => self.open_sheet(""),
+            "sheet-height" => {
+                self.height_edit = self.eng.s.h;
+                self.open_sheet("height");
+            }
+            "sheet-challenge" => {
+                self.cl_days = 30;
+                self.with_ui(|ui| ui.global::<AppState>().set_f_challenge(ss("")));
+                self.open_sheet("challenge");
+            }
+            "sheet-target" => {
+                self.cat = 0;
+                self.minutes = 540;
+                self.with_ui(|ui| ui.global::<AppState>().set_f_target(ss("")));
+                self.open_sheet("target");
+            }
+            "sheet-reminder" => {
+                self.minutes = 540;
+                self.with_ui(|ui| ui.global::<AppState>().set_f_reminder(ss("")));
+                self.open_sheet("reminder");
+            }
+            "sheet-journal" => {
+                self.mood = 1;
+                self.with_ui(|ui| ui.global::<AppState>().set_f_journal(ss("")));
+                self.open_sheet("journal");
+            }
+            "sheet-profile" => {
+                let n = self.eng.s.name.clone();
+                self.with_ui(|ui| ui.global::<AppState>().set_f_profile(ss(&n)));
+                self.open_sheet("profile");
+            }
+            "sheet-share" => self.open_sheet("share"),
+            "sheet-abandon" => self.open_sheet("abandon"),
+
+            // welcome
+            "plan" => {
+                self.eng.s.plan = PLANS[idx.min(3)];
+            }
+            "strict" => self.eng.s.strict = !self.eng.s.strict,
+            "name-edit" => {}
+            "start" => {
+                let name = self.with_ui_get(|st| st.get_f_name().to_string());
+                self.eng.start_challenge(&name, &clock::now());
+                self.eng.s.demo = false;
+                self.plat.request_notification_permission();
+                self.stack.clear();
+                self.set_screen("home");
+                self.toast("Day 1 — let's go");
+            }
+            "have-account" => self.toast("No account needed — your data stays on this phone"),
+
+            // rules / day
+            "rule-toggle" => {
+                self.eng.toggle_rule(idx);
+                self.buzz(20);
+            }
+            "rule-add" => {
+                let t = self.with_ui_get(|st| st.get_f_rule().to_string());
+                if self.eng.add_rule(&t) {
+                    self.with_ui(|ui| ui.global::<AppState>().set_f_rule(ss("")));
+                } else {
+                    self.toast("Type a rule first");
+                }
+            }
+            "rule-delete" => self.eng.remove_rule(idx),
+            "complete-day" => {
+                if self.eng.all_done() {
+                    let out = self.eng.end_day();
+                    self.after_day(out);
+                }
+            }
+            "demo-end" => {
+                let out = self.eng.end_day();
+                self.after_day(out);
+            }
+
+            // activity
+            "goal-cycle" => self.eng.cycle_step_goal(&today),
+            "track-toggle" => self.toggle_tracking(),
+            "ride-toggle" => self.toggle_ride(),
+            "floor" => {
+                let a = self.eng.activity(&today);
+                a.floors = (a.floors as i32 + i).max(0) as u32;
+            }
+            "height-step" => self.height_edit = (self.height_edit as i32 + i).clamp(100, 230) as u32,
+            "height-save" => {
+                self.eng.s.h = self.height_edit;
+                self.open_sheet("");
+                self.toast("Height saved");
+            }
+
+            // challenges
+            "challenges-tab" => self.ch_tab = idx.min(1),
+            "cl" => self.cl_days = i.max(1) as u32,
+            "challenge-save" => {
+                let t = self.with_ui_get(|st| st.get_f_challenge().to_string());
+                if self.eng.add_challenge(&t, self.cl_days) {
+                    self.open_sheet("");
+                    self.toast("Challenge created");
+                } else {
+                    self.toast("Give it a name");
+                }
+            }
+            "challenge-check" => {
+                if let Some((n, d)) = self.eng.toggle_challenge(idx) {
+                    self.buzz(30);
+                    self.toast(&format!("{n}: day {d}"));
+                }
+            }
+            "explore-join" => {
+                let n = EXPLORE.get(idx).copied().unwrap_or("Challenge");
+                if self.eng.s.challenges.iter().any(|c| c.n == n) {
+                    self.toast("Already joined");
+                } else {
+                    self.eng.join_challenge(n);
+                    self.toast(&format!("Joined {n}"));
+                }
+            }
+
+            // targets
+            "targets-filter" => self.tg_filter = idx.min(2),
+            "cat" => self.cat = idx.min(3),
+            "tm" => self.minutes = ((self.minutes as i32 + i).rem_euclid(1440)) as u32,
+            "target-save" => {
+                let t = self.with_ui_get(|st| st.get_f_target().to_string());
+                if self.eng.add_target(&t, CATEGORIES[self.cat], self.minutes) {
+                    self.open_sheet("");
+                    self.toast("Target added");
+                } else {
+                    self.toast("Give it a name");
+                }
+            }
+            "target-toggle" => {
+                self.eng.toggle_target(idx);
+                self.buzz(20);
+            }
+            "target-delete" => self.eng.remove_target(idx),
+
+            // progress
+            "period" => {
+                self.period = idx.min(2);
+                self.bar_sel = None;
+            }
+            "heat-cell" => {
+                let n = self.eng.heatmap_offset() as usize + idx + 1;
+                let log = &self.eng.s.log;
+                let msg = if n <= log.len() {
+                    if log[n - 1] > 0 { format!("Day {n}: {}%", log[n - 1]) } else { format!("Day {n}: missed") }
+                } else if n == log.len() + 1 {
+                    format!("Day {n}: today")
+                } else {
+                    format!("Day {n}: upcoming")
+                };
+                self.toast(&msg);
+            }
+
+            // journal / profile
+            "mood" => self.mood = idx.min(3),
+            "journal-save" => {
+                let t = self.with_ui_get(|st| st.get_f_journal().to_string());
+                if self.eng.add_journal(self.mood, &t) {
+                    self.open_sheet("");
+                    self.toast("Saved");
+                } else {
+                    self.toast("Write something first");
+                }
+            }
+            "profile-save" => {
+                let t = self.with_ui_get(|st| st.get_f_profile().to_string());
+                let t = t.trim();
+                if !t.is_empty() {
+                    self.eng.s.name = t.chars().take(18).collect();
+                }
+                self.open_sheet("");
+            }
+            "badge" => {
+                let d = [7, 30, 90, 180, 365].get(idx).copied().unwrap_or(7);
+                let msg = if self.eng.s.best >= d { format!("{d}-day badge unlocked") } else { format!("Reach {d} days to unlock") };
+                self.toast(&msg);
+            }
+            "share-go" => {
+                let text = self.eng.share_text();
+                if !self.plat.share_text(&text) {
+                    let copied = self.plat.copy_text(&text);
+                    self.toast(if copied { "Copied to clipboard" } else { "Sharing is not available here" });
+                }
+                self.open_sheet("");
+            }
+            "logout" => {
+                self.eng.s.onb = false;
+                self.stack.clear();
+                self.set_screen("welcome");
+            }
+            "abandon-yes" => {
+                self.eng.reset_challenge();
+                self.eng.s.onb = false;
+                self.stack.clear();
+                self.set_screen("welcome");
+            }
+
+            // reminders
+            "reminder-toggle" => {
+                if let Some(r) = self.eng.s.reminders.get_mut(idx) {
+                    r.on = !r.on;
+                }
+            }
+            "reminder-delete" => {
+                if idx < self.eng.s.reminders.len() {
+                    self.eng.s.reminders.remove(idx);
+                }
+            }
+            "reminder-save" => {
+                let t = self.with_ui_get(|st| st.get_f_reminder().to_string());
+                self.eng.add_reminder(&t, self.minutes);
+                self.plat.request_notification_permission();
+                self.open_sheet("");
+                self.toast("Reminder added");
+            }
+
+            // settings rows
+            "set-rem" => {
+                self.eng.s.rem = !self.eng.s.rem;
+                if self.eng.s.rem {
+                    self.plat.request_notification_permission();
+                }
+            }
+            "set-hap" => self.eng.s.hap = !self.eng.s.hap,
+            "set-sync" => self.eng.s.sync = !self.eng.s.sync,
+            "set-strict" => self.eng.s.strict = !self.eng.s.strict,
+            "set-accent" => self.eng.s.acc = (self.eng.s.acc + 1) % ACCENTS.len(),
+            "set-plan" => {
+                let cur = PLANS.iter().position(|&p| p == self.eng.s.plan).unwrap_or(2);
+                self.eng.s.plan = PLANS[(cur + 1) % PLANS.len()];
+            }
+            "set-goal" => self.eng.cycle_step_goal(&today),
+            "set-height" => {
+                self.height_edit = self.eng.s.h;
+                self.open_sheet("height");
+            }
+            "set-reminders" => {
+                self.nav("reminders");
+            }
+            "set-export" => {
+                let json = self.eng.export_json();
+                let ok = self.plat.copy_text(&json);
+                self.toast(if ok { "Data copied to clipboard" } else { "Export is not available here" });
+            }
+            "set-reset" => {
+                self.eng.reset_challenge();
+                self.toast("Challenge reset to Day 1");
+            }
+            "set-privacy" | "set-terms" => {
+                let (t, b) = if name == "set-privacy" { ("Privacy", PRIVACY) } else { ("Terms", TERMS) };
+                self.with_ui(|ui| {
+                    let st = ui.global::<AppState>();
+                    st.set_legal_title(ss(t));
+                    st.set_legal_body(ss(b));
+                });
+                self.open_sheet("legal");
+            }
+            _ => {}
+        }
+        self.save();
+        self.refresh_all();
+    }
+
+    fn with_ui_get<R: Default>(&self, f: impl FnOnce(&AppState) -> R) -> R {
+        match self.ui.upgrade() {
+            Some(ui) => f(&ui.global::<AppState>()),
+            None => R::default(),
+        }
+    }
+
+    // ----------------------------------------------------------------- sensors
+
+    fn toggle_tracking(&mut self) {
+        if self.tracking {
+            self.plat.stop_accel();
+            self.tracking = false;
+            self.toast("Step counting paused");
+            return;
+        }
+        self.shared.detector.lock().unwrap().reset();
+        let sh = self.shared.clone();
+        let sink: platform::AccelSink = Arc::new(move |t, x, y, z| {
+            let n = sh.detector.lock().unwrap().feed(t, x, y, z);
+            if n > 0 {
+                sh.steps.fetch_add(n, Relaxed);
+            }
+        });
+        match self.plat.start_accel(sink) {
+            Ok(()) => {
+                self.tracking = true;
+                self.toast("Counting steps");
+            }
+            Err(e) => self.toast(&e),
+        }
+    }
+
+    fn toggle_ride(&mut self) {
+        if self.riding {
+            self.plat.stop_gps();
+            self.riding = false;
+            self.shared.detector.lock().unwrap().riding = false;
+            self.toast("Ride stopped");
+            return;
+        }
+        self.shared.ride.lock().unwrap().reset();
+        let sh = self.shared.clone();
+        let sink: platform::GpsSink = Arc::new(move |lat, lon, acc, t| {
+            let km = sh.ride.lock().unwrap().on_fix(lat, lon, acc, t);
+            if km > 0.0 {
+                sh.micro_km.fetch_add((km * 1_000_000.0) as u64, Relaxed);
+            }
+        });
+        match self.plat.start_gps(sink) {
+            Ok(()) => {
+                self.riding = true;
+                self.shared.detector.lock().unwrap().riding = true;
+                self.toast("Ride started — GPS tracking");
+            }
+            Err(e) => self.toast(&e),
+        }
+    }
+
+    // ------------------------------------------------------------------ refresh
+
+    fn refresh_all(&mut self) {
+        let now = clock::now();
+        let e = &self.eng;
+        let accent = ACCENTS[e.s.acc % ACCENTS.len()];
+        let Some(ui) = self.ui.upgrade() else { return };
+        ui.global::<Theme>().set_accent(hex(accent));
+        let st = ui.global::<AppState>();
+
+        // ---- welcome ----
+        let pi = PLANS.iter().position(|&p| p == e.s.plan).unwrap_or(2);
+        st.set_plan_index(pi as i32);
+        st.set_strict(e.s.strict);
+        let (hint, fin_t, fin_h, label) = if e.lifetime() {
+            (
+                "No end date. Celebrate milestones at 7, 30, 90 and 365 days.".to_string(),
+                "Keep climbing the milestones".to_string(),
+                "There is no finish line — only the next milestone".to_string(),
+                "Start lifetime challenge".to_string(),
+            )
+        } else {
+            (
+                format!("{} days — {}", e.s.plan, match e.s.plan { 30 => "a solid habit starter", 60 => "build real momentum", _ => "the classic reset" }),
+                "Finish your challenge".to_string(),
+                format!("Reach day {} and earn your badge", e.s.plan),
+                format!("Start {}-day challenge", e.s.plan),
+            )
+        };
+        st.set_plan_hint(ss(hint));
+        st.set_finish_title(ss(fin_t));
+        st.set_finish_hint(ss(fin_h));
+        st.set_start_label(ss(label));
+        let wi = st.get_f_name().to_string();
+        st.set_welcome_initial(ss(if wi.trim().is_empty() { "S".to_string() } else { initial(wi.trim()) }));
+
+        // ---- home ----
+        st.set_greeting(ss(format!("{}, {}", now.greeting(), e.s.name)));
+        st.set_weekday_line(ss(now.date.weekday_short_month_day().to_uppercase()));
+        st.set_avatar_initial(ss(initial(&e.s.name)));
+        st.set_hero_day(ss(e.day().to_string()));
+        st.set_hero_of(ss(format!("of {}", e.plan_target())));
+        st.set_hero_title(ss(e.title()));
+        st.set_hero_rank(ss(e.rank()));
+        st.set_mode_text(ss(format!("{} · {}", if e.s.strict { "Strict mode" } else { "Flexible mode" }, e.plan_label())));
+        st.set_hero_progress(e.progress() as f32);
+        st.set_hero_pct_text(ss(format!("{}% complete", e.hero_percent())));
+        st.set_hero_left_text(ss(format!("{} days left", e.days_to_go())));
+        let (lit, dim, cur) = ticks(e.hero_ticks());
+        st.set_ticks_lit(ss(lit));
+        st.set_ticks_dim(ss(dim));
+        st.set_ticks_now(ss(cur));
+        st.set_milestones(model(
+            e.next_milestones()
+                .into_iter()
+                .map(|m| MilestoneItem { name: ss(&m.name), sub: ss(format!("Day {} · {} to go", m.day, m.to_go)), progress: m.progress })
+                .collect(),
+        ));
+        let tiles = vec![
+            StatTile { label: ss("Current streak"), value: ss(e.s.streak.to_string()), unit: ss("days"), icon: ss("fire"), tint: hex("#ff9f43") },
+            StatTile { label: ss("Best streak"), value: ss(e.s.best.to_string()), unit: ss("days"), icon: ss("trophy"), tint: hex("#f5c542") },
+            StatTile { label: ss("Completion"), value: ss(e.completion().to_string()), unit: ss("%"), icon: ss("ok"), tint: hex(accent) },
+            StatTile { label: ss("Days to go"), value: ss(e.days_to_go().to_string()), unit: ss("days"), icon: ss("cal"), tint: hex("#9cc7ff") },
+        ];
+        st.set_tiles(model(tiles));
+        let left = e.s.rules.len() - e.rules_done();
+        st.set_warn_visible(!e.all_done() && !e.s.rules.is_empty());
+        st.set_warn_title(ss(if e.s.strict { "Finish before midnight" } else { "Day ends at midnight" }));
+        st.set_warn_sub(ss(if e.s.strict { "Strict mode: a missed rule restarts Day 1" } else { "A missed rule breaks your streak" }));
+        st.set_warn_countdown(ss(now.countdown_to_midnight()));
+        st.set_rules(model(e.s.rules.iter().map(|r| RuleItem { name: ss(&r.n), done: r.d }).collect()));
+        st.set_rules_count(ss(format!("{}/{}", e.rules_done(), e.s.rules.len())));
+        st.set_rules_progress(e.today_progress() as f32);
+        st.set_complete_enabled(e.all_done());
+        st.set_complete_label(ss(if e.all_done() { "Complete today ✓".to_string() } else { format!("{left} rule{} left", if left == 1 { "" } else { "s" }) }));
+        st.set_demo(e.s.demo);
+        match e.s.journal.first() {
+            Some(j) => {
+                st.set_journal_has(true);
+                st.set_journal_text(ss(&j.x));
+                st.set_journal_meta(ss(format!("{} · {}", j.m, j.d)));
+            }
+            None => st.set_journal_has(false),
+        }
+        st.set_sheet_title(ss(format!("Day {} journal", e.day())));
+        st.set_moods(model(MOODS.iter().enumerate().map(|(i, m)| ChoiceItem { label: ss(m), on: i == self.mood }).collect()));
+        drop(st);
+        drop(ui);
+
+        self.refresh_trend();
+        self.refresh_steps();
+        self.refresh_challenges();
+        self.refresh_targets();
+        self.refresh_progress();
+        self.refresh_profile();
+        self.refresh_settings();
+        self.refresh_sheets();
+    }
+
+    fn refresh_trend(&self) {
+        let e = &self.eng;
+        let t = e.trend();
+        let pts: Vec<(f32, f32)> =
+            t.iter().enumerate().map(|(i, &v)| (i as f32 * 330.0 / 13.0, 5.0 + (100.0 - v.min(100) as f32) * 0.95)).collect();
+        let line = pts.iter().enumerate().map(|(i, (x, y))| format!("{} {x:.1} {y:.1}", if i == 0 { "M" } else { "L" })).collect::<Vec<_>>().join(" ");
+        let fill = format!("{line} L 330 110 L 0 110 Z");
+        let sel = self.trend_sel.min(13);
+        let day = e.day() as i64 - (13 - sel as i64);
+        let label = if day >= 1 { format!("Day {day}: {}%", t[sel]) } else { "No data yet".to_string() };
+        let (fx, fy) = (sel as f32 / 13.0, pts[sel].1 / 110.0);
+        self.with_ui(|ui| {
+            let st = ui.global::<AppState>();
+            st.set_trend_line(ss(&line));
+            st.set_trend_fill(ss(&fill));
+            st.set_trend_fx(fx);
+            st.set_trend_fy(fy);
+            st.set_trend_label(ss(&label));
+        });
+    }
+
+    fn refresh_steps(&mut self) {
+        let today = self.today();
+        let _ = self.eng.activity(&today);
+        let e = &self.eng;
+        let a = &e.s.act;
+        let goal = e.s.sg.max(1);
+        let pct = (a.steps as f64 / goal as f64 * 100.0).round() as u32;
+        let to_go = goal.saturating_sub(a.steps);
+        let (steps, goal_s) = (thousands(a.steps as i64), thousands(goal as i64));
+        let walk = format!("{:.2} km", e.walk_km());
+        let bike = format!("{:.2} km", a.bike);
+        let stairs = format!("{} floors", a.floors);
+        let stride = format!("{:.2} m", e.stride_m());
+        let height = format!("{} cm", e.s.h);
+        let left = if to_go == 0 { "Goal reached 🎉".to_string() } else { format!("{} to go", thousands(to_go as i64)) };
+        let prog = (a.steps as f32 / goal as f32).min(1.0);
+        let (tracking, riding) = (self.tracking, self.riding);
+        self.with_ui(|ui| {
+            let st = ui.global::<AppState>();
+            st.set_steps_text(ss(&steps));
+            st.set_steps_goal(ss(&goal_s));
+            st.set_steps_progress(prog);
+            st.set_tracking(tracking);
+            st.set_riding(riding);
+            st.set_walk_km(ss(&walk));
+            st.set_bike_km(ss(&bike));
+            st.set_stairs_text(ss(&stairs));
+            st.set_steps_pct(ss(format!("{pct}% of goal")));
+            st.set_steps_left(ss(&left));
+            st.set_stride_text(ss(&stride));
+            st.set_height_text(ss(&height));
+            st.set_height_sheet(ss(format!("{} cm", self.height_edit)));
+        });
+    }
+
+    fn refresh_challenges(&self) {
+        let e = &self.eng;
+        let items: Vec<ChallengeItem> = e
+            .s
+            .challenges
+            .iter()
+            .map(|c| ChallengeItem { name: ss(&c.n), sub: ss(format!("{}/{} days", c.d, c.of)), progress: c.d as f32 / c.of.max(1) as f32, checked: c.ck })
+            .collect();
+        let joined: Vec<bool> = EXPLORE.iter().map(|n| e.s.challenges.iter().any(|c| c.n == *n)).collect();
+        self.with_ui(|ui| {
+            let st = ui.global::<AppState>();
+            st.set_challenges_tab(self.ch_tab as i32);
+            st.set_feat_title(ss(e.title()));
+            st.set_feat_sub(ss(format!("Day {} of {} · {} day streak", e.day(), e.plan_target(), e.s.streak)));
+            st.set_feat_progress(e.progress() as f32);
+            st.set_feat_pct(ss(format!("{}%", (e.progress() * 100.0).round() as u32)));
+            let (active, explore) = if self.ch_tab == 0 { (items, vec![]) } else { (vec![], EXPLORE.iter().map(|s| ss(s)).collect()) };
+            st.set_challenges(model(active));
+            st.set_explore(model(explore));
+            st.set_explore_joined(model(joined));
+            st.set_cl_days(self.cl_days as i32);
+        });
+    }
+
+    fn refresh_targets(&self) {
+        let e = &self.eng;
+        let mut rows = vec![];
+        let mut index = vec![];
+        for (i, t) in e.s.targets.iter().enumerate() {
+            let show = match self.tg_filter {
+                0 => true,
+                1 => !t.d,
+                _ => t.d,
+            };
+            if show {
+                let when = parse_hm(&t.t).map(time_12h).unwrap_or_else(|| t.t.clone());
+                rows.push(TargetItem { name: ss(&t.n), meta: ss(format!("{when} · {}", t.c)), done: t.d });
+                index.push(i as i32);
+            }
+        }
+        let total = e.s.targets.len().max(1);
+        let frac = e.targets_done() as f32 / total as f32;
+        let cats: Vec<ChoiceItem> = CATEGORIES.iter().enumerate().map(|(i, c)| ChoiceItem { label: ss(c), on: i == self.cat }).collect();
+        self.with_ui(|ui| {
+            let st = ui.global::<AppState>();
+            st.set_targets_date(ss(clock::now().date.weekday_short_month_day().to_uppercase()));
+            st.set_targets_progress(frac);
+            st.set_targets_pct(ss(format!("{}%", (frac * 100.0).round() as u32)));
+            st.set_targets_filter(self.tg_filter as i32);
+            st.set_targets(model(rows));
+            st.set_target_index(model(index));
+            st.set_categories(model(cats));
+            st.set_time_text(ss(time_12h(self.minutes)));
+        });
+    }
+
+    fn refresh_progress(&self) {
+        let e = &self.eng;
+        let scores = e.scores(self.period_enum());
+        let n = scores.len();
+        let sel = self.bar_sel.filter(|&i| i < n).unwrap_or(n.saturating_sub(1));
+        let bars: Vec<BarItem> = scores.iter().enumerate().map(|(i, &v)| BarItem { h: v as f32 / 100.0, on: i == sel }).collect();
+        let avg = if n == 0 { 0 } else { (scores.iter().sum::<u32>() as f64 / n as f64).round() as u32 };
+        let off = e.heatmap_offset() as usize;
+        let len = e.heatmap_len() as usize;
+        let log = &e.s.log;
+        let cells: Vec<CellItem> = (0..len)
+            .map(|i| {
+                let d = off + i + 1;
+                CellItem {
+                    kind: if d <= log.len() {
+                        if log[d - 1] > 0 { 1 } else { 2 }
+                    } else if d == log.len() + 1 {
+                        3
+                    } else {
+                        0
+                    },
+                }
+            })
+            .collect();
+        let done = (off..(off + len).min(log.len())).filter(|&i| log[i] > 0).count();
+        let day_no = e.day() as usize - (n - 1 - sel);
+        let tip = format!("Day {day_no} · {}%", scores.get(sel).copied().unwrap_or(0));
+        self.with_ui(|ui| {
+            let st = ui.global::<AppState>();
+            st.set_progress_month(ss(format!("{} {}", clock::now().date.month_long(), clock::now().date.y)));
+            st.set_progress_stats(model(vec![
+                pair("Day", e.day().to_string(), ""),
+                pair("Streak", e.s.streak.to_string(), ""),
+                pair("Completion", format!("{}%", e.completion()), ""),
+            ]));
+            st.set_period_index(self.period as i32);
+            st.set_chart_avg(ss(format!("Avg {avg}%")));
+            st.set_bars(model(bars));
+            st.set_bar_sel(sel as i32);
+            st.set_bar_tip(ss(&tip));
+            st.set_chart_left_label(ss(format!("{} days ago", n.saturating_sub(1))));
+            st.set_map_title(ss(if e.lifetime() { format!("Days {}–{}", off + 1, off + len) } else { format!("{}-day map", e.s.plan) }));
+            st.set_map_done(ss(format!("{done} of {len} days")));
+            st.set_cells(model(cells));
+            st.set_insights(model(vec![
+                pair("Best streak", format!("{} days", e.s.best), ""),
+                pair("Last 7 days avg", format!("{}%", e.avg_last7()), ""),
+                pair("Best score", format!("{}%", e.best_score()), ""),
+                pair("Perfect days", e.perfect_days().to_string(), ""),
+            ]));
+        });
+    }
+
+    fn refresh_profile(&self) {
+        let e = &self.eng;
+        let badges: Vec<BadgeItem> =
+            [7u32, 30, 90, 180, 365].iter().map(|&d| BadgeItem { days: ss(d.to_string()), unlocked: e.s.best >= d }).collect();
+        self.with_ui(|ui| {
+            let st = ui.global::<AppState>();
+            st.set_profile_name(ss(&e.s.name));
+            st.set_profile_sub(ss(format!("{} · Day {}", e.rank(), e.day())));
+            st.set_achievements(model(vec![
+                pair("Streak", e.s.streak.to_string(), ""),
+                pair("Best", e.s.best.to_string(), ""),
+                pair("Days done", e.s.log.iter().filter(|&&v| v > 0).count().to_string(), ""),
+            ]));
+            st.set_badges(model(badges));
+            st.set_alltime_since(ss(format!("Since {}", e.date_of_day(1).medium())));
+            st.set_alltime(model(vec![
+                pair("Total days", e.s.log.len().to_string(), "recorded"),
+                pair("Check-ins", e.total_checkins().to_string(), "rules done"),
+                pair("Completion", format!("{}%", e.completion()), "of days"),
+                pair("Challenges", e.s.challenges.len().to_string(), "active"),
+            ]));
+            st.set_share_name(ss(e.s.name.to_uppercase()));
+            st.set_share_day(ss(format!("Day {}", e.day())));
+            st.set_share_sub(ss(format!("{} day streak · {}", e.s.streak, e.rank())));
+            st.set_detail_title(ss(e.title()));
+            st.set_detail_center(ss(format!("{}%", e.hero_percent())));
+            st.set_detail_center_sub(ss(format!("Day {} of {}", e.day(), e.plan_target())));
+            st.set_detail_started(ss(e.date_of_day(1).medium()));
+            st.set_detail_ends(ss(e.projected_finish()));
+            st.set_timeline(model(
+                e.timeline().into_iter().map(|t| TimelineEntry { name: ss(&t.name), day: ss(format!("Day {}", t.day)), done: t.done }).collect(),
+            ));
+            st.set_detail_rules_count(ss(format!("{}/{}", e.rules_done(), e.s.rules.len())));
+            st.set_abandon_text(ss("This returns you to Day 1 and the welcome screen. Your streak history will be cleared."));
+        });
+    }
+
+    fn refresh_settings(&self) {
+        let s = &self.eng.s;
+        let row = |title: &str, value: &str, kind: &str, on: bool, action: &str| SettingRow {
+            title: ss(title),
+            value: ss(value),
+            kind: ss(kind),
+            on,
+            action: ss(action),
+        };
+        let groups = vec![
+            SettingGroup {
+                title: ss("Preferences"),
+                rows: model(vec![
+                    row("Reminders", "", "toggle", s.rem, "rem"),
+                    row("Haptics", "", "toggle", s.hap, "hap"),
+                    row("Sync", "", "toggle", s.sync, "sync"),
+                    row("Strict mode", "", "toggle", s.strict, "strict"),
+                    row("Accent colour", ACCENT_NAMES[s.acc % ACCENT_NAMES.len()], "link", false, "accent"),
+                    row("Challenge length", &self.eng.plan_label(), "link", false, "plan"),
+                ]),
+            },
+            SettingGroup {
+                title: ss("Activity"),
+                rows: model(vec![
+                    row("Daily step goal", &thousands(s.sg as i64), "link", false, "goal"),
+                    row("Height", &format!("{} cm", s.h), "link", false, "height"),
+                    row("Manage reminders", "", "link", false, "reminders"),
+                ]),
+            },
+            SettingGroup {
+                title: ss("Data"),
+                rows: model(vec![
+                    row("Export data", "", "link", false, "export"),
+                    row("Reset challenge", "", "link", false, "reset"),
+                ]),
+            },
+            SettingGroup {
+                title: ss("About"),
+                rows: model(vec![
+                    row("Privacy", "", "link", false, "privacy"),
+                    row("Terms", "", "link", false, "terms"),
+                    row("Version", env!("CARGO_PKG_VERSION"), "link", false, "version"),
+                ]),
+            },
+        ];
+        let reminders: Vec<ReminderItem> = s
+            .reminders
+            .iter()
+            .map(|r| ReminderItem { time: ss(parse_hm(&r.t).map(time_12h).unwrap_or_else(|| r.t.clone())), sub: ss(&r.n), on: r.on })
+            .collect();
+        self.with_ui(|ui| {
+            let st = ui.global::<AppState>();
+            st.set_settings(model(groups));
+            st.set_reminders(model(reminders));
+        });
+    }
+
+    fn refresh_sheets(&self) {
+        self.with_ui(|ui| {
+            let st = ui.global::<AppState>();
+            st.set_height_sheet(ss(format!("{} cm", self.height_edit)));
+        });
+    }
+}
+
+/// Tick-mark geometry for the hero ring (100×100 viewbox, 30 ticks).
+fn ticks(lit: u32) -> (String, String, String) {
+    let seg = |k: u32| {
+        let a = k as f32 / 30.0 * std::f32::consts::TAU - std::f32::consts::FRAC_PI_2;
+        let (c, s) = (a.cos(), a.sin());
+        format!("M {:.2} {:.2} L {:.2} {:.2} ", 50.0 + 37.0 * c, 50.0 + 37.0 * s, 50.0 + 46.0 * c, 50.0 + 46.0 * s)
+    };
+    let lit = lit.min(30);
+    let on: String = (0..lit.saturating_sub(1)).map(seg).collect();
+    let off: String = (lit..30).map(seg).collect();
+    let now = if lit > 0 { seg(lit - 1) } else { String::new() };
+    (on, off, now)
+}

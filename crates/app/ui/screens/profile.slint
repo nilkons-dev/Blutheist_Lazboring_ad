@@ -1,0 +1,119 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { AppState } from "../state.slint";
+import { Icon, Card, Tile, Header, RoundBtn } from "../components.slint";
+
+export component ProfileScreen inherits Rectangle {
+    Flickable {
+        VerticalLayout {
+            Header {
+                HorizontalLayout {
+                    spacing: 12px;
+                    RoundBtn { size: 40px; icon: Icons.back; glyph: 22px; clicked => { AppState.back(); } }
+                    Text { text: "Profile"; font-size: 17px; font-weight: 500; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; horizontal-alignment: center; }
+                    RoundBtn { size: 40px; icon: Icons.gear; glyph: 20px; clicked => { AppState.nav("settings"); } }
+                }
+            }
+            VerticalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 14px;
+                padding-bottom: 110px + AppState.inset-bottom;
+                alignment: start;
+                spacing: 10px;
+                Card {
+                    HorizontalLayout {
+                        spacing: 14px;
+                        Rectangle {
+                            width: 60px; height: 60px; border-radius: 30px; background: Theme.accent;
+                            if AppState.avatar-initial != "": Text { text: AppState.avatar-initial; font-size: 24px; font-weight: 700; color: Theme.on-accent; horizontal-alignment: center; vertical-alignment: center; }
+                            if AppState.avatar-initial == "": Icon { x: 17px; y: 17px; d: Icons.user; size: 26px; color: Theme.on-accent; }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            Text { text: AppState.profile-name; font-size: 20px; font-weight: 500; color: Theme.text; overflow: elide; }
+                            Text { text: AppState.profile-sub; font-size: 13px; color: Theme.muted; }
+                        }
+                        VerticalLayout { alignment: center; RoundBtn { size: 42px; icon: Icons.edit; glyph: 18px; clicked => { AppState.act("sheet-profile", 0); } } }
+                    }
+                }
+                Card {
+                    gap: 10px;
+                    Text { text: "Achievements"; font-size: 15px; font-weight: 500; color: Theme.text; }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        for a in AppState.achievements : Tile {
+                            horizontal-stretch: 1;
+                            VerticalLayout {
+                                padding-top: 14px; padding-bottom: 14px;
+                                Text { text: a.value; font-size: 26px; font-weight: 600; color: Theme.accent; horizontal-alignment: center; }
+                                Text { text: a.label; font-size: 12px; color: Theme.text; horizontal-alignment: center; }
+                            }
+                        }
+                    }
+                }
+                Card {
+                    gap: 12px;
+                    Text { text: "Badges"; font-size: 15px; font-weight: 500; color: Theme.text; }
+                    HorizontalLayout {
+                        alignment: space-between;
+                        for b[i] in AppState.badges : Rectangle {
+                            width: 64px;
+                            height: 88px;
+                            opacity: b.unlocked ? 1 : 0.35;
+                            Rectangle {
+                                y: 0; x: 2px; width: 60px; height: 60px; border-radius: 30px;
+                                border-width: 2px; border-color: Theme.accent;
+                                background: b.unlocked ? Theme.accent-soft : transparent;
+                                Text { text: b.days; font-size: 20px; font-weight: 700; color: Theme.accent; horizontal-alignment: center; vertical-alignment: center; }
+                            }
+                            Text { y: 66px; width: parent.width; text: b.days + " days"; font-size: 12px; color: Theme.muted; horizontal-alignment: center; }
+                            TouchArea { clicked => { AppState.act("badge", i); } }
+                        }
+                    }
+                }
+                Card {
+                    gap: 10px;
+                    HorizontalLayout {
+                        Text { text: "All Time"; font-size: 15px; font-weight: 500; color: Theme.text; }
+                        Rectangle { horizontal-stretch: 1; }
+                        Text { text: AppState.alltime-since; font-size: 12px; color: Theme.muted; }
+                    }
+                    for r in [0, 2] : HorizontalLayout {
+                        spacing: 8px;
+                        for k in [0, 1] : Tile {
+                            horizontal-stretch: 1;
+                            VerticalLayout {
+                                padding-left: 12px; padding-right: 12px; padding-top: 10px; padding-bottom: 10px;
+                                spacing: 4px;
+                                Text { text: AppState.alltime[r + k].label; font-size: 12px; color: Theme.muted; }
+                                Text { text: AppState.alltime[r + k].value; font-size: 18px; font-weight: 500; color: Theme.text; horizontal-alignment: right; }
+                                Text { text: AppState.alltime[r + k].sub; font-size: 12px; color: Theme.accent; horizontal-alignment: right; }
+                            }
+                        }
+                    }
+                }
+                Card {
+                    pad: 16px;
+                    HorizontalLayout {
+                        spacing: 12px;
+                        Icon { d: Icons.sh; color: Theme.accent; size: 20px; }
+                        Text { text: "Share progress"; font-size: 15px; font-weight: 500; color: Theme.text; horizontal-stretch: 1; }
+                        Icon { d: Icons.ch; color: Theme.muted; size: 16px; }
+                    }
+                    TouchArea { clicked => { AppState.act("sheet-share", 0); } }
+                }
+                Card {
+                    pad: 16px;
+                    HorizontalLayout {
+                        spacing: 12px;
+                        Icon { d: Icons.back; color: Theme.danger; size: 20px; }
+                        Text { text: "Log out"; font-size: 15px; font-weight: 500; color: Theme.danger; horizontal-stretch: 1; }
+                    }
+                    TouchArea { clicked => { AppState.act("logout", 0); } }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,63 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { AppState } from "../state.slint";
+import { Icon, Ring, Card, Btn, Check, Header, Seg } from "../components.slint";
+
+export component TargetsScreen inherits Rectangle {
+    Flickable {
+        VerticalLayout {
+            Header {
+                HorizontalLayout {
+                    VerticalLayout {
+                        alignment: center;
+                        Text { text: AppState.targets-date; font-size: 12px; color: Theme.link; letter-spacing: 1.2px; }
+                        Text { text: "Targets"; font-size: 22px; font-weight: 700; color: Theme.text; }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    Rectangle {
+                        width: 56px; height: 56px;
+                        Ring { width: 56px; height: 56px; value: AppState.targets-progress; thickness: 7px; }
+                        Text { text: AppState.targets-pct; font-size: 12px; font-weight: 600; color: Theme.text; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                }
+                Seg {
+                    items: ["Today", "Upcoming", "Done"];
+                    index: AppState.targets-filter;
+                    picked(i) => { AppState.act("targets-filter", i); }
+                }
+            }
+            VerticalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 14px;
+                padding-bottom: 110px + AppState.inset-bottom;
+                alignment: start;
+                spacing: 10px;
+                for t[i] in AppState.targets : Card {
+                    pad: 12px;
+                    HorizontalLayout {
+                        spacing: 12px;
+                        Rectangle {
+                            width: 40px; height: 40px;
+                            Check { y: 7px; on: t.done; }
+                            TouchArea { clicked => { AppState.act("target-toggle", AppState.target-index[i]); } }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            Text { text: t.name; font-size: 15px; font-weight: 500; overflow: elide; color: t.done ? #8d969199 : Theme.text; }
+                            Text { text: t.meta; font-size: 12px; color: Theme.muted; }
+                        }
+                        Rectangle {
+                            width: 40px; height: 40px;
+                            Icon { x: 10px; y: 10px; d: Icons.tr; size: 18px; color: Theme.muted; }
+                            TouchArea { clicked => { AppState.act("target-delete", AppState.target-index[i]); } }
+                        }
+                    }
+                }
+                if AppState.targets.length == 0: Text { text: "Nothing here ✨"; font-size: 15px; color: Theme.muted; horizontal-alignment: center; }
+                Btn { text: "+ Add target"; clicked => { AppState.act("sheet-target", 0); } }
+            }
+        }
+    }
+}

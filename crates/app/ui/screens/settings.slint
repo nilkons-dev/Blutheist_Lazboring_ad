@@ -1,0 +1,51 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { AppState } from "../state.slint";
+import { Icon, Card, Header, RoundBtn, Toggle, Divider } from "../components.slint";
+
+export component SettingsScreen inherits Rectangle {
+    Flickable {
+        VerticalLayout {
+            Header {
+                HorizontalLayout {
+                    spacing: 12px;
+                    RoundBtn { size: 40px; icon: Icons.back; glyph: 22px; clicked => { AppState.back(); } }
+                    Text { text: "Settings"; font-size: 17px; font-weight: 500; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; horizontal-alignment: center; }
+                    Rectangle { width: 40px; }
+                }
+            }
+            VerticalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 6px;
+                padding-bottom: 40px + AppState.inset-bottom;
+                alignment: start;
+                spacing: 6px;
+                for group in AppState.settings : VerticalLayout {
+                    spacing: 6px;
+                    Rectangle { height: 8px; }
+                    Text { text: group.title.to-uppercase(); font-size: 12px; color: Theme.muted; letter-spacing: 1.2px; }
+                    Card {
+                        pad: 0px;
+                        for row[i] in group.rows : VerticalLayout {
+                            if i > 0: Divider { }
+                            Rectangle {
+                                height: 52px;
+                                HorizontalLayout {
+                                    padding-left: 14px;
+                                    padding-right: 14px;
+                                    spacing: 10px;
+                                    Text { text: row.title; font-size: 15px; font-weight: 500; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
+                                    if row.kind == "toggle": VerticalLayout { alignment: center; Toggle { on: row.on; } }
+                                    if row.kind != "toggle": Text { text: row.value; font-size: 13px; color: Theme.muted; vertical-alignment: center; }
+                                    if row.kind != "toggle": VerticalLayout { alignment: center; Icon { d: Icons.ch; size: 16px; color: Theme.muted; } }
+                                }
+                                TouchArea { clicked => { AppState.act("set-" + row.action, 0); } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

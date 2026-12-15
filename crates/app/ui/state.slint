@@ -1,0 +1,174 @@
+// View-model shared between the Rust controller and every screen.
+// Rust owns all state and pushes it here; the UI only reports intents via `act`, `nav`, etc.
+
+export struct RuleItem { name: string, done: bool }
+export struct MilestoneItem { name: string, sub: string, progress: float }
+export struct StatTile { label: string, value: string, unit: string, icon: string, tint: color }
+export struct TargetItem { name: string, meta: string, done: bool }
+export struct ChallengeItem { name: string, sub: string, progress: float, checked: bool }
+export struct ReminderItem { time: string, sub: string, on: bool }
+export struct TimelineEntry { name: string, day: string, done: bool }
+export struct BarItem { h: float, on: bool }
+export struct CellItem { kind: int }
+export struct Pair { label: string, value: string, sub: string }
+export struct BadgeItem { days: string, unlocked: bool }
+export struct SettingRow { title: string, value: string, kind: string, on: bool, action: string }
+export struct SettingGroup { title: string, rows: [SettingRow] }
+export struct ChoiceItem { label: string, on: bool }
+
+export global AppState {
+    // ---- navigation / chrome ----
+    in-out property <string> screen: "welcome";
+    in property <int> tab-index: 0;
+    in property <bool> show-tabs: false;
+    in-out property <string> sheet: "";
+    in property <string> toast;
+    in property <bool> toast-visible;
+    in property <int> burst: 0;          // bumps to trigger the celebration effect
+    in-out property <length> inset-top: 0px;
+    in-out property <length> inset-bottom: 0px;
+
+    callback nav(string);
+    callback back();
+    callback tab(int);
+    callback act(string, int);
+
+    // ---- text fields (read by Rust when saving) ----
+    in-out property <string> f-name;
+    in-out property <string> f-rule;
+    in-out property <string> f-challenge;
+    in-out property <string> f-target;
+    in-out property <string> f-reminder;
+    in-out property <string> f-journal;
+    in-out property <string> f-profile;
+
+    // ---- welcome ----
+    in property <int> plan-index;          // 0=30, 1=60, 2=90, 3=lifetime
+    in property <string> welcome-initial: "S";
+    in property <string> plan-hint;
+    in property <string> finish-title;
+    in property <string> finish-hint;
+    in property <string> start-label;
+    in property <bool> strict;
+
+    // ---- home ----
+    in property <string> greeting;
+    in property <string> weekday-line;
+    in property <string> avatar-initial;
+    in property <string> hero-day;
+    in property <string> hero-of;
+    in property <string> hero-title;
+    in property <string> hero-rank;
+    in property <string> mode-text;
+    in property <float> hero-progress;
+    in property <string> hero-pct-text;
+    in property <string> hero-left-text;
+    in property <string> ticks-lit;
+    in property <string> ticks-dim;
+    in property <string> ticks-now;
+    in property <[MilestoneItem]> milestones;
+    in property <[StatTile]> tiles;
+    in property <bool> warn-visible;
+    in property <string> warn-title;
+    in property <string> warn-sub;
+    in property <string> warn-countdown;
+    in property <[RuleItem]> rules;
+    in property <string> rules-count;
+    in property <float> rules-progress;
+    in property <string> complete-label;
+    in property <bool> complete-enabled;
+    in property <bool> demo;
+    in property <string> trend-line;
+    in property <string> trend-fill;
+    in property <float> trend-fx;
+    in property <float> trend-fy;
+    in property <string> trend-label;
+    in property <string> journal-text;
+    in property <string> journal-meta;
+    in property <bool> journal-has;
+    callback trend-select(float);
+
+    // ---- step counter ----
+    in property <string> steps-text;
+    in property <string> steps-goal;
+    in property <float> steps-progress;
+    in property <bool> tracking;
+    in property <bool> riding;
+    in property <string> walk-km;
+    in property <string> bike-km;
+    in property <string> stairs-text;
+    in property <string> steps-pct;
+    in property <string> steps-left;
+    in property <string> stride-text;
+    in property <string> height-text;
+
+    // ---- challenges ----
+    in property <int> challenges-tab: 0;
+    in property <string> feat-title;
+    in property <string> feat-sub;
+    in property <float> feat-progress;
+    in property <string> feat-pct;
+    in property <[ChallengeItem]> challenges;
+    in property <[string]> explore;
+    in property <[bool]> explore-joined;
+    in property <int> cl-days: 30;
+
+    // ---- challenge detail ----
+    in property <string> detail-title;
+    in property <string> detail-center;
+    in property <string> detail-center-sub;
+    in property <string> detail-started;
+    in property <string> detail-ends;
+    in property <[TimelineEntry]> timeline;
+    in property <string> detail-rules-count;
+    in property <string> abandon-text;
+
+    // ---- targets ----
+    in property <string> targets-date;
+    in property <float> targets-progress;
+    in property <string> targets-pct;
+    in property <int> targets-filter: 0;
+    in property <[TargetItem]> targets;
+    in property <[int]> target-index;     // maps visible rows to engine indexes
+    in property <[ChoiceItem]> categories;
+    in property <string> time-text;
+
+    // ---- progress ----
+    in property <string> progress-month;
+    in property <[Pair]> progress-stats;
+    in property <int> period-index: 0;
+    in property <string> chart-avg;
+    in property <[BarItem]> bars;
+    in property <int> bar-sel: -1;
+    in property <string> bar-tip;
+    in property <string> chart-left-label;
+    in property <string> map-title;
+    in property <string> map-done;
+    in property <[CellItem]> cells;
+    in property <[Pair]> insights;
+    callback bar-select(float);
+
+    // ---- profile ----
+    in property <string> profile-name;
+    in property <string> profile-sub;
+    in property <[Pair]> achievements;
+    in property <[BadgeItem]> badges;
+    in property <string> alltime-since;
+    in property <[Pair]> alltime;
+    in property <string> share-name;
+    in property <string> share-day;
+    in property <string> share-sub;
+
+    // ---- settings / reminders ----
+    in property <[SettingGroup]> settings;
+    in property <[ReminderItem]> reminders;
+
+    // ---- sheets ----
+    in property <[ChoiceItem]> moods;
+    in property <string> sheet-title;
+    in property <string> legal-title;
+    in property <string> legal-body;
+    in property <string> win-title;
+    in property <string> win-body;
+    in property <string> height-sheet;
+}

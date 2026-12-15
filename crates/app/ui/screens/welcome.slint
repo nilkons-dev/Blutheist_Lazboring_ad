@@ -1,0 +1,162 @@
+import { Theme } from "../theme.slint";
+import { AppState } from "../state.slint";
+import { Icon, Card, Btn, Toggle, Seg, Field, Hex, Label } from "../components.slint";
+
+// Row of hexagons shown on the welcome header (a "honeycomb" of days).
+component Comb inherits Rectangle {
+    height: 112px;
+    for cell in [
+        { x: 0, row: 1, k: 2 }, { x: 1, row: 0, k: 1 }, { x: 1, row: 1, k: 2 }, { x: 2, row: 1, k: 1 },
+        { x: 2, row: 0, k: 0 }, { x: 3, row: 0, k: 2 }, { x: 3, row: 1, k: 1 }, { x: 4, row: 1, k: 2 },
+        { x: 4, row: 0, k: 1 }, { x: 5, row: 0, k: 0 }, { x: 5, row: 1, k: 0 }, { x: 6, row: 0, k: 1 },
+        { x: 6, row: 1, k: 0 }, { x: 7, row: 0, k: 0 },
+    ] : Hex {
+        property <length> unit: root.width / 358 * 44;
+        width: unit * 0.95 * 40 / 38;
+        height: self.width;
+        x: root.width / 358 * (26 + cell.x * 44 + cell.row * 22 - 19);
+        y: root.width / 358 * (30 + cell.row * 40 - 19);
+        tint: cell.k == 2 ? Theme.accent : cell.k == 1 ? #3a8a63 : #1d3a2c;
+        alpha: 1.0;
+    }
+}
+
+export component WelcomeScreen inherits Rectangle {
+    Flickable {
+        VerticalLayout {
+            Rectangle {
+                background: @linear-gradient(165deg, Theme.header-top 0%, Theme.header-bottom 80%);
+                border-bottom-right-radius: 32px;
+                clip: true;
+                VerticalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    padding-top: AppState.inset-top + 14px;
+                    padding-bottom: 22px;
+                    spacing: 14px;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Rectangle {
+                            width: 32px; height: 32px; border-radius: 9px; background: Theme.accent;
+                            Text { text: "S"; font-size: 15px; font-weight: 800; color: Theme.on-accent; horizontal-alignment: center; vertical-alignment: center; }
+                        }
+                        Text { text: "Strict 90"; font-size: 16px; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                    }
+                    Comb { }
+                }
+            }
+            VerticalLayout {
+                padding: 24px;
+                padding-top: 26px;
+                padding-bottom: 28px + AppState.inset-bottom;
+                alignment: start;
+                spacing: 0px;
+                Text {
+                    text: "Set your rules.\nKeep them daily.";
+                    font-size: 34px;
+                    font-weight: 700;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                }
+                Rectangle { height: 14px; }
+                Text {
+                    text: "Choose a challenge length, list your daily rules, and check each one off before midnight.";
+                    font-size: 16px;
+                    color: Theme.muted;
+                    wrap: word-wrap;
+                }
+                Rectangle { height: 24px; }
+                Label { text: "CHALLENGE LENGTH"; letter-spacing: 1px; }
+                Rectangle { height: 8px; }
+                Seg {
+                    in-header: false;
+                    items: ["30 days", "60 days", "90 days", "Lifetime"];
+                    index: AppState.plan-index;
+                    picked(i) => { AppState.act("plan", i); }
+                }
+                Rectangle { height: 8px; }
+                Text { text: AppState.plan-hint; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+                Rectangle { height: 20px; }
+                Label { text: "YOUR NAME"; letter-spacing: 1px; }
+                Rectangle { height: 8px; }
+                Rectangle {
+                    height: 62px;
+                    border-radius: 20px;
+                    background: Theme.card;
+                    border-width: 1px;
+                    border-color: name-field.has-focus ? Theme.accent : #ffffff14;
+                    HorizontalLayout {
+                        padding: 9px;
+                        spacing: 10px;
+                        Rectangle {
+                            width: 44px; height: 44px; border-radius: 22px; background: Theme.accent;
+                            Text {
+                                text: AppState.welcome-initial;
+                                font-size: 18px; font-weight: 700; color: Theme.on-accent;
+                                horizontal-alignment: center; vertical-alignment: center;
+                            }
+                        }
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            if AppState.f-name == "": Text {
+                                text: "What should we call you? (optional)";
+                                color: #6b746f; font-size: 15px; vertical-alignment: center; overflow: elide;
+                            }
+                            name-field := TextInput {
+                                width: parent.width;
+                                height: parent.height;
+                                text <=> AppState.f-name;
+                                edited => { AppState.act("name-edit", 0); }
+                                font-size: 16px;
+                                font-weight: 500;
+                                color: Theme.text;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+                Rectangle { height: 16px; }
+                Card {
+                    HorizontalLayout {
+                        spacing: 12px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            Text { text: "Strict mode"; font-size: 15px; font-weight: 600; color: Theme.text; }
+                            Text { text: "Missing a rule restarts you at Day 1"; font-size: 12px; color: Theme.muted; wrap: word-wrap; }
+                        }
+                        VerticalLayout { alignment: center; Toggle { on: AppState.strict; toggled => { AppState.act("strict", 0); } } }
+                    }
+                }
+                Rectangle { height: 10px; }
+                Card {
+                    gap: 16px;
+                    Text { text: "How your days work"; font-size: 15px; font-weight: 600; color: Theme.text; }
+                    for step[i] in [
+                        { t: "Set your daily rules", s: "Keep them short and clear" },
+                        { t: "Check them off before midnight", s: "Each full day adds to your streak" },
+                        { t: AppState.finish-title, s: AppState.finish-hint },
+                    ] : HorizontalLayout {
+                        spacing: 12px;
+                        Rectangle {
+                            width: 28px; height: 28px; border-radius: 14px; background: #ffffff12;
+                            Text { text: i + 1; font-size: 12px; font-weight: 700; color: Theme.accent; horizontal-alignment: center; vertical-alignment: center; }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            Text { text: step.t; font-size: 13px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+                            Text { text: step.s; font-size: 12px; color: Theme.muted; wrap: word-wrap; }
+                        }
+                    }
+                }
+                Rectangle { height: 24px; }
+                Btn { text: AppState.start-label; clicked => { AppState.act("start", 0); } }
+                Rectangle { height: 6px; }
+                Rectangle {
+                    height: 44px;
+                    Text { text: "I already have an account"; font-size: 13px; color: Theme.muted; horizontal-alignment: center; vertical-alignment: center; }
+                    TouchArea { clicked => { AppState.act("have-account", 0); } }
+                }
+            }
+        }
+    }
+}

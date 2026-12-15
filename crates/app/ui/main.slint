@@ -1,0 +1,131 @@
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { AppState, RuleItem, MilestoneItem, StatTile, TargetItem, ChallengeItem, ReminderItem, TimelineEntry, BarItem, CellItem, Pair, BadgeItem, SettingRow, SettingGroup, ChoiceItem } from "state.slint";
+import { Icon } from "components.slint";
+import { SheetHost } from "sheets.slint";
+import { WelcomeScreen } from "screens/welcome.slint";
+import { HomeScreen } from "screens/home.slint";
+import { ChallengesScreen } from "screens/challenges.slint";
+import { DetailScreen } from "screens/detail.slint";
+import { TargetsScreen } from "screens/targets.slint";
+import { ProgressScreen } from "screens/progress.slint";
+import { ProfileScreen } from "screens/profile.slint";
+import { SettingsScreen } from "screens/settings.slint";
+import { RemindersScreen } from "screens/reminders.slint";
+
+export { AppState, Theme, RuleItem, MilestoneItem, StatTile, TargetItem, ChallengeItem, ReminderItem, TimelineEntry, BarItem, CellItem, Pair, BadgeItem, SettingRow, SettingGroup, ChoiceItem }
+
+component TabBar inherits Rectangle {
+    property <[string]> icons: [Icons.home, Icons.flag, Icons.list, Icons.stats, Icons.user];
+    property <[string]> labels: ["Home", "Goals", "Targets", "Stats", "Profile"];
+    height: 66px;
+    border-radius: 33px;
+    background: #141a17f5;
+    border-width: 1px;
+    border-color: #ffffff1f;
+    property <length> cell: (root.width - 12px) / 5;
+    // glass "lens" behind the active tab
+    Rectangle {
+        x: 6px + root.cell * AppState.tab-index + (root.cell - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: Math.min(root.cell - 4px, 62px);
+        height: 50px;
+        border-radius: 25px;
+        background: #ffffff17;
+        border-width: 1px;
+        border-color: #ffffff30;
+        animate x { duration: 420ms; easing: cubic-bezier(0.34, 1.35, 0.5, 1); }
+    }
+    for i in 5: Rectangle {
+        x: 6px + root.cell * i;
+        width: root.cell;
+        height: parent.height;
+        VerticalLayout {
+            alignment: center;
+            spacing: 3px;
+            Rectangle {
+                height: 22px;
+                Icon { x: (parent.width - 22px) / 2; d: root.icons[i]; size: 22px; color: AppState.tab-index == i ? Theme.accent : Theme.muted; }
+            }
+            Text { text: root.labels[i]; font-size: 10px; font-weight: 500; horizontal-alignment: center; color: AppState.tab-index == i ? Theme.accent : Theme.muted; }
+        }
+        TouchArea { clicked => { AppState.tab(i); } }
+    }
+}
+
+component Confetti inherits Rectangle {
+    // Runs only while Rust has `burst` armed; every particle is a pure function of time.
+    property <duration> t0;
+    init => { root.t0 = animation-tick(); }
+    for i in 40: Path {
+        property <float> seed: Math.mod(Math.abs(Math.sin((i * 91.7 + 3.3) * 1deg) * 10000), 1);
+        property <float> seed2: Math.mod(Math.abs(Math.sin((i * 12.9 + 7.1) * 1deg) * 10000), 1);
+        property <float> t: Math.min((animation-tick() - root.t0) / 1ms / 1600, 1);
+        property <angle> a: (self.seed * 720) * self.t * 1deg;
+        property <float> ca: Math.cos(self.a);
+        property <float> sa: Math.sin(self.a);
+        x: root.width / 2 + (self.seed - 0.5) * 340px * self.t;
+        y: root.height * 0.3 + (self.seed2 * 360px) * self.t + 260px * self.t * self.t;
+        width: 20px;
+        height: 20px;
+        viewbox-x: 0;
+        viewbox-y: 0;
+        viewbox-width: 20;
+        viewbox-height: 20;
+        // 8×12 rectangle rotated about its centre (10,10)
+        commands: "M \{10 - 4 * self.ca + 6 * self.sa} \{10 - 4 * self.sa - 6 * self.ca} L \{10 + 4 * self.ca + 6 * self.sa} \{10 + 4 * self.sa - 6 * self.ca} L \{10 + 4 * self.ca - 6 * self.sa} \{10 + 4 * self.sa + 6 * self.ca} L \{10 - 4 * self.ca - 6 * self.sa} \{10 - 4 * self.sa + 6 * self.ca} Z";
+        opacity: 1 - self.t;
+        fill: Math.mod(i, 3) == 0 ? Theme.accent : Math.mod(i, 3) == 1 ? #b6ffcf : #ffffff;
+    }
+}
+
+export component MainWindow inherits Window {
+    title: "Strict 90";
+    background: Theme.bg;
+    preferred-width: 390px;
+    preferred-height: 844px;
+    default-font-size: 14px;
+
+    changed safe-area-insets => {
+        AppState.inset-top = self.safe-area-insets.top;
+        AppState.inset-bottom = self.safe-area-insets.bottom;
+    }
+    init => {
+        AppState.inset-top = self.safe-area-insets.top;
+        AppState.inset-bottom = self.safe-area-insets.bottom;
+    }
+
+    Rectangle {
+        if AppState.screen == "welcome": WelcomeScreen { }
+        if AppState.screen == "home": HomeScreen { }
+        if AppState.screen == "challenges": ChallengesScreen { }
+        if AppState.screen == "detail": DetailScreen { }
+        if AppState.screen == "targets": TargetsScreen { }
+        if AppState.screen == "progress": ProgressScreen { }
+        if AppState.screen == "profile": ProfileScreen { }
+        if AppState.screen == "settings": SettingsScreen { }
+        if AppState.screen == "reminders": RemindersScreen { }
+    }
+
+    if AppState.show-tabs: TabBar {
+        x: 14px;
+        width: parent.width - 28px;
+        y: parent.height - self.height - 14px - AppState.inset-bottom;
+    }
+
+    SheetHost { }
+
+    if AppState.burst > 0: Confetti { width: parent.width; height: parent.height; }
+
+    // toast
+    Rectangle {
+        width: toast-text.preferred-width + 32px;
+        height: 38px;
+        x: (parent.width - self.width) / 2;
+        y: AppState.toast-visible ? AppState.inset-top + 14px : -60px;
+        border-radius: 12px;
+        background: #eceeed;
+        animate y { duration: 380ms; easing: cubic-bezier(0.5, 1.6, 0.5, 1); }
+        toast-text := Text { text: AppState.toast; font-size: 13px; font-weight: 500; color: #06210f; horizontal-alignment: center; vertical-alignment: center; }
+    }
+}

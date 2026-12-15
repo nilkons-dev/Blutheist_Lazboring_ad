@@ -1,0 +1,153 @@
+//! Persistent data model. Every field has a default so older save files keep loading.
+
+use serde::{Deserialize, Serialize};
+
+pub const MILESTONES: [u32; 8] = [7, 30, 60, 90, 180, 365, 730, 1000];
+pub const ACCENTS: [&str; 3] = ["#3DCB7A", "#5EB6E0", "#E0B252"];
+pub const ACCENT_NAMES: [&str; 3] = ["Green", "Blue", "Amber"];
+pub const STEP_GOALS: [u32; 5] = [6000, 8000, 10000, 12000, 15000];
+pub const CATEGORIES: [&str; 4] = ["Health", "Work", "Study", "Personal"];
+pub const MOODS: [&str; 4] = ["Great", "Good", "Okay", "Low"];
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Rule {
+    pub n: String,
+    pub d: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Target {
+    pub n: String,
+    pub t: String,
+    pub c: String,
+    pub d: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Challenge {
+    pub n: String,
+    pub d: u32,
+    pub of: u32,
+    #[serde(default)]
+    pub ck: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Reminder {
+    pub t: String,
+    pub n: String,
+    pub on: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct JournalEntry {
+    pub m: String,
+    pub x: String,
+    pub d: String,
+}
+
+/// Today's movement totals. Reset automatically when the date changes.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Activity {
+    pub date: String,
+    pub steps: u32,
+    pub bike: f64,
+    pub floors: u32,
+    pub hit: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct State {
+    /// Challenge length in days; 0 means lifetime.
+    pub plan: u32,
+    pub strict: bool,
+    pub name: String,
+    pub streak: u32,
+    pub best: u32,
+    /// One score (0–100) per finished day; 0 = missed.
+    pub log: Vec<u32>,
+    pub rem: bool,
+    pub hap: bool,
+    pub sync: bool,
+    pub acc: usize,
+    pub rules: Vec<Rule>,
+    pub targets: Vec<Target>,
+    pub challenges: Vec<Challenge>,
+    pub reminders: Vec<Reminder>,
+    pub journal: Vec<JournalEntry>,
+    pub onb: bool,
+    pub demo: bool,
+    /// Height in cm, used to estimate stride length.
+    pub h: u32,
+    /// Daily step goal.
+    pub sg: u32,
+    pub act: Activity,
+    /// ISO date of the last day that was processed.
+    pub last: String,
+    /// ISO date the challenge started.
+    pub start: String,
+}
+
+impl Default for State {
+    fn default() -> Self {
+        State {
+            plan: 90,
+            strict: true,
+            name: "Champion".into(),
+            streak: 65,
+            best: 65,
+            log: (0..65).map(|i| (78.0 + crate::engine::rnd(i) * 22.0).round() as u32).collect(),
+            rem: true,
+            hap: true,
+            sync: true,
+            acc: 0,
+            rules: vec![
+                Rule { n: "Workout 30 minutes".into(), d: true },
+                Rule { n: "No sugar or junk food".into(), d: true },
+                Rule { n: "Read 20 pages".into(), d: false },
+                Rule { n: "Drink 3L water".into(), d: false },
+                Rule { n: "Sleep before 11 PM".into(), d: false },
+            ],
+            targets: vec![
+                tg("Morning workout", "06:00", "Health", true),
+                tg("Read 20 pages", "07:30", "Study", true),
+                tg("Drink 3L water", "All day", "Health", true),
+                tg("Finish project proposal", "14:00", "Work", false),
+                tg("Call family", "18:00", "Personal", false),
+                tg("Journal", "21:30", "Personal", false),
+            ],
+            challenges: vec![
+                ch("No Sugar", 21, 30),
+                ch("Cold Showers", 12, 21),
+                ch("Deep Work 4h", 38, 60),
+                ch("Early Rise 5 AM", 9, 30),
+            ],
+            reminders: vec![
+                Reminder { t: "06:00".into(), n: "Morning workout".into(), on: true },
+                Reminder { t: "21:30".into(), n: "Journal".into(), on: true },
+                Reminder { t: "22:00".into(), n: "Evening check-in".into(), on: true },
+            ],
+            journal: vec![JournalEntry {
+                m: "Good".into(),
+                x: "Skipped dessert at the party. Proud of that.".into(),
+                d: "Day 65".into(),
+            }],
+            onb: false,
+            demo: true,
+            h: 170,
+            sg: 10000,
+            act: Activity::default(),
+            last: String::new(),
+            start: "2026-10-05".into(),
+        }
+    }
+}
+
+fn tg(n: &str, t: &str, c: &str, d: bool) -> Target {
+    Target { n: n.into(), t: t.into(), c: c.into(), d }
+}
+
+fn ch(n: &str, d: u32, of: u32) -> Challenge {
+    Challenge { n: n.into(), d, of, ck: false }
+}

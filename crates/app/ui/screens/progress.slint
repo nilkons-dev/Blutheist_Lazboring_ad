@@ -1,0 +1,134 @@
+import { Theme } from "../theme.slint";
+import { AppState } from "../state.slint";
+import { Card, Tile, Header, Seg } from "../components.slint";
+
+component BarChart inherits Rectangle {
+    property <length> plot-h: 130px;
+    property <length> gap: AppState.bars.length > 40 ? 1px : AppState.bars.length > 10 ? 3px : 8px;
+    height: root.plot-h + 28px;
+    // y axis labels
+    Text { x: 0; y: 0; text: "100"; font-size: 10px; color: #7d8791; }
+    Text { x: 0; y: root.plot-h / 2 - 6px; text: "50"; font-size: 10px; color: #7d8791; }
+    Text { x: 0; y: root.plot-h - 10px; text: "0"; font-size: 10px; color: #7d8791; }
+    plot := Rectangle {
+        x: 30px;
+        y: 0;
+        width: parent.width - 30px;
+        height: root.plot-h;
+        property <length> slot: self.width / Math.max(AppState.bars.length, 1);
+        Rectangle { y: parent.height - 1px; height: 1px; background: #3a3f48; }
+        for b[i] in AppState.bars: Rectangle {
+            x: plot.slot * i + root.gap / 2;
+            width: Math.max(plot.slot - root.gap, 1px);
+            height: Math.max(b.h * root.plot-h, 2px);
+            y: root.plot-h - self.height;
+            border-top-left-radius: 3px;
+            border-top-right-radius: 3px;
+            background: b.on ? Theme.accent : Theme.bar-dim;
+        }
+        if AppState.bar-sel >= 0: Rectangle {
+            property <length> cx: plot.slot * AppState.bar-sel + plot.slot / 2;
+            property <length> top: root.plot-h - Math.max(AppState.bars[AppState.bar-sel].h * root.plot-h, 2px) - 30px;
+            width: tip.preferred-width + 16px;
+            height: 22px;
+            x: Math.clamp(self.cx - self.width / 2, 0px, plot.width - self.width);
+            y: Math.max(self.top, -4px);
+            border-radius: 9px;
+            background: #ffffff;
+            tip := Text { text: AppState.bar-tip; font-size: 11px; font-weight: 600; color: #000000; horizontal-alignment: center; vertical-alignment: center; }
+        }
+        TouchArea {
+            pointer-event(e) => { if (e.kind == PointerEventKind.down) { AppState.bar-select(self.mouse-x / self.width); } }
+            moved => { AppState.bar-select(self.mouse-x / self.width); }
+        }
+    }
+    Text { x: 30px; y: root.plot-h + 8px; text: AppState.chart-left-label; font-size: 10px; color: #7d8791; }
+    Text { x: parent.width - self.width; y: root.plot-h + 8px; text: "Today"; font-size: 10px; color: #7d8791; }
+}
+
+component HeatMap inherits Rectangle {
+    property <length> gap: 5px;
+    property <length> cell: (root.width - 9 * root.gap) / 10;
+    height: Math.ceil(AppState.cells.length / 10) * (root.cell + root.gap) - root.gap;
+    for c[i] in AppState.cells: Rectangle {
+        x: Math.mod(i, 10) * (root.cell + root.gap);
+        y: Math.floor(i / 10) * (root.cell + root.gap);
+        width: root.cell;
+        height: root.cell;
+        border-radius: 4px;
+        background: c.kind == 1 ? Theme.heat-done : c.kind == 2 ? Theme.heat-miss : c.kind == 3 ? #00000000 : #ffffff0d;
+        border-width: c.kind == 3 ? 1.5px : 0px;
+        border-color: Theme.accent;
+        TouchArea { clicked => { AppState.act("heat-cell", i); } }
+    }
+}
+
+export component ProgressScreen inherits Rectangle {
+    Flickable {
+        VerticalLayout {
+            Header {
+                HorizontalLayout {
+                    Text { text: "Progress"; font-size: 22px; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                    Rectangle { horizontal-stretch: 1; }
+                    Text { text: AppState.progress-month; font-size: 13px; color: #b9c3bd; vertical-alignment: center; }
+                }
+                Seg {
+                    items: ["Week", "Month", "90 Days"];
+                    index: AppState.period-index;
+                    picked(i) => { AppState.act("period", i); }
+                }
+            }
+            VerticalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 14px;
+                padding-bottom: 110px + AppState.inset-bottom;
+                alignment: start;
+                spacing: 10px;
+                HorizontalLayout {
+                    spacing: 10px;
+                    for s in AppState.progress-stats : Card {
+                        horizontal-stretch: 1;
+                        pad: 12px;
+                        Text { text: s.value; font-size: 22px; font-weight: 600; color: Theme.accent; }
+                        Text { text: s.label; font-size: 12px; color: Theme.muted; }
+                    }
+                }
+                Card {
+                    gap: 12px;
+                    HorizontalLayout {
+                        Text { text: "Discipline score"; font-size: 15px; font-weight: 500; color: Theme.text; }
+                        Rectangle { horizontal-stretch: 1; }
+                        Text { text: AppState.chart-avg; font-size: 12px; color: Theme.link; }
+                    }
+                    BarChart { }
+                }
+                Card {
+                    gap: 10px;
+                    HorizontalLayout {
+                        Text { text: AppState.map-title; font-size: 15px; font-weight: 500; color: Theme.text; }
+                        Rectangle { horizontal-stretch: 1; }
+                        Text { text: AppState.map-done; font-size: 12px; color: Theme.muted; }
+                    }
+                    HeatMap { }
+                }
+                Card {
+                    gap: 10px;
+                    Text { text: "Insights"; font-size: 15px; font-weight: 500; color: Theme.text; }
+                    for r in [0, 2] : HorizontalLayout {
+                        spacing: 8px;
+                        for k in [0, 1] : Tile {
+                            horizontal-stretch: 1;
+                            VerticalLayout {
+                                padding-left: 12px; padding-right: 12px; padding-top: 10px; padding-bottom: 10px;
+                                spacing: 5px;
+                                Text { text: AppState.insights[r + k].label; font-size: 12px; color: Theme.muted; }
+                                Text { text: AppState.insights[r + k].value; font-size: 17px; font-weight: 600; color: Theme.text; }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,58 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust (stable) + Android target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run core tests
+        run: cargo test -p strict90-core
+
+      - name: Install cargo-apk
+        run: cargo install cargo-apk --locked
+
+      - name: Locate the Android SDK / NDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          NDK=$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)
+          echo "ANDROID_NDK_ROOT=$NDK" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$NDK" >> "$GITHUB_ENV"
+
+      - name: Create signing key (CI only, replace with your own for the Play Store)
+        run: keytool -genkeypair -v -keystore ci-release.keystore -storepass strict90ci -keypass strict90ci -alias cargo-apk -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Strict90"
+
+      - name: Build release APK
+        run: cargo apk build --release -p strict90 --lib
+        env:
+          CARGO_APK_RELEASE_KEYSTORE: ${{ github.workspace }}/ci-release.keystore
+          CARGO_APK_RELEASE_KEYSTORE_PASSWORD: strict90ci
+
+      - name: Collect APK
+        run: |
+          ls -la target/release/apk/
+          mkdir -p dist
+          cp target/release/apk/Strict90.apk dist/Strict90.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Strict90-apk
+          path: dist/Strict90.apk
