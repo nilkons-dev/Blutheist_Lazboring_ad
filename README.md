@@ -1,4 +1,4 @@
-# Strict 90 — discipline tracker (Rust + Slint, Android)
+# Lazboring — discipline tracker (Rust + Slint, Android)
 
 A native Android app (no WebView, no HTML) written in Rust. The UI is declared with
 [Slint](https://slint.dev); all logic lives in plain, tested Rust.
@@ -52,8 +52,8 @@ STRICT90_SIMULATE_STEPS=1 cargo run -p strict90 --bin strict90-desktop   # fake 
 
 ## Build the APK
 
-Push to GitHub: the **Build Android APK** workflow runs the tests and uploads
-`Strict90.apk` as a build artifact (Actions -> latest run -> Artifacts).
+Push to GitHub: the **Build Lazboring APK** workflow runs the tests and uploads
+`Lazboring.apk` as a build artifact (Actions -> latest run -> Artifacts).
 The CI uses a throw-away signing key; create your own keystore before publishing.
 
 Locally (needs the Android SDK + NDK): `cargo install cargo-apk` then

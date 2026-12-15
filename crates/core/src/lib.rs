@@ -1,4 +1,4 @@
-//! Strict 90 core: all app logic, independent of the UI and of Android.
+//! Lazboring core: all app logic, independent of the UI and of Android.
 
 pub mod clock;
 pub mod engine;

@@ -5,7 +5,7 @@
 
 use super::{AccelSink, GpsSink, Platform};
 use jni::{
-    objects::{GlobalRef, JClass, JObject, JValue},
+    objects::{GlobalRef, JClass, JObject, JString, JValue},
     sys::{jdouble, jlong},
     JNIEnv, JavaVM, NativeMethod,
 };
@@ -77,11 +77,42 @@ fn has_permission(permission: &str) -> bool {
     .unwrap_or(false)
 }
 
+/// `Context.getFilesDir()` — the app-private files folder.
+fn files_dir_via_jni() -> Option<PathBuf> {
+    with_env(|env, activity| {
+        let file = env.call_method(activity, "getFilesDir", "()Ljava/io/File;", &[])?.l()?;
+        let path = env.call_method(&file, "getAbsolutePath", "()Ljava/lang/String;", &[])?.l()?;
+        let path: String = env.get_string(&JString::from(path))?.into();
+        Ok(PathBuf::from(path))
+    })
+}
+
+fn is_writable(dir: &std::path::Path) -> bool {
+    if std::fs::create_dir_all(dir).is_err() {
+        return false;
+    }
+    let probe = dir.join(".write-test");
+    let ok = std::fs::write(&probe, b"1").is_ok();
+    let _ = std::fs::remove_file(probe);
+    ok
+}
+
 pub struct AndroidPlatform;
 
 impl Platform for AndroidPlatform {
     fn data_dir(&self) -> PathBuf {
-        APP.get().and_then(|a| a.internal_data_path()).unwrap_or_else(|| PathBuf::from("/data/local/tmp"))
+        // The save file must live in a folder this app can really write to, otherwise nothing
+        // is remembered between launches. Try the usual sources and keep the first writable one.
+        let mut candidates: Vec<PathBuf> = Vec::new();
+        candidates.extend(APP.get().and_then(|a| a.internal_data_path()));
+        candidates.extend(files_dir_via_jni());
+        candidates.push(PathBuf::from(format!("/data/data/{PACKAGE}/files")));
+        for dir in &candidates {
+            if is_writable(dir) {
+                return dir.clone();
+            }
+        }
+        candidates.into_iter().next().unwrap_or_else(|| PathBuf::from("/data/local/tmp"))
     }
 
     fn vibrate(&self, ms: u32) {
@@ -185,7 +216,7 @@ impl Platform for AndroidPlatform {
     fn copy_text(&self, text: &str) -> bool {
         with_env(|env, activity| {
             let cm = system_service(env, activity, "clipboard")?;
-            let label = env.new_string("Strict 90")?;
+            let label = env.new_string("Lazboring")?;
             let t = env.new_string(text)?;
             let clip = env
                 .call_static_method(

@@ -495,7 +495,7 @@ impl Engine {
     }
 
     pub fn share_text(&self) -> String {
-        format!("Day {} · {}-day streak on Strict 90", self.day(), self.s.streak)
+        format!("Day {} · {}-day streak on Lazboring", self.day(), self.s.streak)
     }
 }
 

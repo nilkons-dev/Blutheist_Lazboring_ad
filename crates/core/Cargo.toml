@@ -2,7 +2,7 @@
 name = "strict90-core"
 version = "1.0.0"
 edition = "2021"
-description = "Platform-independent logic for the Strict 90 discipline tracker"
+description = "Platform-independent logic for the Lazboring discipline tracker"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

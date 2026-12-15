@@ -1,4 +1,4 @@
-//! Strict 90 — Android / desktop app entry points.
+//! Lazboring — Android / desktop app entry points.
 
 slint::include_modules!();
 

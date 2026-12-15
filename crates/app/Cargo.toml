@@ -33,7 +33,7 @@ slint = { version = "1.19", default-features = false, features = ["std", "compat
 # ---- Android packaging (cargo-apk) -------------------------------------------
 [package.metadata.android]
 package = "dev.nilkons.strict90"
-apk_name = "Strict90"
+apk_name = "Lazboring"
 resources = "android/res"
 build_targets = ["aarch64-linux-android"]
 
@@ -42,7 +42,7 @@ min_sdk_version = 26
 target_sdk_version = 34
 
 [package.metadata.android.application]
-label = "Strict 90"
+label = "Lazboring"
 icon = "@mipmap/ic_launcher"
 theme = "@style/AppTheme"
 

@@ -30,8 +30,8 @@ const PLANS: [u32; 4] = [30, 60, 90, 0];
 const EXPLORE: [&str; 6] =
     ["Digital Detox", "Read 30 Books", "Run 5K", "Meditate 10 min", "No Alcohol", "Learn a Language"];
 
-const PRIVACY: &str = "Strict 90 keeps everything on this device. There are no accounts, no servers and no analytics. Step and GPS data is only used to fill today's activity card and is never uploaded.";
-const TERMS: &str = "Strict 90 is a personal habit tracker provided as is. It is not medical advice. Keep moving at a pace that is safe for you.";
+const PRIVACY: &str = "Lazboring keeps everything on this device. There are no accounts, no servers and no analytics. Step and GPS data is only used to fill today's activity card and is never uploaded.";
+const TERMS: &str = "Lazboring is a personal habit tracker provided as is. It is not medical advice. Keep moving at a pace that is safe for you.";
 
 /// State shared with the sensor threads.
 #[derive(Default)]
@@ -85,10 +85,18 @@ fn pair(l: &str, v: impl AsRef<str>, s: &str) -> Pair {
 
 pub fn start(ui: &MainWindow) {
     let plat = platform::current();
-    let path = plat.data_dir().join("state.json");
+    let dir = plat.data_dir();
+    let path = dir.join("state.json");
     let loaded = storage::load(&path);
-    let screen = if loaded.as_ref().is_some_and(|s| s.onb) { "home" } else { "welcome" };
-    let eng = Engine::new(loaded.unwrap_or_default());
+    // The welcome screen is shown exactly once: either the save says it was completed, or the
+    // separate marker file does (that one survives even if state.json is lost or damaged).
+    let onboarded = loaded.as_ref().is_some_and(|s| s.onb) || storage::is_onboarded(&dir);
+    let mut eng = Engine::new(loaded.unwrap_or_default());
+    if onboarded && !eng.s.onb {
+        eng.start_challenge("", &clock::now());
+        eng.s.demo = false;
+    }
+    let screen = if onboarded { "home" } else { "welcome" };
     let ctrl = Rc::new(RefCell::new(Ctrl {
         ui: ui.as_weak(),
         eng,
@@ -293,7 +301,7 @@ impl Ctrl {
         }
         self.last_fired = Some(key);
         for n in due {
-            self.plat.notify("Strict 90", &n);
+            self.plat.notify("Lazboring", &n);
         }
         self.buzz(120);
     }
@@ -407,6 +415,9 @@ impl Ctrl {
                 let name = self.with_ui_get(|st| st.get_f_name().to_string());
                 self.eng.start_challenge(&name, &clock::now());
                 self.eng.s.demo = false;
+                if let Some(dir) = self.path.parent() {
+                    storage::set_onboarded(dir, true);
+                }
                 self.plat.request_notification_permission();
                 self.stack.clear();
                 self.set_screen("home");
@@ -553,12 +564,18 @@ impl Ctrl {
             }
             "logout" => {
                 self.eng.s.onb = false;
+                if let Some(dir) = self.path.parent() {
+                    storage::set_onboarded(dir, false);
+                }
                 self.stack.clear();
                 self.set_screen("welcome");
             }
             "abandon-yes" => {
                 self.eng.reset_challenge();
                 self.eng.s.onb = false;
+                if let Some(dir) = self.path.parent() {
+                    storage::set_onboarded(dir, false);
+                }
                 self.stack.clear();
                 self.set_screen("welcome");
             }
