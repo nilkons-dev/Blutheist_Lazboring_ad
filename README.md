@@ -64,3 +64,15 @@ Locally (needs the Android SDK + NDK): `cargo install cargo-apk` then
 * Step counting uses the accelerometer and works while the app is open. Reminders
   also fire only while the app is running (no background service yet).
 * All data stays on the device (`state.json` in the app's private storage).
+
+## Branding (lazboring)
+
+| What | Where |
+|---|---|
+| Source artwork (logo, wordmark, HTML splash preview) | `brand/` |
+| Launch splash animation (native Slint, 3.3 s) | `crates/app/ui/splash.slint`, shown by `main.slint` |
+| Launcher icon (adaptive + legacy PNGs) and launch theme | `crates/app/android/res/` |
+| Icon generator | `python3 tools/gen_android_icons.py` (needs Pillow) |
+
+The splash is one clock (`tt`) driving every shape, so it can be frozen for debugging with
+`Splash { seek: 1.8; }`. The headless screenshot tool disables it (`ui.set_splash(false)`).

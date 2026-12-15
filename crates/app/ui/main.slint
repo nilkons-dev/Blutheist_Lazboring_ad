@@ -12,6 +12,7 @@ import { ProgressScreen } from "screens/progress.slint";
 import { ProfileScreen } from "screens/profile.slint";
 import { SettingsScreen } from "screens/settings.slint";
 import { RemindersScreen } from "screens/reminders.slint";
+import { Splash } from "splash.slint";
 
 export { AppState, Theme, RuleItem, MilestoneItem, StatTile, TargetItem, ChallengeItem, ReminderItem, TimelineEntry, BarItem, CellItem, Pair, BadgeItem, SettingRow, SettingGroup, ChoiceItem }
 
@@ -86,6 +87,10 @@ export component MainWindow inherits Window {
     preferred-height: 844px;
     default-font-size: 14px;
 
+    // lazboring launch animation; the headless screenshot tool turns it off.
+    in property <bool> splash: true;
+    property <bool> splash-done: false;
+
     changed safe-area-insets => {
         AppState.inset-top = self.safe-area-insets.top;
         AppState.inset-bottom = self.safe-area-insets.bottom;
@@ -127,5 +132,12 @@ export component MainWindow inherits Window {
         background: #eceeed;
         animate y { duration: 380ms; easing: cubic-bezier(0.5, 1.6, 0.5, 1); }
         toast-text := Text { text: AppState.toast; font-size: 13px; font-weight: 500; color: #06210f; horizontal-alignment: center; vertical-alignment: center; }
+    }
+
+    // launch splash: always the last child so it covers everything, removed when it finishes
+    if root.splash && !root.splash-done: Splash {
+        width: parent.width;
+        height: parent.height;
+        finished => { root.splash-done = true; }
     }
 }

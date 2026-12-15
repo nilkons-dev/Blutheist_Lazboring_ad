@@ -1,0 +1,272 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>lazboring splash</title>
+<meta name="claude:search" content="An animated app launch splash screen for the lazboring brand. The half-slate, half-coral logo mark wakes up, then the camera glides out to reveal the full lowercase wordmark on a deep navy background. Replay button and progress line included. Also called intro animation, logo reveal or launch animation.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500&amp;display=swap">
+<style>
+  /* Layout: full-viewport dark stage, lockup centered, quiet replay bar with a progress line at the bottom.
+     Timeline (s): ring .1 > coral .3 > eyes .7 > zoom-out .9-2.1 > letters 1.4-2.3 > i dot drop 1.6-2.6 > blink 2.65 > end 2.9 */
+  :root {
+    --bg: #101820;
+    --ink: #eaf0f7;
+    --slate: #94a3b8;
+    --coral: #ff7a59;
+    --line: #2b3745;
+    --font-ui: "Hind Siliguri", system-ui, -apple-system, "Segoe UI", "Noto Sans Bengali", sans-serif;
+    --ease-soft: cubic-bezier(.37, 0, .63, 1);
+    --ease-out: cubic-bezier(.22, 1, .36, 1);
+    --ease-io: cubic-bezier(.65, 0, .35, 1);
+    color-scheme: dark;
+  }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-ui);
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+  }
+  .app {
+    height: 100%;
+    display: grid;
+    grid-template-rows: 1fr auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 0;
+  }
+  .stage-wrap {
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    min-height: 0;
+  }
+  .stage {
+    display: block;
+    width: min(100%, 880px);
+    height: auto;
+    overflow: visible;
+    shape-rendering: geometricPrecision;
+  }
+
+  /* Brand shapes */
+  .word { fill: none; stroke: var(--ink); stroke-width: 38; stroke-linecap: round; stroke-linejoin: round; }
+  .ring { fill: none; stroke: var(--slate); stroke-width: 38; stroke-linecap: round; }
+  .coral { fill: var(--coral); }
+  .eyeR { fill: var(--bg); }
+  .eyeL { fill: var(--slate); }
+  .dot { fill: var(--coral); }
+
+  /* Resting (pre-run) states. Animations below run only while .run is on the wrapper. */
+  .draw { stroke-dasharray: 1 2; stroke-dashoffset: 1; opacity: 0; }
+  .coral { transform-box: fill-box; transform-origin: 0 50%; transform: scaleX(0); }
+  .pop { transform-box: fill-box; transform-origin: center; transform: scale(0); opacity: 0; }
+  .zoom { transform: translate(-41px, -1px) scale(5); }
+  .drop { transform-box: fill-box; transform-origin: 50% 100%; transform: translateY(-300px) scale(1, 1); opacity: 0; }
+  .progress i { transform: scaleX(0); }
+
+  /* Motion: only transform, opacity and stroke-dashoffset are animated. */
+  .run .draw { animation: draw var(--t, .62s) var(--e, var(--ease-soft)) var(--d, 0s) both; }
+  @keyframes draw {
+    0%   { stroke-dashoffset: 1; opacity: 0; }
+    10%  { opacity: 1; }
+    100% { stroke-dashoffset: 0; opacity: 1; }
+  }
+  .run .coral { animation: unfold .65s var(--ease-out) .3s both; }
+  @keyframes unfold { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+  .run .pop { animation: pop .45s var(--ease-out) var(--d, 0s) both; }
+  @keyframes pop { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+  /* i dot: falls with gravity, lands with a soft squash, rebounds twice and settles */
+  .run .drop { animation: drop 1s linear var(--d, 0s) both; }
+  @keyframes drop {
+    0%   { transform: translateY(-300px) scale(1, 1); opacity: 0; animation-timing-function: cubic-bezier(.55, 0, .85, .45); }
+    5%   { opacity: 1; }
+    52%  { transform: translateY(0) scale(1.12, .84); animation-timing-function: cubic-bezier(.2, .6, .4, 1); }
+    64%  { transform: translateY(-26px) scale(.97, 1.04); animation-timing-function: cubic-bezier(.55, 0, .85, .45); }
+    76%  { transform: translateY(0) scale(1.05, .93); animation-timing-function: cubic-bezier(.2, .6, .4, 1); }
+    88%  { transform: translateY(-5px) scale(1, 1); animation-timing-function: cubic-bezier(.55, 0, .85, .45); }
+    100% { transform: translateY(0) scale(1, 1); opacity: 1; }
+  }
+
+  .blink { transform-box: view-box; }
+  .run .blink { animation: blink .26s var(--ease-soft) 2.65s both; }
+  @keyframes blink { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.1); } }
+
+  /* Zoom-out: scale is interpolated exponentially so the camera speed feels constant. */
+  .run .zoom { animation: zoom 1.2s linear .9s both; }
+  @keyframes zoom {
+    0% { transform: translate(-41.00px, -1.000px) scale(5.0000); }
+    2.5% { transform: translate(-40.99px, -1.000px) scale(4.9988); }
+    5% { transform: translate(-40.95px, -0.999px) scale(4.9907); }
+    7.5% { transform: translate(-40.85px, -0.996px) scale(4.9698); }
+    10% { transform: translate(-40.65px, -0.991px) scale(4.9316); }
+    12.5% { transform: translate(-40.34px, -0.984px) scale(4.8725); }
+    15% { transform: translate(-39.91px, -0.973px) scale(4.7904); }
+    17.5% { transform: translate(-39.34px, -0.959px) scale(4.6844); }
+    20% { transform: translate(-38.63px, -0.942px) scale(4.5550); }
+    22.5% { transform: translate(-37.76px, -0.921px) scale(4.4036); }
+    25% { transform: translate(-36.76px, -0.896px) scale(4.2327); }
+    27.5% { transform: translate(-35.60px, -0.868px) scale(4.0455); }
+    30% { transform: translate(-34.31px, -0.837px) scale(3.8458); }
+    32.5% { transform: translate(-32.89px, -0.802px) scale(3.6374); }
+    35% { transform: translate(-31.36px, -0.765px) scale(3.4245); }
+    37.5% { transform: translate(-29.72px, -0.725px) scale(3.2108); }
+    40% { transform: translate(-27.98px, -0.683px) scale(2.9998); }
+    42.5% { transform: translate(-26.18px, -0.639px) scale(2.7946); }
+    45% { transform: translate(-24.32px, -0.593px) scale(2.5976); }
+    47.5% { transform: translate(-22.42px, -0.547px) scale(2.4110); }
+    50% { transform: translate(-20.50px, -0.500px) scale(2.2361); }
+    52.5% { transform: translate(-18.58px, -0.453px) scale(2.0738); }
+    55% { transform: translate(-16.68px, -0.407px) scale(1.9248); }
+    57.5% { transform: translate(-14.82px, -0.361px) scale(1.7892); }
+    60% { transform: translate(-13.02px, -0.317px) scale(1.6668); }
+    62.5% { transform: translate(-11.28px, -0.275px) scale(1.5573); }
+    65% { transform: translate(-9.64px, -0.235px) scale(1.4601); }
+    67.5% { transform: translate(-8.11px, -0.198px) scale(1.3746); }
+    70% { transform: translate(-6.69px, -0.163px) scale(1.3001); }
+    72.5% { transform: translate(-5.40px, -0.132px) scale(1.2359); }
+    75% { transform: translate(-4.24px, -0.104px) scale(1.1813); }
+    77.5% { transform: translate(-3.24px, -0.079px) scale(1.1354); }
+    80% { transform: translate(-2.37px, -0.058px) scale(1.0977); }
+    82.5% { transform: translate(-1.66px, -0.041px) scale(1.0674); }
+    85% { transform: translate(-1.09px, -0.027px) scale(1.0438); }
+    87.5% { transform: translate(-0.66px, -0.016px) scale(1.0262); }
+    90% { transform: translate(-0.35px, -0.009px) scale(1.0139); }
+    92.5% { transform: translate(-0.15px, -0.004px) scale(1.0061); }
+    95% { transform: translate(-0.05px, -0.001px) scale(1.0019); }
+    97.5% { transform: translate(-0.01px, 0px) scale(1.0002); }
+    100% { transform: translate(0, 0) scale(1); }
+  }
+
+  /* Replay bar with progress line (outside the splash itself) */
+  .bar {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    padding-block: 18px 16px;
+    font-size: 14px;
+    color: var(--slate);
+  }
+  .progress {
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 2px;
+    background: var(--line);
+    overflow: hidden;
+  }
+  .progress i {
+    display: block;
+    height: 100%;
+    background: var(--coral);
+    transform-origin: 0 50%;
+  }
+  .run .progress i { animation: prog 2.9s linear both; }
+  @keyframes prog { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  .bar p { margin: 0; min-width: 0; }
+  .bar button {
+    font: inherit;
+    color: var(--ink);
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 8px 18px;
+    cursor: pointer;
+    transition: border-color .2s ease, color .2s ease;
+  }
+  .bar button:hover { border-color: var(--coral); color: var(--coral); }
+  .bar button:focus-visible { outline: 2px solid var(--coral); outline-offset: 3px; }
+
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) {
+    .run .zoom, .run .draw, .run .coral, .run .pop, .run .drop, .run .blink, .run .progress i { animation: none !important; }
+    .draw { stroke-dashoffset: 0; opacity: 1; }
+    .coral, .zoom { transform: none; }
+    .pop, .drop { transform: none; opacity: 1; }
+    .progress i { transform: none; }
+    .run .stage { animation: fade .5s ease both; }
+  }
+</style>
+
+<div class="app run" id="app">
+  <main class="stage-wrap">
+    <svg class="stage" viewBox="255 265 2030 530" role="img" aria-label="lazboring লোগো ইন্ট্রো অ্যানিমেশন" xmlns="http://www.w3.org/2000/svg">
+      <g transform="translate(1311 531)">
+        <g class="zoom">
+          <g transform="translate(-1311 -531)">
+
+            <!-- wordmark letters: b and r first, then outward -->
+            <g class="word">
+              <g style="--d:1.7s">
+                <path class="draw" pathLength="1" d="M304 303 V617"/>
+              </g>
+              <g style="--d:1.6s">
+                <circle class="draw" pathLength="1" cx="494" cy="531" r="85"/>
+                <path class="draw" pathLength="1" d="M580 446 V617"/>
+              </g>
+              <g style="--d:1.5s">
+                <path class="draw" pathLength="1" d="M674 446 H846 L674 617 H846"/>
+              </g>
+              <g style="--d:1.4s">
+                <path class="draw" pathLength="1" d="M950 303 V617"/>
+                <circle class="draw" pathLength="1" cx="1036" cy="531" r="85"/>
+              </g>
+              <g style="--d:1.4s">
+                <path class="draw" pathLength="1" d="M1501 617 V446"/>
+                <path class="draw" pathLength="1" d="M1501 531 A85 85 0 0 1 1587 446"/>
+              </g>
+              <g style="--d:1.5s">
+                <path class="draw" pathLength="1" d="M1692 446 V617"/>
+              </g>
+              <g style="--d:1.6s">
+                <path class="draw" pathLength="1" d="M1795 617 V446"/>
+                <path class="draw" pathLength="1" d="M1795 531 A86 86 0 0 1 1967 531 V617"/>
+              </g>
+              <g style="--d:1.7s">
+                <circle class="draw" pathLength="1" cx="2148" cy="531" r="85"/>
+                <path class="draw" pathLength="1" d="M2233 446 V664 A85 85 0 0 1 2148 750 H2100"/>
+              </g>
+            </g>
+            <circle class="dot drop" cx="1692" cy="332" r="28.5" style="--d:1.6s"/>
+
+            <!-- the "o" mark: slate ring, coral half disc, two eyes -->
+            <g transform="translate(1311 531)">
+              <path class="ring draw" pathLength="1" d="M0 -85.5 A85.5 85.5 0 0 0 0 85.5" style="--d:.1s;--t:.7s;--e:var(--ease-io)"/>
+              <path class="coral" d="M0 -104.5 A104.5 104.5 0 0 1 0 104.5 Z"/>
+              <g class="blink">
+                <circle class="eyeR pop" cx="38" cy="0" r="33.5" style="--d:.7s"/>
+                <circle class="eyeL pop" cx="-38" cy="0" r="22" style="--d:.8s"/>
+              </g>
+            </g>
+
+          </g>
+        </g>
+      </g>
+    </svg>
+  </main>
+
+  <footer class="bar">
+    <div class="progress" aria-hidden="true"><i></i></div>
+    <p>lazboring স্প্ল্যাশ · ২.৯ সেকেন্ড · ৬০ fps</p>
+    <button id="replay" type="button">আবার চালান</button>
+  </footer>
+</div>
+
+<script>
+  (function () {
+    var app = document.getElementById("app");
+    document.getElementById("replay").addEventListener("click", function () {
+      app.classList.remove("run");
+      void app.offsetWidth;
+      app.classList.add("run");
+    });
+  })();
+</script>
+
+</body></html>

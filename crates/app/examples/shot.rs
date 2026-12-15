@@ -19,6 +19,7 @@ fn main() {
     let (w, h) = (390u32, 844u32);
     win.set_size(PhysicalSize::new(w, h));
     let ui = MainWindow::new().unwrap();
+    ui.set_splash(false);
     strict90::controller::start(&ui);
     ui.show().unwrap();
     let st = ui.global::<AppState>();

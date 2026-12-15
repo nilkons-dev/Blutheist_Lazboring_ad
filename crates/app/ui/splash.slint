@@ -1,0 +1,379 @@
+// lazboring launch splash — native Slint port of brand/lazboring-splash-preview.html.
+//
+// Timeline (seconds): ring .1 > coral .3 > eyes .7 > camera zoom-out .9–2.1 > letters 1.4–2.3
+// > "i" dot drop 1.6–2.6 > blink 2.65 > hold > fade-out 3.05–3.3.
+//
+// Everything is a pure function of one clock (`tt`), drawn in the logo's own coordinate system
+// (the SVG viewBox 255 265 2030 530) through Path viewboxes, so the camera zoom is just a moving
+// viewbox. Slint has no stroke-dash, so "draw-on" strokes build their path commands from a
+// progress value instead.
+
+// k = screen px per logo unit; (ox, oy, w, h) = the drawing area (the whole splash, so nothing is clipped)
+struct Cam { vx: float, vy: float, vw: float, vh: float, k: float, ox: length, oy: length, w: length, h: length }
+
+global Brand {
+    out property <color> bg: #101820;
+    out property <color> ink: #eaf0f7;
+    out property <color> slate: #94a3b8;
+    out property <color> coral: #ff7a59;
+}
+
+global Mo {
+    pure public function c01(x: float) -> float { return Math.max(0, Math.min(1, x)); }
+    // progress 0..1 of the window [start, start + dur]
+    pure public function seg(t: float, start: float, dur: float) -> float { return c01((t - start) / dur); }
+    pure public function ease-soft(x: float) -> float { return (1 - Math.cos(x * 180deg)) / 2; }
+    pure public function ease-out(x: float) -> float { return 1 - Math.pow(1 - x, 4); }
+    pure public function ease-in(x: float) -> float { return Math.pow(x, 2.2); }
+    pure public function ease-bounce-up(x: float) -> float { return 1 - Math.pow(1 - x, 2.5); }
+    // smootherstep: matches the camera curve of the original keyframes
+    pure public function ease-io(x: float) -> float { return x * x * x * (x * (x * 6 - 15) + 10); }
+    pure public function r2(x: float) -> float { return Math.round(x * 100) / 100; }
+    // draw-on progress for a letter stroke that starts at `d` seconds and lasts .62s
+    pure public function draw(t: float, d: float) -> float { return ease-soft(seg(t, d, 0.62)); }
+    // "i" dot fall: returns a keyframe phase 0..5 (segment index + eased fraction)
+    pure public function drop-phase(u: float) -> float {
+        if (u < 0.52) { return ease-in(u / 0.52); }
+        else if (u < 0.64) { return 1 + ease-bounce-up((u - 0.52) / 0.12); }
+        else if (u < 0.76) { return 2 + ease-in((u - 0.64) / 0.12); }
+        else if (u < 0.88) { return 3 + ease-bounce-up((u - 0.76) / 0.12); }
+        else { return Math.min(4 + ease-in((u - 0.88) / 0.12), 4.9999); }
+    }
+}
+
+// ---- drawing primitives (all coordinates are logo units, scaled by the camera) ------------
+
+// straight stroke from (x1,y1) towards (x2,y2)
+component Seg inherits Path {
+    in property <Cam> cam;
+    in property <color> ink: Brand.ink;
+    in property <float> x1;
+    in property <float> y1;
+    in property <float> x2;
+    in property <float> y2;
+    in property <float> p;
+    x: cam.ox;
+    y: cam.oy;
+    width: cam.w;
+    height: cam.h;
+    viewbox-x: cam.vx;
+    viewbox-y: cam.vy;
+    viewbox-width: cam.vw;
+    viewbox-height: cam.vh;
+    stroke: ink;
+    stroke-width: 38px * cam.k;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    opacity: Math.min(1, p * 10);
+    commands: "M \{x1} \{y1} L \{Mo.r2(x1 + (x2 - x1) * p)} \{Mo.r2(y1 + (y2 - y1) * p)}";
+}
+
+// full circle outline, drawn clockwise from 3 o'clock (like an SVG <circle> with a dash)
+component Circ inherits Path {
+    in property <Cam> cam;
+    in property <float> cx;
+    in property <float> cy;
+    in property <float> r;
+    in property <float> p;
+    property <angle> th: p * 360deg;
+    property <angle> a1: p < 0.5 ? p * 360deg : 180deg;
+    x: cam.ox;
+    y: cam.oy;
+    width: cam.w;
+    height: cam.h;
+    viewbox-x: cam.vx;
+    viewbox-y: cam.vy;
+    viewbox-width: cam.vw;
+    viewbox-height: cam.vh;
+    stroke: Brand.ink;
+    stroke-width: 38px * cam.k;
+    stroke-line-cap: round;
+    opacity: Math.min(1, p * 10);
+    commands: "M \{cx + r} \{cy} A \{r} \{r} 0 0 1 \{Mo.r2(cx + r * Math.cos(a1))} \{Mo.r2(cy + r * Math.sin(a1))}"
+        + (p > 0.5 ? " A \{r} \{r} 0 0 1 \{Mo.r2(cx + r * Math.cos(th))} \{Mo.r2(cy + r * Math.sin(th))}" : "");
+}
+
+// "z": M674 446 H846 L674 617 H846
+component ZStroke inherits Path {
+    in property <Cam> cam;
+    in property <float> p;
+    property <float> d: p * 586.54;
+    property <float> f2: Math.min(1, Math.max(0, (d - 172) / 242.54));
+    property <float> f3: Math.min(1, Math.max(0, (d - 414.54) / 172));
+    x: cam.ox;
+    y: cam.oy;
+    width: cam.w;
+    height: cam.h;
+    viewbox-x: cam.vx;
+    viewbox-y: cam.vy;
+    viewbox-width: cam.vw;
+    viewbox-height: cam.vh;
+    stroke: Brand.ink;
+    stroke-width: 38px * cam.k;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    opacity: Math.min(1, p * 10);
+    commands: "M 674 446 L \{Mo.r2(674 + Math.min(d, 172))} 446"
+        + (d > 172 ? " L \{Mo.r2(846 - 172 * f2)} \{Mo.r2(446 + 171 * f2)}" : "")
+        + (d > 414.54 ? " L \{Mo.r2(674 + 172 * f3)} 617" : "");
+}
+
+// "r" shoulder: quarter arc, centre (1586,531), 180° -> 270°
+component RShoulder inherits Path {
+    in property <Cam> cam;
+    in property <float> p;
+    property <angle> phi: 180deg + p * 90deg;
+    x: cam.ox;
+    y: cam.oy;
+    width: cam.w;
+    height: cam.h;
+    viewbox-x: cam.vx;
+    viewbox-y: cam.vy;
+    viewbox-width: cam.vw;
+    viewbox-height: cam.vh;
+    stroke: Brand.ink;
+    stroke-width: 38px * cam.k;
+    stroke-line-cap: round;
+    opacity: Math.min(1, p * 10);
+    commands: "M 1501 531 A 85 85 0 0 1 \{Mo.r2(1586 + 85 * Math.cos(phi))} \{Mo.r2(531 + 85 * Math.sin(phi))}";
+}
+
+// "n" arch: half circle (centre 1881,531, r 86) then down 86
+component NArch inherits Path {
+    in property <Cam> cam;
+    in property <float> p;
+    property <float> d: p * 356.18;
+    property <angle> phi: 180deg + Math.min(1, d / 270.18) * 180deg;
+    x: cam.ox;
+    y: cam.oy;
+    width: cam.w;
+    height: cam.h;
+    viewbox-x: cam.vx;
+    viewbox-y: cam.vy;
+    viewbox-width: cam.vw;
+    viewbox-height: cam.vh;
+    stroke: Brand.ink;
+    stroke-width: 38px * cam.k;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    opacity: Math.min(1, p * 10);
+    commands: "M 1795 531 A 86 86 0 0 1 \{Mo.r2(1881 + 86 * Math.cos(phi))} \{Mo.r2(531 + 86 * Math.sin(phi))}"
+        + (d > 270.18 ? " V \{Mo.r2(531 + Math.min(d - 270.18, 86))}" : "");
+}
+
+// "g" tail: down 218, quarter arc (centre 2148,664), left 48
+component GTail inherits Path {
+    in property <Cam> cam;
+    in property <float> p;
+    property <float> d: p * 399.52;
+    property <angle> phi: Math.min(1, Math.max(0, (d - 218) / 133.52)) * 90deg;
+    x: cam.ox;
+    y: cam.oy;
+    width: cam.w;
+    height: cam.h;
+    viewbox-x: cam.vx;
+    viewbox-y: cam.vy;
+    viewbox-width: cam.vw;
+    viewbox-height: cam.vh;
+    stroke: Brand.ink;
+    stroke-width: 38px * cam.k;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    opacity: Math.min(1, p * 10);
+    commands: "M 2233 446 V \{Mo.r2(446 + Math.min(d, 218))}"
+        + (d > 218 ? " A 85 85 0 0 1 \{Mo.r2(2148 + 85 * Math.cos(phi))} \{Mo.r2(664 + 85 * Math.sin(phi))}" : "")
+        + (d > 351.52 ? " H \{Mo.r2(2148 - Math.min(d - 351.52, 48))}" : "");
+}
+
+// slate half-ring of the "o" mark, drawn counter-clockwise from the top
+component MarkRing inherits Path {
+    in property <Cam> cam;
+    in property <float> p;
+    property <angle> th: -90deg - p * 180deg;
+    x: cam.ox;
+    y: cam.oy;
+    width: cam.w;
+    height: cam.h;
+    viewbox-x: cam.vx;
+    viewbox-y: cam.vy;
+    viewbox-width: cam.vw;
+    viewbox-height: cam.vh;
+    stroke: Brand.slate;
+    stroke-width: 38px * cam.k;
+    stroke-line-cap: round;
+    opacity: Math.min(1, p * 10);
+    commands: "M 1311 445.5 A 85.5 85.5 0 0 0 \{Mo.r2(1311 + 85.5 * Math.cos(th))} \{Mo.r2(531 + 85.5 * Math.sin(th))}";
+}
+
+// coral half disc that unfolds from its flat edge (u = 0..1 horizontal scale)
+component MarkCoral inherits Path {
+    in property <Cam> cam;
+    in property <float> u;
+    x: cam.ox;
+    y: cam.oy;
+    width: cam.w;
+    height: cam.h;
+    viewbox-x: cam.vx;
+    viewbox-y: cam.vy;
+    viewbox-width: cam.vw;
+    viewbox-height: cam.vh;
+    fill: Brand.coral;
+    opacity: u > 0.001 ? 1 : 0;
+    commands: "M 1311 426.5 A \{Mo.r2(Math.max(0.05, 104.5 * u))} 104.5 0 0 1 1311 635.5 Z";
+}
+
+// filled ellipse (eyes, the "i" dot)
+component Blob inherits Path {
+    in property <Cam> cam;
+    in property <color> tint;
+    in property <float> cx;
+    in property <float> cy;
+    in property <float> rx;
+    in property <float> ry;
+    in property <float> alpha: 1;
+    x: cam.ox;
+    y: cam.oy;
+    width: cam.w;
+    height: cam.h;
+    viewbox-x: cam.vx;
+    viewbox-y: cam.vy;
+    viewbox-width: cam.vw;
+    viewbox-height: cam.vh;
+    fill: tint;
+    opacity: rx > 0.05 ? alpha : 0;
+    commands: "M \{Mo.r2(cx - rx)} \{Mo.r2(cy)} A \{Mo.r2(rx)} \{Mo.r2(ry)} 0 0 1 \{Mo.r2(cx + rx)} \{Mo.r2(cy)} A \{Mo.r2(rx)} \{Mo.r2(ry)} 0 0 1 \{Mo.r2(cx - rx)} \{Mo.r2(cy)} Z";
+}
+
+// ---- the splash -----------------------------------------------------------------------------
+
+export component Splash inherits Rectangle {
+    // Emitted once the fade-out has finished; the host removes the splash then.
+    callback finished();
+    // Development/testing only: freeze the timeline at this many seconds (-1 = play normally).
+    in property <float> seek: -1;
+
+    property <bool> armed: false;
+    property <bool> fin: false;
+    property <duration> t0;
+    // Clock in seconds. Starts at the first event-loop tick so slow start-up work does not eat the intro.
+    property <float> tt: root.seek >= 0 ? root.seek : (root.armed ? Math.min((animation-tick() - root.t0) / 1ms / 1000, 3.3) : 0);
+
+    // camera: scale 5 -> 1, exponential so the zoom speed feels constant
+    property <float> zt: Mo.ease-io(Mo.seg(root.tt, 0.9, 1.2));
+    property <float> zs: Math.pow(5, 1 - root.zt);
+    property <float> ztx: -41 * (1 - root.zt);
+    property <float> zty: -1 * (1 - root.zt);
+    property <float> kpx: stage.width / 2030px * root.zs;
+    // logo-space point shown at the centre of the stage
+    property <float> ccx: 1311 + (1270 - 1311 - root.ztx) / root.zs;
+    property <float> ccy: 531 + (530 - 531 - root.zty) / root.zs;
+    property <Cam> cam: {
+        vx: root.ccx - root.width / 1px / root.kpx / 2,
+        vy: root.ccy - root.height / 1px / root.kpx / 2,
+        vw: root.width / 1px / root.kpx,
+        vh: root.height / 1px / root.kpx,
+        k: root.kpx,
+        ox: -stage.x,
+        oy: -stage.y,
+        w: root.width,
+        h: root.height,
+    };
+
+    // letter draw-on progress (start times from the original timeline)
+    property <float> p-l: Mo.draw(root.tt, 1.7);
+    property <float> p-a: Mo.draw(root.tt, 1.6);
+    property <float> p-z: Mo.draw(root.tt, 1.5);
+    property <float> p-b: Mo.draw(root.tt, 1.4);
+    property <float> p-r: Mo.draw(root.tt, 1.4);
+    property <float> p-i: Mo.draw(root.tt, 1.5);
+    property <float> p-n: Mo.draw(root.tt, 1.6);
+    property <float> p-g: Mo.draw(root.tt, 1.7);
+
+    // "o" mark
+    property <float> ring-p: Mo.ease-io(Mo.seg(root.tt, 0.1, 0.7));
+    property <float> coral-u: Mo.ease-out(Mo.seg(root.tt, 0.3, 0.65));
+    property <float> eye-r: Mo.ease-out(Mo.seg(root.tt, 0.7, 0.45));
+    property <float> eye-l: Mo.ease-out(Mo.seg(root.tt, 0.8, 0.45));
+    property <float> blink: 1 - 0.9 * Math.sin(Mo.seg(root.tt, 2.65, 0.26) * 180deg);
+
+    // "i" dot: falls, squashes on landing, rebounds twice
+    property <float> du: Mo.seg(root.tt, 1.6, 1.0);
+    property <float> dph: Mo.drop-phase(root.du);
+    property <int> di: Math.floor(root.dph);
+    property <float> df: root.dph - root.di;
+    property <[float]> dy-keys: [-300, 0, -26, 0, -5, 0];
+    property <[float]> dsx-keys: [1, 1.12, 0.97, 1.05, 1, 1];
+    property <[float]> dsy-keys: [1, 0.84, 1.04, 0.93, 1, 1];
+    property <float> dy: root.dy-keys[root.di] + (root.dy-keys[root.di + 1] - root.dy-keys[root.di]) * root.df;
+    property <float> dsx: root.dsx-keys[root.di] + (root.dsx-keys[root.di + 1] - root.dsx-keys[root.di]) * root.df;
+    property <float> dsy: root.dsy-keys[root.di] + (root.dsy-keys[root.di + 1] - root.dsy-keys[root.di]) * root.df;
+
+    background: Brand.bg;
+    opacity: 1 - Mo.seg(root.tt, 3.05, 0.25);
+
+    // swallow taps while the splash is up
+    TouchArea { }
+
+    Timer {
+        interval: 1ms;
+        running: !root.armed;
+        triggered => {
+            root.t0 = animation-tick();
+            root.armed = true;
+        }
+    }
+    Timer {
+        interval: 3330ms;
+        running: root.armed && !root.fin && root.seek < 0;
+        triggered => {
+            root.fin = true;
+            root.finished();
+        }
+    }
+
+    stage := Rectangle {
+        width: Math.min(root.width - 32px, 880px);
+        height: self.width * 530 / 2030;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+
+        // wordmark: l a z b _ r i n g
+        Seg { cam: root.cam; x1: 304; y1: 303; x2: 304; y2: 617; p: root.p-l; }
+
+        Circ { cam: root.cam; cx: 494; cy: 531; r: 85; p: root.p-a; }
+        Seg { cam: root.cam; x1: 580; y1: 446; x2: 580; y2: 617; p: root.p-a; }
+
+        ZStroke { cam: root.cam; p: root.p-z; }
+
+        Seg { cam: root.cam; x1: 950; y1: 303; x2: 950; y2: 617; p: root.p-b; }
+        Circ { cam: root.cam; cx: 1036; cy: 531; r: 85; p: root.p-b; }
+
+        Seg { cam: root.cam; x1: 1501; y1: 617; x2: 1501; y2: 446; p: root.p-r; }
+        RShoulder { cam: root.cam; p: root.p-r; }
+
+        Seg { cam: root.cam; x1: 1692; y1: 446; x2: 1692; y2: 617; p: root.p-i; }
+
+        Seg { cam: root.cam; x1: 1795; y1: 617; x2: 1795; y2: 446; p: root.p-n; }
+        NArch { cam: root.cam; p: root.p-n; }
+
+        Circ { cam: root.cam; cx: 2148; cy: 531; r: 85; p: root.p-g; }
+        GTail { cam: root.cam; p: root.p-g; }
+
+        // coral dot of the "i"
+        Blob {
+            cam: root.cam;
+            tint: Brand.coral;
+            cx: 1692;
+            cy: 360.5 + root.dy - 28.5 * root.dsy;
+            rx: 28.5 * root.dsx;
+            ry: 28.5 * root.dsy;
+            alpha: Math.min(1, root.du / 0.05);
+        }
+
+        // the "o": slate ring, coral half disc, two eyes
+        MarkRing { cam: root.cam; p: root.ring-p; }
+        MarkCoral { cam: root.cam; u: root.coral-u; }
+        Blob { cam: root.cam; tint: Brand.bg; cx: 1349; cy: 531; rx: 33.5 * root.eye-r; ry: 33.5 * root.eye-r * root.blink; alpha: root.eye-r; }
+        Blob { cam: root.cam; tint: Brand.slate; cx: 1273; cy: 531; rx: 22 * root.eye-l; ry: 22 * root.eye-l * root.blink; alpha: root.eye-l; }
+    }
+}

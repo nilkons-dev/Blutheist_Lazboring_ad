@@ -34,6 +34,7 @@ slint = { version = "1.19", default-features = false, features = ["std", "compat
 [package.metadata.android]
 package = "dev.nilkons.strict90"
 apk_name = "Strict90"
+resources = "android/res"
 build_targets = ["aarch64-linux-android"]
 
 [package.metadata.android.sdk]
@@ -42,7 +43,8 @@ target_sdk_version = 34
 
 [package.metadata.android.application]
 label = "Strict 90"
-theme = "@android:style/Theme.Material.NoActionBar"
+icon = "@mipmap/ic_launcher"
+theme = "@style/AppTheme"
 
 [package.metadata.android.application.activity]
 config_changes = "orientation|keyboardHidden|screenSize|smallestScreenSize|screenLayout|uiMode"
