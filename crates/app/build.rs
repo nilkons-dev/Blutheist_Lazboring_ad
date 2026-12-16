@@ -1,7 +1,10 @@
 use std::{env, fs, path::{Path, PathBuf}, process::Command};
 
 fn main() {
-    slint_build::compile("ui/main.slint").expect("Slint compilation failed");
+    slint_build::compile_with_config(
+        "ui/main.slint",
+        slint_build::CompilerConfiguration::new().embed_resources(slint_build::EmbedResourcesKind::EmbedFiles),
+    ).expect("Slint compilation failed");
     println!("cargo:rerun-if-changed=ui");
     println!("cargo:rerun-if-changed=android/java");
     let out = PathBuf::from(env::var("OUT_DIR").unwrap()).join("classes.dex");

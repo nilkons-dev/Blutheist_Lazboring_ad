@@ -101,7 +101,7 @@ export component MainWindow inherits Window {
     }
 
     Rectangle {
-        if AppState.screen == "welcome": WelcomeScreen { }
+        if AppState.screen == "welcome": WelcomeScreen { ready: !root.splash || root.splash-done; }
         if AppState.screen == "home": HomeScreen { }
         if AppState.screen == "challenges": ChallengesScreen { }
         if AppState.screen == "detail": DetailScreen { }

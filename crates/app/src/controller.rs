@@ -125,6 +125,9 @@ pub fn start(ui: &MainWindow) {
         let now = clock::now();
         let _ = c.eng.rollover(&now);
         c.eng.s.sg = if c.eng.s.sg == 0 { 10000 } else { c.eng.s.sg };
+        // Tell the UI which screen to open; without this it stays on its default (welcome).
+        let first = c.screen.clone();
+        c.set_screen(&first);
         c.refresh_all();
     }
 
@@ -724,14 +727,14 @@ impl Ctrl {
                 "No end date. Celebrate milestones at 7, 30, 90 and 365 days.".to_string(),
                 "Keep climbing the milestones".to_string(),
                 "There is no finish line — only the next milestone".to_string(),
-                "Start lifetime challenge".to_string(),
+                "Accept the ∞ challenge".to_string(),
             )
         } else {
             (
                 format!("{} days — {}", e.s.plan, match e.s.plan { 30 => "a solid habit starter", 60 => "build real momentum", _ => "the classic reset" }),
                 "Finish your challenge".to_string(),
                 format!("Reach day {} and earn your badge", e.s.plan),
-                format!("Start {}-day challenge", e.s.plan),
+                format!("Accept the {}-day challenge", e.s.plan),
             )
         };
         st.set_plan_hint(ss(hint));
@@ -739,7 +742,7 @@ impl Ctrl {
         st.set_finish_hint(ss(fin_h));
         st.set_start_label(ss(label));
         let wi = st.get_f_name().to_string();
-        st.set_welcome_initial(ss(if wi.trim().is_empty() { "S".to_string() } else { initial(wi.trim()) }));
+        st.set_welcome_initial(ss(if wi.trim().is_empty() { "?".to_string() } else { initial(wi.trim()) }));
 
         // ---- home ----
         st.set_greeting(ss(format!("{}, {}", now.greeting(), e.s.name)));

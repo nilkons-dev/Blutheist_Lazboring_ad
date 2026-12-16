@@ -21,6 +21,24 @@ export component SettingsScreen inherits Rectangle {
                 padding-bottom: 40px + AppState.inset-bottom;
                 alignment: start;
                 spacing: 6px;
+                Rectangle { height: 8px; }
+                Text { text: "HOW YOUR DAYS WORK"; font-size: 12px; color: Theme.muted; letter-spacing: 1.2px; }
+                Card {
+                    gap: 14px;
+                    for step[i] in [
+                        { t: "Set your daily rules", s: "Keep them short and clear" },
+                        { t: "Check them off before midnight", s: "Each full day adds to your streak" },
+                        { t: AppState.finish-title, s: AppState.finish-hint },
+                    ] : HorizontalLayout {
+                        spacing: 12px;
+                        Text { width: 16px; text: i + 1; font-size: 13px; font-weight: 800; color: Theme.accent; }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            Text { text: step.t; font-size: 13px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+                            Text { text: step.s; font-size: 12px; color: Theme.muted; wrap: word-wrap; }
+                        }
+                    }
+                }
                 for group in AppState.settings : VerticalLayout {
                     spacing: 6px;
                     Rectangle { height: 8px; }
