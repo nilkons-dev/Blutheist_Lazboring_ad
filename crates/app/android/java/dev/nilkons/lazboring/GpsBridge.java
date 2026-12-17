@@ -1,4 +1,4 @@
-package dev.nilkons.strict90;
+package dev.nilkons.lazboring;
 
 import android.content.Context;
 import android.location.Location;

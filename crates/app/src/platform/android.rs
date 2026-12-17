@@ -29,7 +29,7 @@ static GPS_OBJ: Mutex<Option<GlobalRef>> = Mutex::new(None);
 static GPS_READY: AtomicBool = AtomicBool::new(false);
 static DEX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/classes.dex"));
 
-const PACKAGE: &str = "dev.nilkons.strict90";
+const PACKAGE: &str = "dev.nilkons.lazboring";
 
 pub fn init(app: AndroidApp) {
     let _ = APP.set(app);
@@ -268,7 +268,7 @@ fn load_gps_class(env: &mut JNIEnv, activity: &JObject) -> jni::errors::Result<(
         "(Ljava/nio/ByteBuffer;Ljava/lang/ClassLoader;)V",
         &[JValue::Object(&buf), JValue::Object(&parent)],
     )?;
-    let name = env.new_string("dev.nilkons.strict90.GpsBridge")?;
+    let name = env.new_string("dev.nilkons.lazboring.GpsBridge")?;
     let class_obj = env
         .call_method(&loader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;", &[JValue::Object(&name)])?
         .l()?;

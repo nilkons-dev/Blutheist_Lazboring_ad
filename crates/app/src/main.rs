@@ -1,4 +1,4 @@
-//! Desktop launcher used for development: `cargo run -p strict90 --bin strict90-desktop`.
+//! Desktop launcher used for development: `cargo run -p lazboring --bin lazboring-desktop`.
 fn main() {
-    strict90::run();
+    lazboring::run();
 }

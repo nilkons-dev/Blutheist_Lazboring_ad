@@ -2278,6 +2278,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "lazboring"
+version = "1.0.0"
+dependencies = [
+ "jni 0.21.1",
+ "lazboring-core",
+ "libc",
+ "ndk-sys 0.6.0+11769913",
+ "slint",
+ "slint-build",
+]
+
+[[package]]
+name = "lazboring-core"
+version = "1.0.0"
+dependencies = [
+ "libc",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4021,27 +4042,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6637bab7722d379c8b41ba849228d680cc12d0a45ba1fa2b48f2a30577a06731"
 dependencies = [
  "float-cmp",
-]
-
-[[package]]
-name = "strict90"
-version = "1.0.0"
-dependencies = [
- "jni 0.21.1",
- "libc",
- "ndk-sys 0.6.0+11769913",
- "slint",
- "slint-build",
- "strict90-core",
-]
-
-[[package]]
-name = "strict90-core"
-version = "1.0.0"
-dependencies = [
- "libc",
- "serde",
- "serde_json",
 ]
 
 [[package]]

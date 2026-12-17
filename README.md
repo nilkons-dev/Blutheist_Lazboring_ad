@@ -45,9 +45,9 @@ tools/gen_icons.py       SVG path data -> Slint icon strings
 ## Develop on a computer
 
 ```sh
-cargo test -p strict90-core                       # logic tests
-cargo run  -p strict90 --bin strict90-desktop     # run the UI in a window
-STRICT90_SIMULATE_STEPS=1 cargo run -p strict90 --bin strict90-desktop   # fake walking
+cargo test -p lazboring-core                       # logic tests
+cargo run  -p lazboring --bin lazboring-desktop     # run the UI in a window
+LAZBORING_SIMULATE_STEPS=1 cargo run -p lazboring --bin lazboring-desktop   # fake walking
 ```
 
 ## Build the APK
@@ -57,7 +57,7 @@ Push to GitHub: the **Build Lazboring APK** workflow runs the tests and uploads
 The CI uses a throw-away signing key; create your own keystore before publishing.
 
 Locally (needs the Android SDK + NDK): `cargo install cargo-apk` then
-`cargo apk build --release -p strict90 --lib`.
+`cargo apk build --release -p lazboring --lib`.
 
 ## Notes
 

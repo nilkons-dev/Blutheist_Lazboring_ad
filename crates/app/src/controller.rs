@@ -1,4 +1,4 @@
-//! Glue between the pure `strict90-core` engine, the platform layer and the Slint UI.
+//! Glue between the pure `lazboring-core` engine, the platform layer and the Slint UI.
 //!
 //! The UI is purely declarative: this controller owns all state, handles every
 //! intent coming from `AppState.act(...)` and pushes fresh view-models back.
@@ -16,7 +16,7 @@ use std::{
     },
     time::Duration,
 };
-use strict90_core::{
+use lazboring_core::{
     clock::{self, Now},
     engine::{DayOutcome, Engine, Period},
     format::{initial, parse_hm, thousands, time_12h},

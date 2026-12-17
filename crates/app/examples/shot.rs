@@ -1,8 +1,8 @@
 //! Headless screenshot tool (development only):
-//!   STRICT90_DATA=/tmp/s90 cargo run -p strict90 --example shot -- out_dir
+//!   LAZBORING_DATA=/tmp/lazboring cargo run -p lazboring --example shot -- out_dir
 use slint::{platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType, Rgb565Pixel}, ComponentHandle, PhysicalSize};
 use std::{cell::RefCell, rc::Rc};
-use strict90::{AppState, MainWindow};
+use lazboring::{AppState, MainWindow};
 
 struct P(Rc<MinimalSoftwareWindow>);
 impl slint::platform::Platform for P {
@@ -20,7 +20,7 @@ fn main() {
     win.set_size(PhysicalSize::new(w, h));
     let ui = MainWindow::new().unwrap();
     ui.set_splash(false);
-    strict90::controller::start(&ui);
+    lazboring::controller::start(&ui);
     ui.show().unwrap();
     let st = ui.global::<AppState>();
     let shot = |name: &str| {

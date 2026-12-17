@@ -1,5 +1,5 @@
 [package]
-name = "strict90"
+name = "lazboring"
 version = "1.0.0"
 edition = "2021"
 build = "build.rs"
@@ -8,11 +8,11 @@ build = "build.rs"
 crate-type = ["cdylib", "rlib"]
 
 [[bin]]
-name = "strict90-desktop"
+name = "lazboring-desktop"
 path = "src/main.rs"
 
 [dependencies]
-strict90-core = { path = "../core" }
+lazboring-core = { path = "../core" }
 slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
@@ -32,7 +32,7 @@ slint = { version = "1.19", default-features = false, features = ["std", "compat
 
 # ---- Android packaging (cargo-apk) -------------------------------------------
 [package.metadata.android]
-package = "dev.nilkons.strict90"
+package = "dev.nilkons.lazboring"
 apk_name = "Lazboring"
 resources = "android/res"
 build_targets = ["aarch64-linux-android"]

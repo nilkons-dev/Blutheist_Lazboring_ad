@@ -10,29 +10,29 @@
 3. HANDOFF.md-এ থাকবে: লক্ষ্য, শেষ হওয়া কাজ, বাকি কাজ, বদলানো ফাইল, জানা সমস্যা, এবং "পরবর্তী প্রম্পট" অংশ, যেখানে পরের Claude-এর জন্য স্পষ্ট নির্দেশ তুমি নিজে লিখবে।
 4. ব্যাখ্যা ছোট রাখো, লিমিট বাঁচাও।
 
-## চেকলিস্ট
-- [x] ধাপ ১: zip আর GitHub repo মিলিয়ে দেখা, পুশ কমান্ড তৈরি
-- [ ] ধাপ ২: ব্যবহারকারী Termux-এ কমান্ড চালাবে
-- [ ] ধাপ ৩: GitHub Actions build ফল যাচাই (error হলে ঠিক করা)
+### নতুন অনুরোধ (আপডেট ২, হুবহু)
+> নতুন একটি আপডেট করতে চাই। প্রথমত আ আমার অ্যাপ্লিকেশনের সোর্স কোডটা ভালো করে খেয়াল করো। সমস্ত জায়গায় অ্যাপ্লিকেশনের পুরনো যে নামটা, সেই নামটা সরিয়ে দিয়ে লেস বোরিং নামটা ব্যবহার করো এবং অ্যাপ্লিকেশনটার লগইন পেজটার এখানে দেওয়া আছে HTML ফাইলটা চেক করো। এই লগইন পেজটাই এড করে দাও। এই লগইন পেজটার কোডটা নেটিভ অ্যান্ড্রয়েড কোডে লিখবা। যে কোড দিয়ে তুমি পুরো সোর্স কোডটি বানিয়েছো, সেই কোড দিয়ে প্রফেশনালভাবে লিখবা এবং লগইন পেজটা এমন হবে আমার অ্যাপ্লিকেশনের। এই HTML ফাইলে যেরকম আছে এটাই হবে।
+> আরেকজন প্রফেশনাল ডেভেলপারের মতো কাজ শুরু করো। কাজগুলো ধাপে ধাপে করবা, আগে বুঝবা, পরিকল্পনা করবা, এরপরে ধাপে ধাপে কাজ শেষ করবা। স্মার্টভাবে কাজ করো যেন এক রিকোয়েস্টেই সমস্ত টোকেন শেষ না হয়ে যায়।
+
+## চেকলিস্ট (আপডেট ২)
+- [x] ধাপ ১: Strict90 -> Lazboring (crate, package dev.nilkons.lazboring, Java ফোল্ডার, env, CI, README)
+- [ ] ধাপ ২: লগইন UI, নতুন crates/app/ui/screens/login.slint (hero, Sign in/Sign up/Reset, field, light/dark, glass)
+- [ ] ধাপ ৩: লগইন logic (validation, password meter, session মনে রাখা, controller.rs, state.slint, main.slint)
 
 ## শেষ হওয়া কাজ
-নিচের পুশ কমান্ড তৈরি:
-```sh
-rm -rf ~/lz_tmp; unzip -oq ~/storage/downloads/Lazboring-Android-v5.zip -d ~/lz_tmp && if test ! -d ~/Blutheist_Lazboring_ad/.git; then git clone https://github.com/nilkons-dev/Blutheist_Lazboring_ad.git ~/Blutheist_Lazboring_ad; fi; cd ~/Blutheist_Lazboring_ad && git config user.name "nilkons-dev" && git config user.email "ankan6610@gmail.com" && git fetch -q origin && git checkout -q -f -B main origin/main && cp -a ~/lz_tmp/. . && git add -A && git commit -m "Redesign welcome screen, fix first screen, add settings guide, embed images"; git push -u origin main
-```
-
-## বাকি কাজ
-ধাপ ২ ও ৩।
+- আপডেট ১: Termux পুশ কমান্ড। ধাপ ১ (নাম বদল)।
 
 ## বদলানো ফাইল
-- ব্যবহারকারীর অনুরোধে zip-এর নাম আসল নামই থাকবে: Lazboring-Android-v5.zip (project-stepN নয়)।
-- এই ধাপে: শুধু HANDOFF.md (নতুন)। কোড বদলানো হয়নি।
-- repo-র তুলনায় zip-এ আলাদা: crates/app/build.rs, crates/app/src/controller.rs, crates/app/ui/main.slint, crates/app/ui/screens/settings.slint, crates/app/ui/screens/welcome.slint
+Strict90 থাকা সব ফাইল (Cargo.toml/lock, src, examples, CI, README), GpsBridge.java সরানো, docs/login-design.html (নতুন, ডিজাইন রেফারেন্স)।
+
+## যাচাই
+core test 27টি পাস; desktop `cargo check -p lazboring` পাস। Android build করা হয়নি।
 
 ## জানা সমস্যা
-- v5 কোড এখানে build/test করা হয়নি।
-- CI প্রতিবার নতুন signing key বানায়, তাই আগের APK-র উপর আপডেট ইনস্টল হবে না; uninstall করলে অ্যাপের ডেটা মুছবে।
-- কমান্ডটি ~/Blutheist_Lazboring_ad ফোল্ডারের পুশ-না-করা লোকাল পরিবর্তন মুছে origin/main থেকে শুরু করে।
+- package নাম বদলানোয় নতুন APK আলাদা অ্যাপ হিসেবে ইনস্টল হবে; পুরনো অ্যাপের ডেটা আসবে না।
+- CI প্রতিবার নতুন signing key বানায়।
+- পুশ কমান্ডের `cp -a` repo থেকে পুরনো ফাইল মোছে না, তাই পুরনো strict90 Java ফোল্ডার মুছতে `git rm` লাগে (কমান্ডে আছে)।
+- অ্যাপে কোনো server নেই; আসল অ্যাকাউন্টের জন্য backend (যেমন Firebase) লাগবে। ব্যবহারকারীর সিদ্ধান্ত বাকি।
 
 ## পরবর্তী প্রম্পট
-"HANDOFF.md পড়ো। ধাপ ১ শেষ। আমি পুশ/Actions-এর ফল দিচ্ছি। error থাকলে শুধু সেটি ঠিক করো (এক ধাপ), HANDOFF.md আপডেট করে আসল নামে (Lazboring-Android-vN.zip) zip দাও। ব্যাখ্যা ছোট রাখো।"
+"HANDOFF.md পড়ো। শুধু ধাপ ২ করো: docs/login-design.html হুবহু অনুসরণ করে Slint-এ login.slint বানাও (v4 light/dark token ও শেষ CSS override গুলোই চূড়ান্ত; base64 অংশ পড়ো না)। বিদ্যমান theme/components ব্যবহার করো, cargo check ও examples/shot.rs দিয়ে স্ক্রিনশট যাচাই করো, HANDOFF আপডেট করে Lazboring-Android-v7.zip দাও।"

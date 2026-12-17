@@ -1,5 +1,5 @@
 [package]
-name = "strict90-core"
+name = "lazboring-core"
 version = "1.0.0"
 edition = "2021"
 description = "Platform-independent logic for the Lazboring discipline tracker"

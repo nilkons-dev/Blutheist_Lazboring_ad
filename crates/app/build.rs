@@ -35,7 +35,7 @@ fn build_dex(out: &Path) -> bool {
     let work = out.parent().unwrap().join("gps-classes");
     let _ = fs::remove_dir_all(&work);
     fs::create_dir_all(&work).unwrap();
-    let src = "android/java/dev/nilkons/strict90/GpsBridge.java";
+    let src = "android/java/dev/nilkons/lazboring/GpsBridge.java";
     let javac = Command::new("javac")
         .args(["-source", "8", "-target", "8", "-encoding", "UTF-8", "-cp"])
         .arg(&jar).arg("-d").arg(&work).arg(src).output();
@@ -44,7 +44,7 @@ fn build_dex(out: &Path) -> bool {
         Ok(o) => { println!("cargo:warning=javac failed: {}", String::from_utf8_lossy(&o.stderr).replace('\n', " ")); return false }
         Err(e) => { println!("cargo:warning=javac not found: {e}"); return false }
     }
-    let class = work.join("dev/nilkons/strict90/GpsBridge.class");
+    let class = work.join("dev/nilkons/lazboring/GpsBridge.class");
     let dexdir = work.join("dex");
     fs::create_dir_all(&dexdir).unwrap();
     let r = Command::new(d8).arg("--lib").arg(&jar).arg("--min-api").arg("26")

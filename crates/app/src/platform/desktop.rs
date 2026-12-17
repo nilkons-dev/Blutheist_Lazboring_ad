@@ -16,20 +16,20 @@ pub struct DesktopPlatform {
 
 impl Platform for DesktopPlatform {
     fn data_dir(&self) -> PathBuf {
-        if let Some(p) = std::env::var_os("STRICT90_DATA") {
+        if let Some(p) = std::env::var_os("LAZBORING_DATA") {
             return PathBuf::from(p);
         }
         let base = std::env::var_os("XDG_DATA_HOME")
             .map(PathBuf::from)
             .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
             .unwrap_or_else(std::env::temp_dir);
-        base.join("strict90")
+        base.join("lazboring")
     }
 
     fn vibrate(&self, _ms: u32) {}
 
     fn start_accel(&self, sink: AccelSink) -> Result<(), String> {
-        if std::env::var_os("STRICT90_SIMULATE_STEPS").is_none() {
+        if std::env::var_os("LAZBORING_SIMULATE_STEPS").is_none() {
             return Err("No motion sensor here — open this app on your phone".into());
         }
         self.running.store(true, Ordering::SeqCst);
