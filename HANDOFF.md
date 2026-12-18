@@ -25,7 +25,10 @@
 - [ ] পরে: Firebase (Google ও email login)
 
 ## শেষ হওয়া কাজ
-লগইন পেজ; শুধু Guest চালু। Commitment 7/30/90/Lifetime (welcome-ও একই)। Welcome-এর "I already have an account" লগইনে ফেরে।
+লগইন পেজ; শুধু Guest চালু। Commitment 7/30/90/Lifetime। 
+
+## ধাপ ৪ (ব্যবহারকারী: "আগের লগইন পেজ টাতো সরাওনি, ওটা সরাও।")
+পুরনো সবুজ welcome স্ক্রিন (screens/welcome.slint) মুছে ফেলা হয়েছে। Guest → সরাসরি Home, নির্বাচিত commitment দিয়ে। Abandon করলে লগইনে ফেরে।
 
 ## বদলানো ফাইল (ধাপ ২-৩)
 ui/screens/login.slint ও ui/images/ (নতুন), ui/main.slint, ui/state.slint, ui/screens/welcome.slint, src/controller.rs, src/platform/android.rs, examples/shot.rs, core/src/auth.rs (নতুন), core/src/lib.rs, core/src/storage.rs
@@ -41,4 +44,4 @@ core test 28টি পাস; desktop-এ login/signup/guest স্ক্রি�
 - CI প্রতিবার নতুন signing key বানায় (Google login-এর SHA-1-এর জন্য স্থায়ী key লাগবে)।
 
 ## পরবর্তী প্রম্পট
-"HANDOFF.md পড়ো। আমি build log/ফোনের স্ক্রিনশট দিচ্ছি। শুধু সেই সমস্যা ঠিক করো। Firebase চাইলে আগে স্থায়ী signing key, তারপর google-services সেটআপ করো। HANDOFF আপডেট করে Lazboring-Android-v8.zip দাও।"
+"HANDOFF.md পড়ো। আমি build log/ফোনের স্ক্রিনশট দিচ্ছি। শুধু সেই সমস্যা ঠিক করো। Firebase চাইলে আগে স্থায়ী signing key, তারপর google-services সেটআপ করো। HANDOFF আপডেট করে Lazboring-Android-v9.zip দাও।"

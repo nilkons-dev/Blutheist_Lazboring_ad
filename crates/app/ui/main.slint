@@ -3,7 +3,6 @@ import { Icons } from "icons.slint";
 import { AppState, RuleItem, MilestoneItem, StatTile, TargetItem, ChallengeItem, ReminderItem, TimelineEntry, BarItem, CellItem, Pair, BadgeItem, SettingRow, SettingGroup, ChoiceItem } from "state.slint";
 import { Icon } from "components.slint";
 import { SheetHost } from "sheets.slint";
-import { WelcomeScreen } from "screens/welcome.slint";
 import { HomeScreen } from "screens/home.slint";
 import { ChallengesScreen } from "screens/challenges.slint";
 import { DetailScreen } from "screens/detail.slint";
@@ -103,7 +102,6 @@ export component MainWindow inherits Window {
 
     Rectangle {
         if AppState.screen == "login": LoginScreen { }
-        if AppState.screen == "welcome": WelcomeScreen { ready: !root.splash || root.splash-done; }
         if AppState.screen == "home": HomeScreen { }
         if AppState.screen == "challenges": ChallengesScreen { }
         if AppState.screen == "detail": DetailScreen { }

@@ -44,8 +44,6 @@ fn main() {
     shot("signup");
     st.invoke_act("auth-mode".into(), 0);
     st.invoke_act("guest".into(), 0);
-    shot("welcome");
-    st.invoke_act("start".into(), 0);
     shot("home");
     for (i, n) in ["home", "goals", "targets", "stats", "profile"].iter().enumerate().skip(1) {
         st.invoke_tab(i as i32);

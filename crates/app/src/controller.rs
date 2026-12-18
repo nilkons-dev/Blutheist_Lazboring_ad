@@ -119,7 +119,7 @@ pub fn start(ui: &MainWindow) {
     } else if onboarded {
         "home"
     } else {
-        "welcome"
+        "login"
     };
     let ctrl = Rc::new(RefCell::new(Ctrl {
         ui: ui.as_weak(),
@@ -491,36 +491,18 @@ impl Ctrl {
             "guest" => {
                 let Some(dir) = self.path.parent().map(|d| d.to_path_buf()) else { return };
                 storage::set_guest(&dir);
-                let plan = self.with_ui_get(|st| st.get_a_plan());
                 self.stack.clear();
-                if self.eng.s.onb {
-                    self.set_screen("home");
-                } else {
+                if !self.eng.s.onb {
+                    let plan = self.with_ui_get(|st| st.get_a_plan());
                     self.eng.s.plan = PLANS[plan.clamp(0, 3) as usize];
-                    self.set_screen("welcome");
-                    self.refresh_all();
+                    self.eng.start_challenge("", &clock::now());
+                    self.eng.s.demo = false;
+                    storage::set_onboarded(&dir, true);
+                    self.plat.request_notification_permission();
+                    self.toast("Day 1 — let's go");
                 }
-            }
-
-            // welcome
-            "plan" => {
-                self.eng.s.plan = PLANS[idx.min(3)];
-            }
-            "strict" => self.eng.s.strict = !self.eng.s.strict,
-            "name-edit" => {}
-            "start" => {
-                let name = self.with_ui_get(|st| st.get_f_name().to_string());
-                self.eng.start_challenge(&name, &clock::now());
-                self.eng.s.demo = false;
-                if let Some(dir) = self.path.parent() {
-                    storage::set_onboarded(dir, true);
-                }
-                self.plat.request_notification_permission();
-                self.stack.clear();
                 self.set_screen("home");
-                self.toast("Day 1 — let's go");
             }
-            "have-account" => self.set_screen("login"),
 
             // rules / day
             "rule-toggle" => {
@@ -665,7 +647,7 @@ impl Ctrl {
                     storage::set_onboarded(dir, false);
                 }
                 self.stack.clear();
-                self.set_screen("welcome");
+                self.set_screen("login");
             }
             "abandon-yes" => {
                 self.eng.reset_challenge();
@@ -674,7 +656,7 @@ impl Ctrl {
                     storage::set_onboarded(dir, false);
                 }
                 self.stack.clear();
-                self.set_screen("welcome");
+                self.set_screen("login");
             }
 
             // reminders
