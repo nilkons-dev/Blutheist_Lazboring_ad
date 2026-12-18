@@ -16,7 +16,7 @@ use std::{
     },
     time::Duration,
 };
-use lazboring_core::{
+use lazboring_core::{auth, 
     clock::{self, Now},
     engine::{DayOutcome, Engine, Period},
     format::{initial, parse_hm, thousands, time_12h},
@@ -26,7 +26,7 @@ use lazboring_core::{
 };
 
 const TABS: [&str; 5] = ["home", "challenges", "targets", "progress", "profile"];
-const PLANS: [u32; 4] = [30, 60, 90, 0];
+const PLANS: [u32; 4] = [7, 30, 90, 0];
 const EXPLORE: [&str; 6] =
     ["Digital Detox", "Read 30 Books", "Run 5K", "Meditate 10 min", "No Alcohol", "Learn a Language"];
 
@@ -83,6 +83,24 @@ fn pair(l: &str, v: impl AsRef<str>, s: &str) -> Pair {
     Pair { label: ss(l), value: ss(v), sub: ss(s) }
 }
 
+fn field(st: &AppState, k: usize) -> SharedString {
+    match k {
+        0 => st.get_a_id(),
+        1 => st.get_a_user(),
+        2 => st.get_a_email(),
+        _ => st.get_a_pw(),
+    }
+}
+
+fn set_error(st: &AppState, k: usize, e: &str) {
+    match k {
+        0 => st.set_e_id(ss(e)),
+        1 => st.set_e_user(ss(e)),
+        2 => st.set_e_email(ss(e)),
+        _ => st.set_e_pw(ss(e)),
+    }
+}
+
 pub fn start(ui: &MainWindow) {
     let plat = platform::current();
     let dir = plat.data_dir();
@@ -96,7 +114,13 @@ pub fn start(ui: &MainWindow) {
         eng.start_challenge("", &clock::now());
         eng.s.demo = false;
     }
-    let screen = if onboarded { "home" } else { "welcome" };
+    let screen = if !storage::is_signed_in(&dir) {
+        "login"
+    } else if onboarded {
+        "home"
+    } else {
+        "welcome"
+    };
     let ctrl = Rc::new(RefCell::new(Ctrl {
         ui: ui.as_weak(),
         eng,
@@ -408,6 +432,76 @@ impl Ctrl {
             "sheet-share" => self.open_sheet("share"),
             "sheet-abandon" => self.open_sheet("abandon"),
 
+            // login: only Guest is live; Google and accounts are added later.
+            "auth-mode" => self.with_ui(|ui| {
+                let st = ui.global::<AppState>();
+                st.set_a_mode(i);
+                st.set_a_pw(ss(""));
+                st.set_a_show(false);
+                st.set_a_strength(0);
+                st.set_a_suggest(ss(""));
+                for k in 0..4 {
+                    set_error(&st, k, "");
+                }
+            }),
+            "auth-edit" => self.with_ui(|ui| {
+                let st = ui.global::<AppState>();
+                let v = field(&st, idx);
+                set_error(&st, idx, "");
+                if idx == 3 {
+                    st.set_a_strength(auth::strength(&v));
+                } else if idx != 1 {
+                    st.set_a_suggest(ss(auth::suggest(&v).unwrap_or_default()));
+                }
+            }),
+            "auth-blur" => self.with_ui(|ui| {
+                let st = ui.global::<AppState>();
+                let v = field(&st, idx);
+                if !v.is_empty() {
+                    set_error(&st, idx, auth::check(idx, &v, st.get_a_mode() == 1));
+                }
+            }),
+            "auth-suggest" => self.with_ui(|ui| {
+                let st = ui.global::<AppState>();
+                let v = st.get_a_suggest();
+                let k = if st.get_a_mode() == 0 { 0 } else { 2 };
+                if k == 0 { st.set_a_id(v) } else { st.set_a_email(v) }
+                set_error(&st, k, "");
+                st.set_a_suggest(ss(""));
+            }),
+            "auth-submit" => {
+                let ok = self.with_ui_get(|st| {
+                    let mode = st.get_a_mode();
+                    let fields: &[usize] = match mode { 0 => &[0, 3], 1 => &[1, 2, 3], _ => &[2] };
+                    let mut ok = true;
+                    for &k in fields {
+                        let e = auth::check(k, &field(&st, k), mode == 1);
+                        set_error(&st, k, e);
+                        ok &= e.is_empty();
+                    }
+                    ok
+                });
+                if ok {
+                    self.with_ui(|ui| ui.global::<AppState>().set_a_pw(ss("")));
+                    self.toast("Accounts aren’t connected yet — use Guest");
+                }
+            }
+            "google" => self.toast("Google sign-in is coming soon"),
+            "legal" => self.toast("This page isn’t ready yet"),
+            "guest" => {
+                let Some(dir) = self.path.parent().map(|d| d.to_path_buf()) else { return };
+                storage::set_guest(&dir);
+                let plan = self.with_ui_get(|st| st.get_a_plan());
+                self.stack.clear();
+                if self.eng.s.onb {
+                    self.set_screen("home");
+                } else {
+                    self.eng.s.plan = PLANS[plan.clamp(0, 3) as usize];
+                    self.set_screen("welcome");
+                    self.refresh_all();
+                }
+            }
+
             // welcome
             "plan" => {
                 self.eng.s.plan = PLANS[idx.min(3)];
@@ -426,7 +520,7 @@ impl Ctrl {
                 self.set_screen("home");
                 self.toast("Day 1 — let's go");
             }
-            "have-account" => self.toast("No account needed — your data stays on this phone"),
+            "have-account" => self.set_screen("login"),
 
             // rules / day
             "rule-toggle" => {
@@ -614,7 +708,7 @@ impl Ctrl {
             "set-strict" => self.eng.s.strict = !self.eng.s.strict,
             "set-accent" => self.eng.s.acc = (self.eng.s.acc + 1) % ACCENTS.len(),
             "set-plan" => {
-                let cur = PLANS.iter().position(|&p| p == self.eng.s.plan).unwrap_or(2);
+                let cur = PLANS.iter().position(|&p| p == self.eng.s.plan).unwrap_or(1);
                 self.eng.s.plan = PLANS[(cur + 1) % PLANS.len()];
             }
             "set-goal" => self.eng.cycle_step_goal(&today),
@@ -719,7 +813,7 @@ impl Ctrl {
         let st = ui.global::<AppState>();
 
         // ---- welcome ----
-        let pi = PLANS.iter().position(|&p| p == e.s.plan).unwrap_or(2);
+        let pi = PLANS.iter().position(|&p| p == e.s.plan).unwrap_or(1);
         st.set_plan_index(pi as i32);
         st.set_strict(e.s.strict);
         let (hint, fin_t, fin_h, label) = if e.lifetime() {
@@ -731,7 +825,7 @@ impl Ctrl {
             )
         } else {
             (
-                format!("{} days — {}", e.s.plan, match e.s.plan { 30 => "a solid habit starter", 60 => "build real momentum", _ => "the classic reset" }),
+                format!("{} days — {}", e.s.plan, match e.s.plan { 7 => "one week, no excuses", 30 => "a solid habit starter", _ => "the classic reset" }),
                 "Finish your challenge".to_string(),
                 format!("Reach day {} and earn your badge", e.s.plan),
                 format!("Accept the {}-day challenge", e.s.plan),

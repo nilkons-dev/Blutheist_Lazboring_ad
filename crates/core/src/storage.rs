@@ -34,6 +34,16 @@ pub fn set_onboarded(dir: &Path, onboarded: bool) {
     }
 }
 
+/// Marker for "continue as guest". The session lives only in this folder on the phone.
+pub fn is_signed_in(dir: &Path) -> bool {
+    dir.join("guest").exists()
+}
+
+pub fn set_guest(dir: &Path) {
+    let _ = fs::create_dir_all(dir);
+    let _ = fs::write(dir.join("guest"), b"1");
+}
+
 pub fn save(path: &Path, state: &State) -> io::Result<()> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;

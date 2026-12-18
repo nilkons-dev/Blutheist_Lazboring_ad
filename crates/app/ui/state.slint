@@ -42,6 +42,22 @@ export global AppState {
     in-out property <string> f-journal;
     in-out property <string> f-profile;
 
+    // ---- login ----
+    in-out property <int> a-mode;          // 0=log in, 1=create account, 2=reset
+    in-out property <int> a-plan: 1;       // 0=7, 1=30, 2=90, 3=lifetime
+    in-out property <string> a-id;
+    in-out property <string> a-user;
+    in-out property <string> a-email;
+    in-out property <string> a-pw;
+    in-out property <string> e-id;
+    in-out property <string> e-user;
+    in-out property <string> e-email;
+    in-out property <string> e-pw;
+    in-out property <string> a-suggest;
+    in-out property <int> a-strength;
+    in-out property <bool> a-show;
+    in-out property <bool> a-keep: true;
+
     // ---- welcome ----
     in property <int> plan-index;          // 0=30, 1=60, 2=90, 3=lifetime
     in property <string> welcome-initial: "S";

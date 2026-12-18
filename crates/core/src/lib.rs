@@ -1,5 +1,6 @@
 //! Lazboring core: all app logic, independent of the UI and of Android.
 
+pub mod auth;
 pub mod clock;
 pub mod engine;
 pub mod format;

@@ -12,6 +12,7 @@ import { ProgressScreen } from "screens/progress.slint";
 import { ProfileScreen } from "screens/profile.slint";
 import { SettingsScreen } from "screens/settings.slint";
 import { RemindersScreen } from "screens/reminders.slint";
+import { LoginScreen } from "screens/login.slint";
 import { Splash } from "splash.slint";
 
 export { AppState, Theme, RuleItem, MilestoneItem, StatTile, TargetItem, ChallengeItem, ReminderItem, TimelineEntry, BarItem, CellItem, Pair, BadgeItem, SettingRow, SettingGroup, ChoiceItem }
@@ -101,6 +102,7 @@ export component MainWindow inherits Window {
     }
 
     Rectangle {
+        if AppState.screen == "login": LoginScreen { }
         if AppState.screen == "welcome": WelcomeScreen { ready: !root.splash || root.splash-done; }
         if AppState.screen == "home": HomeScreen { }
         if AppState.screen == "challenges": ChallengesScreen { }

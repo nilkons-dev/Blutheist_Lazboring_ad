@@ -108,6 +108,11 @@ impl Platform for AndroidPlatform {
         candidates.extend(files_dir_via_jni());
         candidates.push(PathBuf::from(format!("/data/data/{PACKAGE}/files")));
         for dir in &candidates {
+            // `no_backup` sits beside `files`; Android never uploads it to cloud backup.
+            let private = dir.with_file_name("no_backup");
+            if std::fs::create_dir_all(&private).is_ok() && is_writable(&private) {
+                return private;
+            }
             if is_writable(dir) {
                 return dir.clone();
             }

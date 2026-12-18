@@ -40,7 +40,7 @@ export component WelcomeScreen inherits Rectangle {
     in property <bool> ready: true;
     property <bool> shown;
     property <float> drift: animation-tick() / 14s;
-    property <int> lit-cells: [4, 8, 11, 14][AppState.plan-index];
+    property <int> lit-cells: [2, 8, 11, 14][AppState.plan-index];
     background: @linear-gradient(170deg, #122a20 0%, #0b100e 50%, #0b0c0b 100%);
     clip: true;
 
@@ -110,7 +110,7 @@ export component WelcomeScreen inherits Rectangle {
                             background: @linear-gradient(165deg, Theme.accent.with-alpha(0.42) 0%, Theme.accent.with-alpha(0.14) 100%);
                             animate x { duration: 420ms; easing: cubic-bezier(0.3, 1.35, 0.5, 1); }
                         }
-                        for n[i] in ["30", "60", "90", "∞"]: Rectangle {
+                        for n[i] in ["7", "30", "90", "∞"]: Rectangle {
                             x: seg.cell * i;
                             width: seg.cell;
                             accessible-role: button;

@@ -1,0 +1,365 @@
+import { AppState } from "../state.slint";
+import { Icon } from "../components.slint";
+
+// Colours of docs/login-design.html (carbon black + burnt orange).
+global L {
+    out property <color> accent: #d9702d;
+    out property <color> accent-text: #e07a38;
+    out property <color> ink: #ededee;
+    out property <color> mute: #a1a1a6;
+    out property <color> label: #d0d0d4;
+    out property <color> line: #ffffff17;
+    out property <color> bad: #e07a8e;
+    out property <color> ok: #52b78e;
+}
+
+// Recessed track used by the fields and both switches.
+component Well inherits Rectangle {
+    border-radius: 16px;
+    border-width: 1px;
+    border-color: L.line;
+    background: @linear-gradient(180deg, #000000a0 0%, #00000060 100%);
+}
+
+component Label inherits Text {
+    color: L.ink;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+component Link inherits Text {
+    callback clicked;
+    color: L.accent-text;
+    font-weight: 600;
+    accessible-role: button;
+    accessible-label: self.text;
+    accessible-action-default => { self.clicked(); }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+component Field inherits VerticalLayout {
+    in property <string> title;
+    in property <string> hint;
+    in property <string> icon;
+    in property <string> error;
+    in property <bool> secret;
+    in property <int> id;
+    in-out property <string> value <=> input.text;
+    spacing: 6px;
+
+    Label { text: root.title; color: input.has-focus ? L.accent-text : L.ink; }
+    Well {
+        height: 48px;
+        border-color: root.error != "" ? L.bad : input.has-focus ? L.accent : L.line;
+        Icon { x: 16px; y: 15px; size: 18px; d: root.icon; color: input.has-focus ? L.accent-text : L.mute; }
+        if input.text == "": Text {
+            x: 49px; height: parent.height; width: parent.width - 98px;
+            text: root.hint; color: #85858b; font-size: 16px; vertical-alignment: center; overflow: elide;
+        }
+        input := TextInput {
+            x: 49px; height: parent.height; width: parent.width - 98px;
+            color: L.ink; font-size: 16px; font-weight: 500;
+            vertical-alignment: center; single-line: true;
+            input-type: root.secret && !AppState.a-show ? InputType.password : InputType.text;
+            accessible-label: root.title;
+            edited => { AppState.act("auth-edit", root.id); }
+            accepted => { AppState.act("auth-submit", 0); }
+            changed has-focus => { if !self.has-focus { AppState.act("auth-blur", root.id); } }
+        }
+        if root.secret: Rectangle {
+            x: parent.width - 50px; width: 46px;
+            accessible-role: button;
+            accessible-label: AppState.a-show ? "Hide password" : "Show password";
+            accessible-action-default => { AppState.a-show = !AppState.a-show; }
+            Icon {
+                x: 14px; y: 15px; size: 18px; color: L.mute;
+                d: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z" + (AppState.a-show ? "M3 3l18 18" : "");
+            }
+            TouchArea { clicked => { AppState.a-show = !AppState.a-show; } }
+        }
+    }
+    if root.error != "": Text { text: root.error; color: L.bad; font-size: 13px; wrap: word-wrap; }
+}
+
+component SocialButton inherits Rectangle {
+    horizontal-stretch: 1;
+    min-width: 0;
+    preferred-width: 0;
+    in property <string> text;
+    callback clicked;
+    height: 48px;
+    border-radius: 16px;
+    border-width: 1px;
+    border-color: #ffffff1a;
+    background: touch.pressed ? #222226 : #18181bd0;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { self.clicked(); }
+    HorizontalLayout {
+        alignment: center;
+        spacing: 10px;
+        VerticalLayout { alignment: center; @children }
+        Text { text: root.text; color: L.ink; font-size: 15px; font-weight: 600; vertical-alignment: center; }
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+component Feature inherits HorizontalLayout {
+    in property <string> text;
+    in property <string> icon;
+    in property <color> tint: #ededee8c;
+    spacing: 6px;
+    VerticalLayout { alignment: center; Icon { size: 14px; d: root.icon; color: root.tint; } }
+    Text { text: root.text; color: #edededc7; font-size: 12.5px; font-weight: 500; }
+}
+
+export component LoginScreen inherits Rectangle {
+    property <int> mode: AppState.a-mode;
+    // 4.8 s loop of the streak line under the buttons
+    property <float> loop: Math.mod(animation-tick() / 4.8s, 1);
+    property <float> run: Math.min(self.loop / 0.72, 1);
+    background: #0b0b0c;
+    clip: true;
+
+    // Still frame of the design's background video, with its vignette.
+    Image { width: parent.width; height: parent.height; source: @image-url("../images/login-bg.jpg"); image-fit: cover; }
+    Rectangle { background: @linear-gradient(180deg, #0b0b0c33 0%, #0b0b0c29 30%, #0b0b0c85 68%, #0b0b0cd1 100%); }
+
+    Flickable {
+        viewport-height: max(self.height, page.preferred-height);
+        page := VerticalLayout {
+            padding-top: AppState.inset-top + 18px;
+            padding-bottom: AppState.inset-bottom + 12px;
+            spacing: 12px;
+
+            Image { height: 46px; source: @image-url("../images/wordmark.png"); image-fit: contain; }
+            HorizontalLayout {
+                alignment: center;
+                spacing: 14px;
+                VerticalLayout { alignment: center; Rectangle { width: 26px; height: 1px; background: #ffffff40; } }
+                Text { text: "DISCIPLINE TRACKER"; color: #b4b4b9; font-size: 10.5px; font-weight: 600; letter-spacing: 4.4px; }
+                VerticalLayout { alignment: center; Rectangle { width: 26px; height: 1px; background: #ffffff40; } }
+            }
+            if root.mode == 0: HorizontalLayout {
+                alignment: center;
+                spacing: 14px;
+                Feature { text: "Daily rules"; icon: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"; }
+                Rectangle { width: 1px; background: #ffffff29; }
+                Feature { text: "Streaks"; tint: L.accent; icon: "M12 3c1 4 5 5 5 10a5 5 0 01-10 0c0-2 1-3 2-4 0 2 1 2 1 2 0-3 1-5 2-8z"; }
+                Rectangle { width: 1px; background: #ffffff29; }
+                Feature { text: "Strict mode"; icon: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"; }
+            }
+
+            // glass card
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                vertical-stretch: 1;
+                Rectangle {
+                    border-radius: 30px;
+                    border-width: 1px;
+                    border-color: #ffffff16;
+                    background: @linear-gradient(180deg, #202024a0 0%, #0a0a0ccc 100%);
+                    Rectangle {
+                        y: 0; height: 1px; width: parent.width * 40%; x: (parent.width - self.width) / 2;
+                        background: @linear-gradient(90deg, #d9702d00 0%, #d9702d73 50%, #d9702d00 100%);
+                    }
+                    card := VerticalLayout {
+                        padding: 14px;
+                        spacing: 12px;
+                        alignment: start;
+
+                        VerticalLayout {
+                            spacing: 4px;
+                            Text {
+                                text: root.mode == 0 ? "Welcome back." : root.mode == 1 ? "Start your challenge." : "Reset your password.";
+                                color: L.ink; font-size: root.mode == 0 ? 30px : 25px; font-weight: 700; horizontal-alignment: center; wrap: word-wrap;
+                            }
+                            Text {
+                                text: root.mode == 0 ? "Log in to keep your streak alive." : root.mode == 1 ? "Create your account. It takes under a minute." : "Enter your email and we’ll send a reset link.";
+                                color: #b8b8bd; font-size: 14px; horizontal-alignment: center; wrap: word-wrap;
+                            }
+                        }
+
+                        if root.mode != 2: VerticalLayout {
+                            spacing: 9px;
+                            HorizontalLayout {
+                                alignment: center;
+                                spacing: 14px;
+                                VerticalLayout { alignment: center; Rectangle { width: 30px; height: 1px; background: #d9702d90; } }
+                                Text { text: "Choose your commitment"; color: #f2f2f3; font-size: 16px; font-weight: 800; }
+                                VerticalLayout { alignment: center; Rectangle { width: 30px; height: 1px; background: #d9702d90; } }
+                            }
+                            picker := Well {
+                                height: 50px;
+                                property <length> cell: (self.width - 6px) / 4;
+                                Rectangle {
+                                    x: 3px + AppState.a-plan * picker.cell; y: 3px;
+                                    width: picker.cell; height: parent.height - 6px;
+                                    border-radius: 11px; border-width: 1px; border-color: #ffffff30;
+                                    background: @linear-gradient(160deg, #ffffff30 0%, #ffffff10 60%, #d9702d30 100%);
+                                    animate x { duration: 450ms; easing: cubic-bezier(0.3, 1.25, 0.4, 1); }
+                                }
+                                for n[i] in ["7", "30", "90", "∞"]: Rectangle {
+                                    x: 3px + i * picker.cell; width: picker.cell;
+                                    accessible-role: button;
+                                    accessible-label: i == 3 ? "Lifetime" : n + " days";
+                                    accessible-action-default => { AppState.a-plan = i; }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Text { text: n; color: AppState.a-plan == i ? #ffffff : #b8b8bd; font-size: i == 3 ? 20px : 17px; font-weight: 600; horizontal-alignment: center; }
+                                        Text { text: i == 3 ? "Lifetime" : "days"; color: AppState.a-plan == i ? #e58a4d : L.mute; font-size: 10.5px; horizontal-alignment: center; }
+                                    }
+                                    TouchArea { clicked => { AppState.a-plan = i; } }
+                                }
+                            }
+                        }
+
+                        if root.mode != 2: seg := Well {
+                            height: 46px;
+                            Rectangle {
+                                x: root.mode == 1 ? parent.width / 2 : 3px; y: 3px;
+                                width: parent.width / 2 - 3px; height: parent.height - 6px;
+                                border-radius: 12px; background: #ffffff20;
+                                animate x { duration: 380ms; easing: ease-out; }
+                                Rectangle { x: 10px; y: parent.height - 2px; height: 2px; width: parent.width - 20px; background: #d9702db0; }
+                            }
+                            for t[i] in ["Log in", "Create account"]: Rectangle {
+                                x: i * parent.width / 2; width: parent.width / 2;
+                                accessible-role: button;
+                                accessible-label: t;
+                                accessible-action-default => { AppState.act("auth-mode", i); }
+                                Text { text: t; color: root.mode == i ? L.accent-text : L.mute; font-size: 15px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+                                TouchArea { clicked => { AppState.act("auth-mode", i); } }
+                            }
+                        }
+
+                        if root.mode == 0: Field {
+                            id: 0; title: "Email or username"; hint: "you@example.com"; icon: "M4 6h16v12H4zM4 7l8 6 8-6";
+                            value <=> AppState.a-id; error: AppState.e-id;
+                        }
+                        if root.mode == 1: Field {
+                            id: 1; title: "Username"; hint: "yourname"; icon: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0";
+                            value <=> AppState.a-user; error: AppState.e-user;
+                        }
+                        if root.mode != 0: Field {
+                            id: 2; title: "Email"; hint: "you@example.com"; icon: "M4 6h16v12H4zM4 7l8 6 8-6";
+                            value <=> AppState.a-email; error: AppState.e-email;
+                        }
+                        if AppState.a-suggest != "": Link {
+                            text: "Did you mean " + AppState.a-suggest + "?"; font-size: 13px;
+                            clicked => { AppState.act("auth-suggest", 0); }
+                        }
+                        if root.mode != 2: Field {
+                            id: 3; title: "Password"; secret: true;
+                            hint: root.mode == 1 ? "Create a password" : "Enter your password";
+                            icon: "M6 11h12v10H6zM8 11V7a4 4 0 018 0v4";
+                            value <=> AppState.a-pw; error: AppState.e-pw;
+                        }
+                        if root.mode == 1: VerticalLayout {
+                            spacing: 6px;
+                            HorizontalLayout {
+                                spacing: 6px;
+                                for k in 4: VerticalLayout {
+                                    alignment: center;
+                                    horizontal-stretch: 1;
+                                    Rectangle {
+                                        height: 4px; border-radius: 2px;
+                                        background: k >= AppState.a-strength ? #2a2a2e : AppState.a-strength == 1 ? L.bad : AppState.a-strength == 2 ? #ffc27a : AppState.a-strength == 3 ? L.accent : L.ok;
+                                    }
+                                }
+                                Text { width: 56px; text: ["", "Weak", "Fair", "Good", "Strong"][AppState.a-strength]; color: L.mute; font-size: 12px; horizontal-alignment: right; }
+                            }
+                            Text { text: "At least 8 characters."; color: #b8b8bd; font-size: 12.5px; }
+                        }
+
+                        if root.mode == 0: HorizontalLayout {
+                            height: 28px;
+                            Rectangle {
+                                accessible-role: checkbox;
+                                accessible-label: "Keep me logged in";
+                                accessible-checked: AppState.a-keep;
+                                accessible-action-default => { AppState.a-keep = !AppState.a-keep; }
+                                Rectangle {
+                                    x: 0; y: 3px; width: 22px; height: 22px; border-radius: 7px; border-width: 1px;
+                                    border-color: AppState.a-keep ? L.accent : #ffffff40;
+                                    background: AppState.a-keep ? #c4601f : #00000060;
+                                    if AppState.a-keep: Icon { x: 4px; y: 4px; size: 14px; weight: 3.4; d: "M5 12l5 5 9-10"; color: #1a0d04; }
+                                }
+                                Text { x: 32px; height: parent.height; text: "Keep me logged in"; color: L.label; font-size: 14px; vertical-alignment: center; }
+                                TouchArea { clicked => { AppState.a-keep = !AppState.a-keep; } }
+                            }
+                            Link { text: "Forgot password?"; font-size: 14px; vertical-alignment: center; clicked => { AppState.act("auth-mode", 2); } }
+                        }
+
+                        Rectangle {
+                            height: 48px;
+                            border-radius: 16px;
+                            background: go.pressed ? @linear-gradient(180deg, #b9591f 0%, #a95018 100%) : @linear-gradient(180deg, #d9702d 0%, #c4601f 100%);
+                            accessible-role: button;
+                            accessible-label: go-text.text;
+                            accessible-action-default => { AppState.act("auth-submit", 0); }
+                            HorizontalLayout {
+                                alignment: center;
+                                spacing: 10px;
+                                go-text := Text { text: root.mode == 0 ? "Log in" : root.mode == 1 ? "Create account" : "Send reset link"; color: #1a0d04; font-size: 16px; font-weight: 700; vertical-alignment: center; }
+                                VerticalLayout { alignment: center; Icon { size: 18px; weight: 2.4; d: "M5 12h14M13 6l6 6-6 6"; color: #1a0d04; } }
+                            }
+                            go := TouchArea { clicked => { AppState.act("auth-submit", 0); } }
+                        }
+
+                        if root.mode == 2: Link { text: "Back to log in"; font-size: 14px; horizontal-alignment: center; clicked => { AppState.act("auth-mode", 0); } }
+
+                        if root.mode != 2: HorizontalLayout {
+                            spacing: 14px;
+                            VerticalLayout { alignment: center; horizontal-stretch: 1; Rectangle { height: 1px; background: @linear-gradient(90deg, #ffffff00 0%, #ffffff33 100%); } }
+                            Text { text: "or"; color: #b8b8bd; font-size: 13px; }
+                            VerticalLayout { alignment: center; horizontal-stretch: 1; Rectangle { height: 1px; background: @linear-gradient(90deg, #ffffff33 0%, #ffffff00 100%); } }
+                        }
+                        if root.mode != 2: HorizontalLayout {
+                            spacing: 10px;
+                            SocialButton {
+                                text: "Google";
+                                clicked => { AppState.act("google", 0); }
+                                Rectangle {
+                                    width: 24px; height: 24px; border-radius: 12px; background: #ffffff;
+                                    Text { text: "G"; color: #4285f4; font-size: 14px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                                }
+                            }
+                            SocialButton {
+                                text: "Guest";
+                                clicked => { AppState.act("guest", 0); }
+                                Icon { size: 20px; d: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0"; color: L.ink; }
+                            }
+                        }
+
+                        // streak line that fills the spare space
+                        if root.mode != 1: Rectangle {
+                            height: 16px;
+                            property <length> span: self.width - 38px;
+                            Rectangle { x: 19px; y: 7px; height: 2px; width: parent.span; background: #ffffff1a; }
+                            Rectangle { x: 19px; y: 7px; height: 2px; width: parent.span * root.run; background: @linear-gradient(90deg, #d9702d26 0%, #e58a4d 100%); }
+                            for k in 3: Rectangle {
+                                x: 14px + parent.span * k / 2; y: 3px; width: 10px; height: 10px; border-radius: 5px;
+                                background: #1b1b1e; border-width: 2px;
+                                border-color: root.run >= k / 2 ? #e58a4d : #ffffff3d;
+                            }
+                            Rectangle { x: 15px + parent.span * root.run; y: 4px; width: 8px; height: 8px; border-radius: 4px; background: #ffb27a; }
+                        }
+
+                        VerticalLayout {
+                            Text { text: "By continuing, you agree to lazboring’s"; color: #b8b8bd; font-size: 12px; horizontal-alignment: center; }
+                            HorizontalLayout {
+                                alignment: center;
+                                spacing: 4px;
+                                Link { text: "Terms"; color: L.label; font-size: 12px; clicked => { AppState.act("legal", 0); } }
+                                Text { text: "and"; color: #b8b8bd; font-size: 12px; }
+                                Link { text: "Privacy Policy"; color: L.label; font-size: 12px; clicked => { AppState.act("legal", 1); } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

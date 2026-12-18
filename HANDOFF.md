@@ -14,25 +14,31 @@
 > নতুন একটি আপডেট করতে চাই। প্রথমত আ আমার অ্যাপ্লিকেশনের সোর্স কোডটা ভালো করে খেয়াল করো। সমস্ত জায়গায় অ্যাপ্লিকেশনের পুরনো যে নামটা, সেই নামটা সরিয়ে দিয়ে লেস বোরিং নামটা ব্যবহার করো এবং অ্যাপ্লিকেশনটার লগইন পেজটার এখানে দেওয়া আছে HTML ফাইলটা চেক করো। এই লগইন পেজটাই এড করে দাও। এই লগইন পেজটার কোডটা নেটিভ অ্যান্ড্রয়েড কোডে লিখবা। যে কোড দিয়ে তুমি পুরো সোর্স কোডটি বানিয়েছো, সেই কোড দিয়ে প্রফেশনালভাবে লিখবা এবং লগইন পেজটা এমন হবে আমার অ্যাপ্লিকেশনের। এই HTML ফাইলে যেরকম আছে এটাই হবে।
 > আরেকজন প্রফেশনাল ডেভেলপারের মতো কাজ শুরু করো। কাজগুলো ধাপে ধাপে করবা, আগে বুঝবা, পরিকল্পনা করবা, এরপরে ধাপে ধাপে কাজ শেষ করবা। স্মার্টভাবে কাজ করো যেন এক রিকোয়েস্টেই সমস্ত টোকেন শেষ না হয়ে যায়।
 
+### আপডেট ২-এর বাড়তি নির্দেশ (হুবহু)
+> আপাতত লগইন পেজে গেস্টের মাধ্যমে লগইন করার অংশটা কাজ করবে এবং গুগল লগইন আমি পরে যুক্ত করব ফায়ারবেস এবং যে মাধ্যমে যুক্ত করতে হয় সেই মাধ্যমে। আপাতত তুমি লগইন পেজটা এমনভাবে তৈরি করো যেন সমস্ত ফাংশনই থাকুক, কিন্তু আপাতত শুধু ইউজাররা লগইন অ্যাজ গেস্ট হিসেবে লগইন করবে এবং গেস্ট হিসেবে লগইন করলে সেখানে কোনো প্রকার ডেটা বাইরে যাবে না, অর্থাৎ ডেটা ফোনেই সেভ থাকবে।
+
 ## চেকলিস্ট (আপডেট ২)
-- [x] ধাপ ১: Strict90 -> Lazboring (crate, package dev.nilkons.lazboring, Java ফোল্ডার, env, CI, README)
-- [ ] ধাপ ২: লগইন UI, নতুন crates/app/ui/screens/login.slint (hero, Sign in/Sign up/Reset, field, light/dark, glass)
-- [ ] ধাপ ৩: লগইন logic (validation, password meter, session মনে রাখা, controller.rs, state.slint, main.slint)
+- [x] ধাপ ১: নাম বদল
+- [x] ধাপ ২: লগইন UI (login.slint)
+- [x] ধাপ ৩: validation, password meter, Guest login; data ফোনেই
+- [ ] ধাপ ৪: ফোনে APK পরীক্ষা
+- [ ] পরে: Firebase (Google ও email login)
 
 ## শেষ হওয়া কাজ
-- আপডেট ১: Termux পুশ কমান্ড। ধাপ ১ (নাম বদল)।
+লগইন পেজ; শুধু Guest চালু। Commitment 7/30/90/Lifetime (welcome-ও একই)। Welcome-এর "I already have an account" লগইনে ফেরে।
 
-## বদলানো ফাইল
-Strict90 থাকা সব ফাইল (Cargo.toml/lock, src, examples, CI, README), GpsBridge.java সরানো, docs/login-design.html (নতুন, ডিজাইন রেফারেন্স)।
+## বদলানো ফাইল (ধাপ ২-৩)
+ui/screens/login.slint ও ui/images/ (নতুন), ui/main.slint, ui/state.slint, ui/screens/welcome.slint, src/controller.rs, src/platform/android.rs, examples/shot.rs, core/src/auth.rs (নতুন), core/src/lib.rs, core/src/storage.rs
 
 ## যাচাই
-core test 27টি পাস; desktop `cargo check -p lazboring` পাস। Android build করা হয়নি।
+core test 28টি পাস; desktop-এ login/signup/guest স্ক্রিনশট দেখা হয়েছে। Android compile/ফোনে পরীক্ষা হয়নি (platform/android.rs বদলেছে)।
 
 ## জানা সমস্যা
-- package নাম বদলানোয় নতুন APK আলাদা অ্যাপ হিসেবে ইনস্টল হবে; পুরনো অ্যাপের ডেটা আসবে না।
-- CI প্রতিবার নতুন signing key বানায়।
-- পুশ কমান্ডের `cp -a` repo থেকে পুরনো ফাইল মোছে না, তাই পুরনো strict90 Java ফোল্ডার মুছতে `git rm` লাগে (কমান্ডে আছে)।
-- অ্যাপে কোনো server নেই; আসল অ্যাকাউন্টের জন্য backend (যেমন Firebase) লাগবে। ব্যবহারকারীর সিদ্ধান্ত বাকি।
+- ব্যাকগ্রাউন্ড ভিডিওর বদলে তার স্থির ছবি। Inter ফন্ট ও ছোট কিছু অ্যানিমেশন নেই।
+- Keep me logged in এখনো কিছু করে না (Guest সবসময় মনে থাকে)। Terms/Privacy পেজ নেই। Log out বাটন নেই।
+- আগে থেকে challenge থাকলে Guest login সেটাই খোলে, নতুন commitment নেয় না।
+- অ্যাপে INTERNET permission নেই; Firebase যোগ করলে লাগবে।
+- CI প্রতিবার নতুন signing key বানায় (Google login-এর SHA-1-এর জন্য স্থায়ী key লাগবে)।
 
 ## পরবর্তী প্রম্পট
-"HANDOFF.md পড়ো। শুধু ধাপ ২ করো: docs/login-design.html হুবহু অনুসরণ করে Slint-এ login.slint বানাও (v4 light/dark token ও শেষ CSS override গুলোই চূড়ান্ত; base64 অংশ পড়ো না)। বিদ্যমান theme/components ব্যবহার করো, cargo check ও examples/shot.rs দিয়ে স্ক্রিনশট যাচাই করো, HANDOFF আপডেট করে Lazboring-Android-v7.zip দাও।"
+"HANDOFF.md পড়ো। আমি build log/ফোনের স্ক্রিনশট দিচ্ছি। শুধু সেই সমস্যা ঠিক করো। Firebase চাইলে আগে স্থায়ী signing key, তারপর google-services সেটআপ করো। HANDOFF আপডেট করে Lazboring-Android-v8.zip দাও।"

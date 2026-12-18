@@ -39,6 +39,11 @@ fn main() {
         std::fs::write(format!("{out}/{name}.rgba"), raw).unwrap();
     };
     let _ = RefCell::new(0);
+    shot("login");
+    st.invoke_act("auth-mode".into(), 1);
+    shot("signup");
+    st.invoke_act("auth-mode".into(), 0);
+    st.invoke_act("guest".into(), 0);
     shot("welcome");
     st.invoke_act("start".into(), 0);
     shot("home");
