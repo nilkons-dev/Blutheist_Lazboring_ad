@@ -3,9 +3,11 @@
 use serde::{Deserialize, Serialize};
 
 pub const MILESTONES: [u32; 8] = [7, 30, 60, 90, 180, 365, 730, 1000];
-pub const ACCENTS: [&str; 3] = ["#3DCB7A", "#5EB6E0", "#E0B252"];
-pub const ACCENT_NAMES: [&str; 3] = ["Green", "Blue", "Amber"];
-pub const STEP_GOALS: [u32; 5] = [6000, 8000, 10000, 12000, 15000];
+// (main, deep, light) per accent, from the design prototype.
+pub const ACCENTS: [&str; 5] = ["#d9702d", "#3b8fd9", "#3fae7c", "#d9577a", "#8d6be0"];
+pub const ACCENT_DEEP: [&str; 5] = ["#c4601f", "#2c78bd", "#2f9468", "#c24467", "#7653c9"];
+pub const ACCENT_LIGHT: [&str; 5] = ["#e58a4d", "#68b1ee", "#6fd0a2", "#ec82a0", "#b59cf0"];
+pub const ACCENT_NAMES: [&str; 5] = ["Ember", "Ocean", "Moss", "Rose", "Violet"];
 pub const CATEGORIES: [&str; 4] = ["Health", "Work", "Study", "Personal"];
 pub const MOODS: [&str; 4] = ["Great", "Good", "Okay", "Low"];
 
@@ -82,6 +84,8 @@ pub struct State {
     pub h: u32,
     /// Daily step goal.
     pub sg: u32,
+    /// Default length (days) for new challenges.
+    pub dl: u32,
     pub act: Activity,
     /// ISO date of the last day that was processed.
     pub last: String,
@@ -137,6 +141,7 @@ impl Default for State {
             demo: true,
             h: 170,
             sg: 10000,
+            dl: 30,
             act: Activity::default(),
             last: String::new(),
             start: "2026-10-05".into(),

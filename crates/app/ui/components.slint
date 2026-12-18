@@ -83,10 +83,11 @@ export component ProgressBar inherits Rectangle {
 export component Card inherits Rectangle {
     in property <length> pad: 16px;
     in property <length> gap: 0px;
-    background: Theme.card;
+    in property <bool> hot;
+    background: root.hot ? @linear-gradient(180deg, Theme.accent.with-alpha(0.10) 0%, #0a0a0ccc 70%) : @linear-gradient(180deg, #202024a0 0%, #0a0a0ccc 100%);
     border-width: 1px;
-    border-color: Theme.card-line;
-    border-radius: 16px;
+    border-color: root.hot ? Theme.accent.with-alpha(0.35) : #ffffff13;
+    border-radius: 20px;
     VerticalLayout {
         padding: root.pad;
         spacing: root.gap;
@@ -95,8 +96,10 @@ export component Card inherits Rectangle {
 }
 
 export component Tile inherits Rectangle {
-    background: Theme.tile;
-    border-radius: 12px;
+    background: @linear-gradient(180deg, #00000075 0%, #00000042 100%);
+    border-width: 1px;
+    border-color: #ffffff13;
+    border-radius: 14px;
 }
 
 export component Label inherits Text {
@@ -107,23 +110,31 @@ export component Label inherits Text {
 export component Btn inherits Rectangle {
     in property <string> text;
     in property <string> variant: "primary";   // primary | outline | danger
+    in property <string> icon;
     in property <bool> active: true;
     in property <length> label-size: 15px;
     callback clicked();
-    height: 50px;
-    border-radius: 14px;
-    background: !root.active ? #ffffff12 : root.variant == "primary" ? Theme.accent : root.variant == "outline" ? #ffffff0d : transparent;
-    border-width: (root.variant == "primary" || !root.active) ? 0px : 1px;
-    border-color: root.variant == "danger" ? #5a2f2c : #ffffff1f;
-    opacity: ta.pressed && root.active ? 0.75 : 1;
+    height: 48px;
+    border-radius: 16px;
+    background: !root.active ? #ffffff0d : root.variant == "primary" ? (ta.pressed ? @linear-gradient(180deg, Theme.accent-deep 0%, Theme.accent-deep 100%) : @linear-gradient(180deg, Theme.accent 0%, Theme.accent-deep 100%)) : root.variant == "outline" ? @linear-gradient(180deg, #ffffff0d 0%, #ffffff04 100%) : #e07a8e14;
+    border-width: root.variant == "primary" && root.active ? 0px : 1px;
+    border-color: !root.active ? #ffffff13 : root.variant == "danger" ? #e07a8e59 : #ffffff1f;
+    opacity: ta.pressed && root.active ? 0.85 : 1;
     animate opacity { duration: 100ms; }
-    Text {
-        text: root.text;
-        font-size: root.label-size;
-        font-weight: 600;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-        color: !root.active ? #6b746f : root.variant == "primary" ? Theme.on-accent : root.variant == "danger" ? #ff8a80 : Theme.text;
+    HorizontalLayout {
+        alignment: center;
+        spacing: 8px;
+        if root.icon != "": VerticalLayout {
+            alignment: center;
+            Icon { size: 18px; weight: 2.4; d: root.icon; color: root.variant == "primary" ? Theme.on-accent : Theme.text; }
+        }
+        Text {
+            text: root.text;
+            font-size: root.label-size;
+            font-weight: 700;
+            vertical-alignment: center;
+            color: !root.active ? #8a8a90 : root.variant == "primary" ? Theme.on-accent : root.variant == "danger" ? Theme.danger : Theme.text;
+        }
     }
     ta := TouchArea {
         enabled: root.active;
@@ -134,18 +145,17 @@ export component Btn inherits Rectangle {
 export component Toggle inherits Rectangle {
     in property <bool> on;
     callback toggled();
-    width: 44px;
-    height: 26px;
-    border-radius: 13px;
-    background: root.on ? Theme.accent : #2a302d;
-    animate background { duration: 200ms; }
+    width: 46px;
+    height: 28px;
+    border-radius: 14px;
+    background: root.on ? @linear-gradient(180deg, Theme.accent 0%, Theme.accent-deep 100%) : @linear-gradient(180deg, #ffffff1a 0%, #ffffff1a 100%);
     Rectangle {
         x: root.on ? 21px : 3px;
         y: 3px;
-        width: 20px;
-        height: 20px;
-        border-radius: 10px;
-        background: #ffffff;
+        width: 22px;
+        height: 22px;
+        border-radius: 11px;
+        background: root.on ? #ffffff : #bdbdc2;
         animate x { duration: 220ms; easing: ease-out; }
     }
     TouchArea { clicked => { root.toggled(); } }
@@ -155,16 +165,16 @@ export component Check inherits Rectangle {
     in property <bool> on;
     width: 26px;
     height: 26px;
-    border-radius: 13px;
+    border-radius: 9px;
     border-width: root.on ? 0px : 1.5px;
-    border-color: #3a423e;
-    background: root.on ? Theme.accent : transparent;
+    border-color: #4a4a50;
+    background: root.on ? @linear-gradient(180deg, Theme.accent-light 0%, Theme.accent-deep 100%) : transparent;
     animate background { duration: 180ms; }
     if root.on: Icon {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         d: Icons.ok;
-        size: 14px;
+        size: 16px;
         weight: 3.2;
         color: Theme.on-accent;
     }
@@ -175,17 +185,18 @@ export component Chip inherits Rectangle {
     in property <bool> on;
     in property <length> pad: 14px;
     callback clicked();
-    height: 36px;
+    height: 34px;
     min-width: label.preferred-width + 2 * root.pad;
-    border-radius: 10px;
+    border-radius: 17px;
     background: root.on ? Theme.accent-soft : #ffffff0d;
     border-width: 1px;
-    border-color: root.on ? Theme.accent-line : #ffffff1a;
+    border-color: root.on ? Theme.accent-line : #ffffff17;
     opacity: ta.pressed ? 0.7 : 1;
     label := Text {
         text: root.text;
         font-size: 13px;
-        color: root.on ? Theme.accent : #cfd6d2;
+        font-weight: 600;
+        color: root.on ? Theme.accent-light : Theme.label;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
@@ -197,20 +208,21 @@ export component RoundBtn inherits Rectangle {
     in property <color> tint: #c4ccc7;
     in property <length> size: 42px;
     in property <length> glyph: 20px;
+    in property <bool> accent;
     callback clicked();
     width: root.size;
     height: root.size;
     border-radius: root.size / 2;
-    background: #ffffff0f;
+    background: root.accent ? Theme.accent.with-alpha(0.12) : #ffffff0f;
     border-width: 1px;
-    border-color: #ffffff17;
+    border-color: root.accent ? Theme.accent.with-alpha(0.35) : #ffffff17;
     opacity: ta.pressed ? 0.7 : 1;
     Icon {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         d: root.icon;
         size: root.glyph;
-        color: root.tint;
+        color: root.accent ? Theme.accent-light : root.tint;
     }
     ta := TouchArea { clicked => { root.clicked(); } }
 }
@@ -237,16 +249,16 @@ export component Field inherits Rectangle {
     in-out property <string> text;
     callback accepted();
     height: 48px;
-    border-radius: 12px;
-    background: #ffffff0d;
+    border-radius: 14px;
+    background: @linear-gradient(180deg, #00000075 0%, #00000042 100%);
     border-width: 1px;
-    border-color: input.has-focus ? Theme.accent : #ffffff1a;
+    border-color: input.has-focus ? Theme.accent : #ffffff13;
     if root.text == "": Text {
         x: 14px;
         width: parent.width - 28px;
         height: parent.height;
         text: root.placeholder;
-        color: #6b746f;
+        color: #85858b;
         font-size: 15px;
         vertical-alignment: center;
         overflow: elide;
@@ -263,31 +275,9 @@ export component Field inherits Rectangle {
     }
 }
 
-export component Hex inherits Path {
-    in property <color> tint: #6fe3a5;
-    in property <float> alpha: 0.09;
-    viewbox-x: 0;
-    viewbox-y: 0;
-    viewbox-width: 40;
-    viewbox-height: 40;
-    commands: "M 20 1 L 36.45 10.5 L 36.45 29.5 L 20 39 L 3.55 29.5 L 3.55 10.5 Z";
-    fill: root.tint.with-alpha(root.alpha);
-    stroke: root.tint.with-alpha(root.alpha);
-    stroke-width: 2px;
-    stroke-line-join: round;
-}
-
-// Green curved header used by every main screen.
+// Top block of every main screen: transparent, the ember glow is drawn once in main.slint.
 export component Header inherits Rectangle {
     in property <length> extra-top: 0px;
-    background: @linear-gradient(165deg, Theme.header-top 0%, Theme.header-bottom 80%);
-    border-bottom-right-radius: 24px;
-    clip: true;
-    // decorative honeycomb
-    Hex { x: parent.width - 120px; y: -14px; width: 84px; height: 84px; alpha: 0.10; }
-    Hex { x: parent.width - 52px; y: 30px; width: 60px; height: 60px; alpha: 0.06; }
-    Hex { x: parent.width - 186px; y: 38px; width: 48px; height: 48px; alpha: 0.05; }
-    Hex { x: 30px; y: parent.height - 46px; width: 64px; height: 64px; alpha: 0.05; }
     VerticalLayout {
         padding-top: AppState.inset-top + 10px + root.extra-top;
         padding-left: 16px;
@@ -304,18 +294,21 @@ export component Seg inherits Rectangle {
     in property <bool> in-header: true;
     callback picked(int);
     property <length> cell: (root.width - 8px) / root.items.length;
-    height: 40px;
-    border-radius: root.in-header ? 15px : 12px;
-    background: root.in-header ? #00000038 : #ffffff0d;
-    border-width: root.in-header ? 0px : 1px;
-    border-color: #ffffff17;
+    height: root.in-header ? 44px : 40px;
+    border-radius: 15px;
+    background: @linear-gradient(180deg, #00000080 0%, #00000047 100%);
+    border-width: 1px;
+    border-color: #ffffff12;
     Rectangle {
         x: 4px + root.cell * root.index;
         y: 4px;
         width: root.cell;
-        height: root.height - 8px;
-        border-radius: root.in-header ? 11px : 9px;
-        background: #ffffff21;
+        height: root.height - 10px;
+        border-radius: 11px;
+        background: @linear-gradient(180deg, #ffffff1f 0%, #ffffff0f 100%);
+        border-width: 1px;
+        border-color: #ffffff17;
+        Rectangle { x: 8px; y: parent.height - 2px; width: parent.width - 16px; height: 2px; background: Theme.accent; }
         animate x { duration: 320ms; easing: ease-out; }
     }
     for item[i] in root.items: Text {
@@ -325,8 +318,8 @@ export component Seg inherits Rectangle {
         height: root.height;
         text: item;
         font-size: 13px;
-        font-weight: root.index == i ? 600 : 400;
-        color: root.index == i ? Theme.text : (root.in-header ? #b9c3bd : Theme.muted);
+        font-weight: 600;
+        color: root.index == i ? Theme.accent-light : Theme.muted;
         horizontal-alignment: center;
         vertical-alignment: center;
         TouchArea { clicked => { root.picked(i); } }
@@ -360,5 +353,41 @@ export component SheetTitle inherits Rectangle {
 // A cell that behaves like a row with a bottom divider.
 export component Divider inherits Rectangle {
     height: 1px;
-    background: #ffffff0d;
+    background: #ffffff12;
+}
+
+// Eyebrow + large title with an optional control on the right (Goals, Targets, Stats).
+export component Head inherits Rectangle {
+    in property <string> eyebrow;
+    in property <string> title;
+    HorizontalLayout {
+        padding-top: AppState.inset-top + 14px;
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-bottom: 6px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 6px;
+            Text { text: root.eyebrow; font-size: 11px; font-weight: 600; letter-spacing: 1.8px; color: Theme.muted; }
+            Text { text: root.title; font-size: 28px; font-weight: 700; color: Theme.text; }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        VerticalLayout { alignment: center; @children }
+    }
+}
+
+// Back button + centred title (+ optional control on the right) for Detail, Settings, Reminders.
+export component TopBar inherits Rectangle {
+    in property <string> title;
+    HorizontalLayout {
+        padding-top: AppState.inset-top + 14px;
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-bottom: 6px;
+        spacing: 12px;
+        RoundBtn { size: 40px; icon: Icons.back; glyph: 22px; clicked => { AppState.back(); } }
+        Text { text: root.title; font-size: 17px; font-weight: 600; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; horizontal-alignment: center; overflow: elide; }
+        Rectangle { width: 40px; @children }
+    }
 }

@@ -1,34 +1,29 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { AppState } from "../state.slint";
-import { Icon, Ring, Card, Tile, Btn, Check, RoundBtn, Header, Field } from "../components.slint";
+import { Icon, Ring, Card, Tile, Btn, Check, RoundBtn, TopBar, Field } from "../components.slint";
 
 export component DetailScreen inherits Rectangle {
     Flickable {
         VerticalLayout {
-            Header {
-                HorizontalLayout {
-                    spacing: 12px;
-                    RoundBtn { size: 40px; icon: Icons.back; glyph: 22px; clicked => { AppState.back(); } }
-                    Text { text: AppState.detail-title; font-size: 17px; font-weight: 500; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; horizontal-alignment: center; }
-                    Rectangle { width: 40px; }
-                }
-            }
+            TopBar { title: AppState.detail-title; }
             VerticalLayout {
                 padding-left: 16px;
                 padding-right: 16px;
-                padding-top: 14px;
-                padding-bottom: 110px + AppState.inset-bottom;
+                padding-top: 6px;
+                padding-bottom: 40px + AppState.inset-bottom;
                 alignment: start;
-                spacing: 10px;
+                spacing: 12px;
                 Card {
-                    gap: 10px;
+                    hot: true;
+                    pad: 18px;
+                    gap: 16px;
                     Rectangle {
-                        height: 178px;
-                        Ring { x: (parent.width - 170px) / 2; y: 4px; width: 170px; height: 170px; value: AppState.hero-progress; thickness: 14px; }
+                        height: 184px;
+                        Ring { x: (parent.width - 184px) / 2; y: 0px; width: 184px; height: 184px; value: AppState.hero-progress; thickness: 15px; tint: Theme.accent-light; }
                         VerticalLayout {
                             alignment: center;
-                            Text { text: AppState.detail-center; font-size: 46px; font-weight: 600; color: Theme.text; horizontal-alignment: center; }
+                            Text { text: AppState.detail-center; font-size: 50px; font-weight: 700; color: Theme.text; horizontal-alignment: center; }
                             Text { text: AppState.detail-center-sub; font-size: 12px; color: Theme.muted; horizontal-alignment: center; }
                         }
                     }
@@ -36,45 +31,55 @@ export component DetailScreen inherits Rectangle {
                         spacing: 10px;
                         Tile {
                             horizontal-stretch: 1;
-                            VerticalLayout { padding: 10px; Text { text: "Started"; font-size: 12px; color: Theme.muted; } Text { text: AppState.detail-started; font-size: 13px; font-weight: 600; color: Theme.text; } }
+                            VerticalLayout { padding-left: 12px; padding-right: 12px; padding-top: 10px; padding-bottom: 10px; Text { text: "Started"; font-size: 12px; color: Theme.muted; } Text { text: AppState.detail-started; font-size: 14px; font-weight: 600; color: Theme.text; } }
                         }
                         Tile {
                             horizontal-stretch: 1;
-                            VerticalLayout { padding: 10px; Text { text: "Ends"; font-size: 12px; color: Theme.muted; } Text { text: AppState.detail-ends; font-size: 13px; font-weight: 600; color: Theme.text; } }
+                            VerticalLayout { padding-left: 12px; padding-right: 12px; padding-top: 10px; padding-bottom: 10px; Text { text: "Ends"; font-size: 12px; color: Theme.muted; } Text { text: AppState.detail-ends; font-size: 14px; font-weight: 600; color: Theme.text; } }
                         }
                     }
                 }
                 Card {
-                    gap: 6px;
-                    Text { text: "Milestones"; font-size: 15px; font-weight: 500; color: Theme.text; }
-                    Rectangle { height: 4px; }
+                    gap: 0px;
+                    Text { text: "Milestones"; font-size: 16px; font-weight: 600; color: Theme.text; }
+                    Rectangle { height: 14px; }
                     for m[i] in AppState.timeline : Rectangle {
-                        height: 42px;
-                        if i < AppState.timeline.length - 1: Rectangle { x: 12px; y: 24px; width: 2px; height: 36px; background: #ffffff1a; }
-                        Check { x: 0; y: 8px; on: m.done; }
+                        property <bool> next: !m.done && (i == 0 || AppState.timeline[i - 1].done);
+                        height: 52px;
+                        if i < AppState.timeline.length - 1: Rectangle { x: 12px; y: 38px; width: 2px; height: 28px; background: m.done ? Theme.accent.with-alpha(0.5) : #ffffff1a; }
+                        if next: Rectangle { x: -4px; y: 9px; width: 34px; height: 34px; border-radius: 17px; background: Theme.accent.with-alpha(0.16); }
+                        Rectangle {
+                            x: 0; y: 13px; width: 26px; height: 26px; border-radius: 13px;
+                            border-width: m.done ? 0px : 1.5px;
+                            border-color: next ? Theme.accent-light : #4a4a50;
+                            background: m.done ? @linear-gradient(180deg, Theme.accent-light 0%, Theme.accent-deep 100%) : transparent;
+                            if m.done: Icon { x: 5px; y: 5px; d: Icons.ok; size: 16px; weight: 3.2; color: Theme.on-accent; }
+                        }
                         HorizontalLayout {
-                            padding-left: 38px;
-                            Text { text: m.name; font-size: 15px; color: Theme.text; vertical-alignment: center; }
+                            padding-left: 40px;
+                            Text { text: m.name; font-size: 15px; font-weight: next ? 600 : 400; color: m.done || next ? Theme.text : Theme.muted; vertical-alignment: center; }
                             Rectangle { horizontal-stretch: 1; }
-                            Text { text: m.day; font-size: 13px; color: Theme.muted; vertical-alignment: center; }
+                            Text { text: m.day; font-size: 13px; color: next ? Theme.accent-light : Theme.muted; vertical-alignment: center; }
                         }
                     }
                 }
                 Card {
-                    gap: 4px;
+                    gap: 0px;
                     HorizontalLayout {
-                        Text { text: "Daily rules"; font-size: 15px; font-weight: 500; color: Theme.text; }
+                        Text { text: "Daily rules"; font-size: 16px; font-weight: 600; color: Theme.text; }
                         Rectangle { horizontal-stretch: 1; }
                         Text { text: AppState.detail-rules-count; font-size: 12px; color: Theme.muted; }
                     }
+                    Rectangle { height: 8px; }
                     for rule[i] in AppState.rules : Rectangle {
                         height: 46px;
+                        if i > 0: Rectangle { y: 0; height: 1px; background: #ffffff12; }
                         HorizontalLayout {
                             spacing: 12px;
                             VerticalLayout { alignment: center; Check { on: rule.done; } }
                             Text {
                                 text: rule.name; font-size: 15px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1;
-                                color: rule.done ? #8d969199 : Theme.text;
+                                color: rule.done ? #8a8a90 : Theme.text;
                             }
                             Rectangle { width: 36px; }
                         }
@@ -85,19 +90,20 @@ export component DetailScreen inherits Rectangle {
                             TouchArea { clicked => { AppState.act("rule-delete", i); } }
                         }
                     }
-                    Rectangle { height: 6px; }
+                    Rectangle { height: 12px; }
                     HorizontalLayout {
                         spacing: 10px;
                         Field {
+                            height: 46px;
                             horizontal-stretch: 1;
                             placeholder: "Add a rule…";
                             text <=> AppState.f-rule;
                             accepted => { AppState.act("rule-add", 0); }
                         }
-                        RoundBtn { size: 48px; icon: Icons.plus; tint: Theme.accent; clicked => { AppState.act("rule-add", 0); } }
+                        RoundBtn { size: 46px; accent: true; icon: Icons.plus; clicked => { AppState.act("rule-add", 0); } }
                     }
                 }
-                Btn { text: "Mark today complete"; active: AppState.complete-enabled; clicked => { AppState.act("complete-day", 0); } }
+                Btn { text: AppState.complete-label; active: AppState.complete-enabled; clicked => { AppState.act("complete-day", 0); } }
                 Btn { text: "Abandon challenge"; variant: "danger"; clicked => { AppState.act("sheet-abandon", 0); } }
             }
         }

@@ -15,6 +15,7 @@ export struct BadgeItem { days: string, unlocked: bool }
 export struct SettingRow { title: string, value: string, kind: string, on: bool, action: string }
 export struct SettingGroup { title: string, rows: [SettingRow] }
 export struct ChoiceItem { label: string, on: bool }
+export struct SwatchItem { name: string, color: color, on: bool }
 
 export global AppState {
     // ---- navigation / chrome ----
@@ -34,7 +35,6 @@ export global AppState {
     callback act(string, int);
 
     // ---- text fields (read by Rust when saving) ----
-    in-out property <string> f-name;
     in-out property <string> f-rule;
     in-out property <string> f-challenge;
     in-out property <string> f-target;
@@ -59,12 +59,8 @@ export global AppState {
     in-out property <bool> a-keep: true;
 
     // ---- welcome ----
-    in property <int> plan-index;          // 0=30, 1=60, 2=90, 3=lifetime
-    in property <string> welcome-initial: "S";
-    in property <string> plan-hint;
     in property <string> finish-title;
     in property <string> finish-hint;
-    in property <string> start-label;
     in property <bool> strict;
 
     // ---- home ----
@@ -79,9 +75,6 @@ export global AppState {
     in property <float> hero-progress;
     in property <string> hero-pct-text;
     in property <string> hero-left-text;
-    in property <string> ticks-lit;
-    in property <string> ticks-dim;
-    in property <string> ticks-now;
     in property <[MilestoneItem]> milestones;
     in property <[StatTile]> tiles;
     in property <bool> warn-visible;
@@ -125,7 +118,9 @@ export global AppState {
     in property <float> feat-progress;
     in property <string> feat-pct;
     in property <[ChallengeItem]> challenges;
+    in property <string> badges-sub;
     in property <[string]> explore;
+    in property <[string]> explore-desc;
     in property <[bool]> explore-joined;
     in property <int> cl-days: 30;
 
@@ -158,7 +153,6 @@ export global AppState {
     in property <int> bar-sel: -1;
     in property <string> bar-tip;
     in property <string> chart-left-label;
-    in property <string> map-title;
     in property <string> map-done;
     in property <[CellItem]> cells;
     in property <[Pair]> insights;
@@ -171,7 +165,6 @@ export global AppState {
     in property <[BadgeItem]> badges;
     in property <string> alltime-since;
     in property <[Pair]> alltime;
-    in property <string> share-name;
     in property <string> share-day;
     in property <string> share-sub;
 
@@ -187,4 +180,8 @@ export global AppState {
     in property <string> win-title;
     in property <string> win-body;
     in property <string> height-sheet;
+    in property <string> goal-sheet;
+    in property <string> reset-text;
+    in property <string> abandon-warn;
+    in property <[SwatchItem]> swatches;
 }

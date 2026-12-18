@@ -476,12 +476,17 @@ impl Engine {
         false
     }
 
-    pub fn cycle_step_goal(&mut self, today: &Date) {
-        let i = STEP_GOALS.iter().position(|&g| g == self.s.sg).map_or(0, |i| (i + 1) % STEP_GOALS.len());
-        self.s.sg = STEP_GOALS[i];
+    /// Sets the daily step goal (clamped to 1,000..=40,000) and re-evaluates today.
+    pub fn set_step_goal(&mut self, today: &Date, goal: u32) {
+        self.s.sg = goal.clamp(1_000, 40_000);
         let goal = self.s.sg;
         let a = self.activity(today);
         a.hit = a.steps >= goal;
+    }
+
+    /// Default length for new challenges (never 0 for old saves).
+    pub fn default_len(&self) -> u32 {
+        if self.s.dl == 0 { 30 } else { self.s.dl }
     }
 
     pub fn export_json(&self) -> String {
@@ -662,8 +667,25 @@ mod tests {
         assert!((e.walk_km() - 10_005.0 * 1.7 * 0.415 / 1000.0).abs() < 1e-9);
         // new day resets counters
         assert_eq!(e.activity(&Date::new(2026, 12, 15)).steps, 0);
-        e.cycle_step_goal(&d);
-        assert_eq!(e.s.sg, 12000);
+    }
+
+    #[test]
+    fn step_goal_and_default_length_settings() {
+        let mut e = Engine::new(State::default());
+        let d = Date::new(2026, 12, 14);
+        e.add_steps(&d, 7_000);
+        e.set_step_goal(&d, 6_500);
+        assert_eq!(e.s.sg, 6_500);
+        assert!(e.activity(&d).hit);
+        e.set_step_goal(&d, 9_000);
+        assert!(!e.activity(&d).hit);
+        e.set_step_goal(&d, 10);
+        assert_eq!(e.s.sg, 1_000);
+        assert_eq!(e.default_len(), 30);
+        e.s.dl = 0; // an old save without the field
+        assert_eq!(e.default_len(), 30);
+        e.s.dl = 14;
+        assert_eq!(e.default_len(), 14);
     }
 
     #[test]

@@ -1,42 +1,42 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { AppState } from "../state.slint";
-import { Icon, Card, Header, RoundBtn, Toggle } from "../components.slint";
+import { Icon, Card, TopBar, RoundBtn, Toggle } from "../components.slint";
 
 export component RemindersScreen inherits Rectangle {
     Flickable {
         VerticalLayout {
-            Header {
-                HorizontalLayout {
-                    spacing: 12px;
-                    RoundBtn { size: 40px; icon: Icons.back; glyph: 22px; clicked => { AppState.back(); } }
-                    Text { text: "Reminders"; font-size: 17px; font-weight: 500; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; horizontal-alignment: center; }
-                    RoundBtn { size: 40px; icon: Icons.plus; tint: Theme.accent; clicked => { AppState.act("sheet-reminder", 0); } }
-                }
+            TopBar {
+                title: "Reminders";
+                RoundBtn { size: 40px; accent: true; icon: Icons.plus; clicked => { AppState.act("sheet-reminder", 0); } }
             }
             VerticalLayout {
                 padding-left: 16px;
                 padding-right: 16px;
-                padding-top: 12px;
+                padding-top: 6px;
                 padding-bottom: 40px + AppState.inset-bottom;
                 alignment: start;
-                spacing: 10px;
-                Text { text: "Gentle nudges to keep your streak alive"; font-size: 13px; color: Theme.muted; }
+                spacing: 12px;
+                Text { text: "Gentle nudges to keep your streak alive."; font-size: 13px; color: Theme.muted; }
+                if AppState.reminders.length == 0: Card {
+                    pad: 22px;
+                    Text { text: "No reminders yet. Tap + to add one."; font-size: 13px; color: Theme.muted; horizontal-alignment: center; }
+                }
                 for r[i] in AppState.reminders : Card {
                     pad: 14px;
                     HorizontalLayout {
-                        spacing: 12px;
-                        RoundBtn { icon: Icons.bell; tint: Theme.accent; glyph: 18px; clicked => { } }
+                        spacing: 14px;
+                        VerticalLayout { alignment: center; RoundBtn { size: 44px; accent: r.on; icon: Icons.bell; glyph: 20px; clicked => { } } }
                         VerticalLayout {
                             horizontal-stretch: 1;
                             alignment: center;
-                            Text { text: r.time; font-size: 22px; font-weight: 600; color: Theme.text; }
+                            Text { text: r.time; font-size: 24px; font-weight: 700; color: r.on ? Theme.text : Theme.muted; }
                             Text { text: r.sub; font-size: 12px; color: Theme.muted; overflow: elide; }
                         }
                         VerticalLayout { alignment: center; Toggle { on: r.on; toggled => { AppState.act("reminder-toggle", i); } } }
                         Rectangle {
                             width: 32px;
-                            Icon { x: 8px; y: 12px; d: Icons.x; size: 16px; color: Theme.muted; }
+                            Icon { x: 8px; y: 20px; d: Icons.x; size: 16px; color: Theme.muted; }
                             TouchArea { clicked => { AppState.act("reminder-delete", i); } }
                         }
                     }

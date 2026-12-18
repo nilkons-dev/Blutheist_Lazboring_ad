@@ -5,32 +5,16 @@ import { Icon, Ring, ProgressBar, Card, Tile, Btn, Check, Chip, RoundBtn, LinkBt
 
 component HeroCard inherits Card {
     pad: 14px;
+    hot: true;
     HorizontalLayout {
         spacing: 16px;
         Rectangle {
             width: 96px;
             height: 96px;
-            Path {
-                width: 96px; height: 96px;
-                viewbox-x: 0; viewbox-y: 0; viewbox-width: 100; viewbox-height: 100;
-                commands: AppState.ticks-dim;
-                stroke: #ffffff24; stroke-width: 3px; stroke-line-cap: round; fill: transparent;
-            }
-            Path {
-                width: 96px; height: 96px;
-                viewbox-x: 0; viewbox-y: 0; viewbox-width: 100; viewbox-height: 100;
-                commands: AppState.ticks-lit;
-                stroke: Theme.accent; stroke-width: 3px; stroke-line-cap: round; fill: transparent;
-            }
-            Path {
-                width: 96px; height: 96px;
-                viewbox-x: 0; viewbox-y: 0; viewbox-width: 100; viewbox-height: 100;
-                commands: AppState.ticks-now;
-                stroke: #ffffff; stroke-width: 3px; stroke-line-cap: round; fill: transparent;
-            }
+            Ring { width: 96px; height: 96px; value: AppState.hero-progress; thickness: 9px; tint: Theme.accent-light; }
             VerticalLayout {
                 alignment: center;
-                Text { text: AppState.hero-day; font-size: 32px; font-weight: 600; color: Theme.text; horizontal-alignment: center; }
+                Text { text: AppState.hero-day; font-size: 32px; font-weight: 700; color: Theme.text; horizontal-alignment: center; }
                 Text { text: AppState.hero-of; font-size: 11px; color: Theme.muted; horizontal-alignment: center; }
             }
         }
@@ -39,14 +23,14 @@ component HeroCard inherits Card {
             spacing: 3px;
             HorizontalLayout {
                 spacing: 6px;
-                Text { text: AppState.hero-title; font-size: 17px; font-weight: 600; color: Theme.text; vertical-alignment: center; }
+                Text { text: AppState.hero-title; font-size: 18px; font-weight: 700; color: Theme.text; vertical-alignment: center; }
                 Rectangle { horizontal-stretch: 1; }
                 Rectangle {
                     height: 22px;
                     width: rank.preferred-width + 18px;
                     border-radius: 11px;
-                    background: Theme.accent-soft;
-                    rank := Text { text: AppState.hero-rank; font-size: 12px; color: Theme.accent; horizontal-alignment: center; vertical-alignment: center; }
+                    background: Theme.accent-soft; border-width: 1px; border-color: Theme.accent-line;
+                    rank := Text { text: AppState.hero-rank; font-size: 12px; font-weight: 700; color: Theme.accent-light; horizontal-alignment: center; vertical-alignment: center; }
                 }
             }
             Text { text: AppState.mode-text; font-size: 12px; color: Theme.muted; }
@@ -66,7 +50,7 @@ component StepCard inherits Card {
     pad: 16px;
     gap: 10px;
     HorizontalLayout {
-        Text { text: "Step counter"; font-size: 15px; font-weight: 500; color: Theme.text; vertical-alignment: center; }
+        Text { text: "Step counter"; font-size: 16px; font-weight: 600; color: Theme.text; vertical-alignment: center; }
         Rectangle { horizontal-stretch: 1; }
         VerticalLayout { alignment: center; Rectangle { width: 7px; height: 7px; border-radius: 4px; background: AppState.tracking ? Theme.accent : Theme.muted; } }
         Rectangle { width: 6px; }
@@ -77,7 +61,7 @@ component StepCard inherits Card {
         Rectangle {
             width: 140px;
             height: 140px;
-            Ring { width: 140px; height: 140px; value: AppState.steps-progress; thickness: 12px; }
+            Ring { width: 140px; height: 140px; value: AppState.steps-progress; thickness: 12px; tint: Theme.accent-light; }
             VerticalLayout {
                 alignment: center;
                 spacing: 2px;
@@ -91,7 +75,7 @@ component StepCard inherits Card {
                 Rectangle {
                     height: 22px;
                     Text { text: "of " + AppState.steps-goal + " ✎"; font-size: 12px; color: Theme.accent; horizontal-alignment: center; vertical-alignment: center; }
-                    TouchArea { clicked => { AppState.act("goal-cycle", 0); } }
+                    TouchArea { clicked => { AppState.act("sheet-goal", 0); } }
                 }
             }
         }
@@ -99,14 +83,14 @@ component StepCard inherits Card {
             alignment: center;
             spacing: 12px;
             for row in [
-                { icon: Icons.walk, tint: #4ADE80, label: "Walk", value: AppState.walk-km },
+                { icon: Icons.walk, tint: #52b78e, label: "Walk", value: AppState.walk-km },
                 { icon: Icons.cyc, tint: #ff9f43, label: "Bike", value: AppState.bike-km },
                 { icon: Icons.stairs, tint: #9cc7ff, label: "Stairs", value: AppState.stairs-text },
             ] : HorizontalLayout {
                 spacing: 10px;
                 Rectangle {
-                    width: 36px; height: 36px; border-radius: 12px; background: row.tint.with-alpha(0.13);
-                    Icon { x: 9px; y: 9px; d: row.icon; size: 18px; color: row.tint; }
+                    width: 40px; height: 40px; border-radius: 20px; background: #ffffff0f; border-width: 1px; border-color: #ffffff17;
+                    Icon { x: 11px; y: 11px; d: row.icon; size: 18px; color: row.tint; }
                 }
                 VerticalLayout {
                     alignment: center;
@@ -154,13 +138,13 @@ export component HomeScreen inherits Rectangle {
                     spacing: 8px;
                     VerticalLayout {
                         alignment: center;
-                        Text { text: AppState.weekday-line; font-size: 12px; color: Theme.link; letter-spacing: 1.2px; }
-                        Text { text: AppState.greeting; font-size: 21px; font-weight: 700; color: Theme.text; overflow: elide; }
+                        Text { text: AppState.weekday-line; font-size: 11px; font-weight: 600; color: Theme.muted; letter-spacing: 1.8px; }
+                        Text { text: AppState.greeting; font-size: 27px; font-weight: 700; color: Theme.text; overflow: elide; }
                     }
                     Rectangle { horizontal-stretch: 1; }
                     RoundBtn { size: 40px; icon: Icons.bell; clicked => { AppState.nav("reminders"); } }
                     Rectangle {
-                        width: 40px; height: 40px; border-radius: 20px; background: Theme.accent;
+                        width: 40px; height: 40px; border-radius: 20px; background: @linear-gradient(180deg, Theme.accent-light 0%, Theme.accent-deep 100%);
                         if AppState.avatar-initial != "": Text { text: AppState.avatar-initial; font-size: 17px; font-weight: 700; color: Theme.on-accent; horizontal-alignment: center; vertical-alignment: center; }
                         if AppState.avatar-initial == "": Icon { x: 10px; y: 10px; d: Icons.user; size: 20px; color: Theme.on-accent; }
                         TouchArea { clicked => { AppState.tab(4); } }
@@ -178,7 +162,7 @@ export component HomeScreen inherits Rectangle {
                 StepCard { }
                 Card {
                     gap: 12px;
-                    Text { text: "Next milestones"; font-size: 15px; font-weight: 500; color: Theme.text; }
+                    Text { text: "Next milestones"; font-size: 16px; font-weight: 600; color: Theme.text; }
                     if AppState.milestones.length == 0: Text { text: "All milestones reached"; font-size: 13px; color: Theme.muted; }
                     for m in AppState.milestones: VerticalLayout {
                         spacing: 7px;
@@ -196,10 +180,10 @@ export component HomeScreen inherits Rectangle {
                     for k in [0, 1] : Rectangle {
                         horizontal-stretch: 1;
                         height: 92px;
-                        background: Theme.card;
+                        background: @linear-gradient(180deg, #202024a0 0%, #0a0a0ccc 100%);
                         border-width: 1px;
-                        border-color: Theme.card-line;
-                        border-radius: 16px;
+                        border-color: #ffffff13;
+                        border-radius: 20px;
                         VerticalLayout {
                             padding: 14px;
                             Text { text: AppState.tiles[r + k].label; font-size: 12px; color: Theme.muted; }
@@ -207,7 +191,7 @@ export component HomeScreen inherits Rectangle {
                             HorizontalLayout {
                                 spacing: 4px;
                                 alignment: start;
-                                Text { text: AppState.tiles[r + k].value; font-size: 25px; font-weight: 500; color: Theme.text; vertical-alignment: bottom; }
+                                Text { text: AppState.tiles[r + k].value; font-size: 25px; font-weight: 700; color: Theme.accent-light; vertical-alignment: bottom; }
                                 Text { text: AppState.tiles[r + k].unit; font-size: 13px; color: Theme.muted; vertical-alignment: bottom; }
                             }
                         }
@@ -230,7 +214,7 @@ export component HomeScreen inherits Rectangle {
                 Card {
                     gap: 6px;
                     HorizontalLayout {
-                        Text { text: "Today's rules"; font-size: 15px; font-weight: 500; color: Theme.text; }
+                        Text { text: "Today's rules"; font-size: 16px; font-weight: 600; color: Theme.text; }
                         Rectangle { horizontal-stretch: 1; }
                         Text { text: AppState.rules-count; font-size: 13px; color: Theme.muted; }
                     }

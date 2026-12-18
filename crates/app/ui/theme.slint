@@ -1,27 +1,30 @@
-// Design tokens taken from the original HTML prototype.
+// Carbon + ember design tokens (docs/prototype/design.css). Accent colours switch at runtime.
 export global Theme {
-    // The accent colour is switched at runtime (Settings → Accent colour).
-    in-out property <color> accent: #3DCB7A;
-    out property <color> accent-soft: accent.with-alpha(0.16);
+    in-out property <color> accent: #d9702d;
+    in-out property <color> accent-deep: #c4601f;
+    in-out property <color> accent-light: #e58a4d;
+    out property <color> accent-soft: accent.with-alpha(0.14);
     out property <color> accent-line: accent.with-alpha(0.5);
 
-    out property <color> bg: #0b0c0b;
-    out property <color> card: #ffffff0d;
-    out property <color> card-line: #ffffff17;
-    out property <color> tile: #ffffff0d;
-    out property <color> text: #f2f5f3;
-    out property <color> muted: #8d9691;
-    out property <color> link: #9cc7ff;
-    out property <color> danger: #ff7a70;
-    out property <color> on-accent: #04170c;
-    out property <color> header-top: #1b3a2b;
-    out property <color> header-bottom: #163024;
-    out property <color> sheet-bg: #121714f7;
-    out property <color> track: #ffffff1a;
-    out property <color> bar-dim: #3dcb7a52;
-    out property <color> heat-done: #2e8f5c;
-    out property <color> heat-miss: #4a2a28;
-    out property <color> orange: #ff9f43;
+    out property <color> bg: #0b0b0c;
+    out property <color> card: #18181bcc;
+    out property <color> card-line: #ffffff13;
+    out property <color> tile: #00000052;
+    out property <color> text: #ededee;
+    out property <color> muted: #a1a1a6;
+    out property <color> label: #d0d0d4;
+    out property <color> link: accent-light;
+    out property <color> danger: #e07a8e;
+    out property <color> on-accent: #1a0d04;
+    out property <color> header-top: #0b0b0c;
+    out property <color> header-bottom: #0b0b0c;
+    out property <color> sheet-bg: #141416f7;
+    out property <color> track: #ffffff14;
+    out property <color> bar-dim: accent.with-alpha(0.32);
+    out property <color> heat-done: #2f8f6a;
+    out property <color> heat-miss: #5a3040;
+    out property <color> ok: #52b78e;
+    out property <color> orange: accent-light;
     out property <color> gold: #f5c542;
     out property <color> sky: #9cc7ff;
 }

@@ -16,11 +16,11 @@ pub fn thousands(n: i64) -> String {
     out.chars().rev().collect()
 }
 
-/// Minutes since midnight -> "06:30 AM".
+/// Minutes since midnight -> "6:30 AM".
 pub fn time_12h(minutes: u32) -> String {
     let h = (minutes / 60) % 24;
     let h12 = (h + 11) % 12 + 1;
-    format!("{:02}:{:02} {}", h12, minutes % 60, if h < 12 { "AM" } else { "PM" })
+    format!("{}:{:02} {}", h12, minutes % 60, if h < 12 { "AM" } else { "PM" })
 }
 
 /// Minutes since midnight -> "18:00".
@@ -50,7 +50,7 @@ mod tests {
         assert_eq!(thousands(999), "999");
         assert_eq!(thousands(10000), "10,000");
         assert_eq!(thousands(1234567), "1,234,567");
-        assert_eq!(time_12h(840), "02:00 PM");
+        assert_eq!(time_12h(840), "2:00 PM");
         assert_eq!(time_12h(0), "12:00 AM");
         assert_eq!(time_12h(12 * 60), "12:00 PM");
         assert_eq!(time_24h(390), "06:30");

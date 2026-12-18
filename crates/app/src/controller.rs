@@ -27,8 +27,14 @@ use lazboring_core::{auth,
 
 const TABS: [&str; 5] = ["home", "challenges", "targets", "progress", "profile"];
 const PLANS: [u32; 4] = [7, 30, 90, 0];
-const EXPLORE: [&str; 6] =
-    ["Digital Detox", "Read 30 Books", "Run 5K", "Meditate 10 min", "No Alcohol", "Learn a Language"];
+const EXPLORE: [&str; 5] = ["Wake up early", "Digital detox", "10,000 steps", "No sugar", "Read every day"];
+const EXPLORE_DESC: [&str; 5] = [
+    "Rise before 6:30 every day",
+    "No social media until noon",
+    "Hit the step goal daily",
+    "Cut added sugar for 14 days",
+    "At least 20 pages, no skips",
+];
 
 const PRIVACY: &str = "Lazboring keeps everything on this device. There are no accounts, no servers and no analytics. Step and GPS data is only used to fill today's activity card and is never uploaded.";
 const TERMS: &str = "Lazboring is a personal habit tracker provided as is. It is not medical advice. Keep moving at a pace that is safe for you.";
@@ -63,6 +69,7 @@ pub struct Ctrl {
     minutes: u32,
     mood: usize,
     height_edit: u32,
+    goal_edit: u32,
     last_fired: Option<(String, u32)>,
 }
 
@@ -75,7 +82,7 @@ fn ss(s: impl AsRef<str>) -> SharedString {
 }
 
 fn hex(c: &str) -> Color {
-    let v = u32::from_str_radix(c.trim_start_matches('#'), 16).unwrap_or(0x3DCB7A);
+    let v = u32::from_str_radix(c.trim_start_matches('#'), 16).unwrap_or(0xD9702D);
     Color::from_rgb_u8((v >> 16) as u8, (v >> 8) as u8, v as u8)
 }
 
@@ -141,6 +148,7 @@ pub fn start(ui: &MainWindow) {
         minutes: 540,
         mood: 1,
         height_edit: 170,
+        goal_edit: 10000,
         last_fired: None,
     }));
 
@@ -403,19 +411,50 @@ impl Ctrl {
                 self.height_edit = self.eng.s.h;
                 self.open_sheet("height");
             }
+            "sheet-goal" | "set-goal" => {
+                self.goal_edit = self.eng.s.sg;
+                self.open_sheet("goal");
+            }
+            "goal-step" => self.goal_edit = (self.goal_edit as i32 + i).clamp(1_000, 40_000) as u32,
+            "goal-save" => {
+                self.eng.set_step_goal(&today, self.goal_edit);
+                self.open_sheet("");
+                self.toast("Step goal saved");
+            }
+            "set-accent" => self.open_sheet("accent"),
+            "accent-pick" => {
+                self.eng.s.acc = idx.min(ACCENTS.len() - 1);
+                self.open_sheet("");
+                self.toast(&format!("Accent: {}", ACCENT_NAMES[self.eng.s.acc]));
+            }
+            "set-plan" => {
+                self.cl_days = self.eng.default_len();
+                self.open_sheet("length");
+            }
+            "length-save" => {
+                self.eng.s.dl = self.cl_days;
+                self.open_sheet("");
+                self.toast("Default length saved");
+            }
+            "set-reset" => self.open_sheet("reset"),
+            "reset-yes" => {
+                self.eng.reset_challenge();
+                self.open_sheet("");
+                self.toast("Challenge reset to Day 1");
+            }
             "sheet-challenge" => {
-                self.cl_days = 30;
+                self.cl_days = self.eng.default_len();
                 self.with_ui(|ui| ui.global::<AppState>().set_f_challenge(ss("")));
                 self.open_sheet("challenge");
             }
             "sheet-target" => {
                 self.cat = 0;
-                self.minutes = 540;
+                self.minutes = 390;
                 self.with_ui(|ui| ui.global::<AppState>().set_f_target(ss("")));
                 self.open_sheet("target");
             }
             "sheet-reminder" => {
-                self.minutes = 540;
+                self.minutes = 1290;
                 self.with_ui(|ui| ui.global::<AppState>().set_f_reminder(ss("")));
                 self.open_sheet("reminder");
             }
@@ -530,7 +569,6 @@ impl Ctrl {
             }
 
             // activity
-            "goal-cycle" => self.eng.cycle_step_goal(&today),
             "track-toggle" => self.toggle_tracking(),
             "ride-toggle" => self.toggle_ride(),
             "floor" => {
@@ -642,9 +680,9 @@ impl Ctrl {
                 self.open_sheet("");
             }
             "logout" => {
-                self.eng.s.onb = false;
+                // Back to the login page; the data on the phone stays.
                 if let Some(dir) = self.path.parent() {
-                    storage::set_onboarded(dir, false);
+                    storage::clear_guest(dir);
                 }
                 self.stack.clear();
                 self.set_screen("login");
@@ -688,12 +726,6 @@ impl Ctrl {
             "set-hap" => self.eng.s.hap = !self.eng.s.hap,
             "set-sync" => self.eng.s.sync = !self.eng.s.sync,
             "set-strict" => self.eng.s.strict = !self.eng.s.strict,
-            "set-accent" => self.eng.s.acc = (self.eng.s.acc + 1) % ACCENTS.len(),
-            "set-plan" => {
-                let cur = PLANS.iter().position(|&p| p == self.eng.s.plan).unwrap_or(1);
-                self.eng.s.plan = PLANS[(cur + 1) % PLANS.len()];
-            }
-            "set-goal" => self.eng.cycle_step_goal(&today),
             "set-height" => {
                 self.height_edit = self.eng.s.h;
                 self.open_sheet("height");
@@ -705,10 +737,6 @@ impl Ctrl {
                 let json = self.eng.export_json();
                 let ok = self.plat.copy_text(&json);
                 self.toast(if ok { "Data copied to clipboard" } else { "Export is not available here" });
-            }
-            "set-reset" => {
-                self.eng.reset_challenge();
-                self.toast("Challenge reset to Day 1");
             }
             "set-privacy" | "set-terms" => {
                 let (t, b) = if name == "set-privacy" { ("Privacy", PRIVACY) } else { ("Terms", TERMS) };
@@ -791,38 +819,26 @@ impl Ctrl {
         let e = &self.eng;
         let accent = ACCENTS[e.s.acc % ACCENTS.len()];
         let Some(ui) = self.ui.upgrade() else { return };
-        ui.global::<Theme>().set_accent(hex(accent));
+        let k = e.s.acc % ACCENTS.len();
+        let th = ui.global::<Theme>();
+        th.set_accent(hex(accent));
+        th.set_accent_deep(hex(ACCENT_DEEP[k]));
+        th.set_accent_light(hex(ACCENT_LIGHT[k]));
         let st = ui.global::<AppState>();
 
         // ---- welcome ----
-        let pi = PLANS.iter().position(|&p| p == e.s.plan).unwrap_or(1);
-        st.set_plan_index(pi as i32);
         st.set_strict(e.s.strict);
-        let (hint, fin_t, fin_h, label) = if e.lifetime() {
-            (
-                "No end date. Celebrate milestones at 7, 30, 90 and 365 days.".to_string(),
-                "Keep climbing the milestones".to_string(),
-                "There is no finish line — only the next milestone".to_string(),
-                "Accept the ∞ challenge".to_string(),
-            )
+        let (fin_t, fin_h) = if e.lifetime() {
+            ("Keep climbing the milestones".to_string(), "There is no finish line — only the next milestone".to_string())
         } else {
-            (
-                format!("{} days — {}", e.s.plan, match e.s.plan { 7 => "one week, no excuses", 30 => "a solid habit starter", _ => "the classic reset" }),
-                "Finish your challenge".to_string(),
-                format!("Reach day {} and earn your badge", e.s.plan),
-                format!("Accept the {}-day challenge", e.s.plan),
-            )
+            (format!("Finish all {} days", e.s.plan), format!("Reach Day {} to win the challenge", e.s.plan))
         };
-        st.set_plan_hint(ss(hint));
         st.set_finish_title(ss(fin_t));
         st.set_finish_hint(ss(fin_h));
-        st.set_start_label(ss(label));
-        let wi = st.get_f_name().to_string();
-        st.set_welcome_initial(ss(if wi.trim().is_empty() { "?".to_string() } else { initial(wi.trim()) }));
 
         // ---- home ----
         st.set_greeting(ss(format!("{}, {}", now.greeting(), e.s.name)));
-        st.set_weekday_line(ss(now.date.weekday_short_month_day().to_uppercase()));
+        st.set_weekday_line(ss(format!("{} · {} {}", now.date.weekday_name(), now.date.d, now.date.month_long().chars().take(3).collect::<String>()).to_uppercase()));
         st.set_avatar_initial(ss(initial(&e.s.name)));
         st.set_hero_day(ss(e.day().to_string()));
         st.set_hero_of(ss(format!("of {}", e.plan_target())));
@@ -832,10 +848,6 @@ impl Ctrl {
         st.set_hero_progress(e.progress() as f32);
         st.set_hero_pct_text(ss(format!("{}% complete", e.hero_percent())));
         st.set_hero_left_text(ss(format!("{} days left", e.days_to_go())));
-        let (lit, dim, cur) = ticks(e.hero_ticks());
-        st.set_ticks_lit(ss(lit));
-        st.set_ticks_dim(ss(dim));
-        st.set_ticks_now(ss(cur));
         st.set_milestones(model(
             e.next_milestones()
                 .into_iter()
@@ -952,12 +964,14 @@ impl Ctrl {
             let st = ui.global::<AppState>();
             st.set_challenges_tab(self.ch_tab as i32);
             st.set_feat_title(ss(e.title()));
-            st.set_feat_sub(ss(format!("Day {} of {} · {} day streak", e.day(), e.plan_target(), e.s.streak)));
+            let left = if e.plan_target() == 0 { "no end".to_string() } else { format!("{} days left", e.plan_target().saturating_sub(e.day())) };
+            st.set_feat_sub(ss(format!("{} · {}", if e.s.strict { "Strict mode" } else { "Flexible mode" }, left)));
             st.set_feat_progress(e.progress() as f32);
             st.set_feat_pct(ss(format!("{}%", (e.progress() * 100.0).round() as u32)));
             let (active, explore) = if self.ch_tab == 0 { (items, vec![]) } else { (vec![], EXPLORE.iter().map(|s| ss(s)).collect()) };
             st.set_challenges(model(active));
             st.set_explore(model(explore));
+            st.set_explore_desc(model(if self.ch_tab == 0 { vec![] } else { EXPLORE_DESC.iter().map(|s| ss(s)).collect() }));
             st.set_explore_joined(model(joined));
             st.set_cl_days(self.cl_days as i32);
         });
@@ -984,7 +998,7 @@ impl Ctrl {
         let cats: Vec<ChoiceItem> = CATEGORIES.iter().enumerate().map(|(i, c)| ChoiceItem { label: ss(c), on: i == self.cat }).collect();
         self.with_ui(|ui| {
             let st = ui.global::<AppState>();
-            st.set_targets_date(ss(clock::now().date.weekday_short_month_day().to_uppercase()));
+            { let d = clock::now().date; st.set_targets_date(ss(format!("{} · {} {}", d.weekday_name(), d.d, d.month_long().chars().take(3).collect::<String>()).to_uppercase())); }
             st.set_targets_progress(frac);
             st.set_targets_pct(ss(format!("{}%", (frac * 100.0).round() as u32)));
             st.set_targets_filter(self.tg_filter as i32);
@@ -1026,17 +1040,16 @@ impl Ctrl {
             let st = ui.global::<AppState>();
             st.set_progress_month(ss(format!("{} {}", clock::now().date.month_long(), clock::now().date.y)));
             st.set_progress_stats(model(vec![
-                pair("Day", e.day().to_string(), ""),
-                pair("Streak", e.s.streak.to_string(), ""),
+                pair("Day streak", e.s.streak.to_string(), ""),
+                pair("Avg score", avg.to_string(), ""),
                 pair("Completion", format!("{}%", e.completion()), ""),
             ]));
             st.set_period_index(self.period as i32);
-            st.set_chart_avg(ss(format!("Avg {avg}%")));
+            st.set_chart_avg(ss(format!("avg {avg} · tap a bar")));
             st.set_bars(model(bars));
             st.set_bar_sel(sel as i32);
             st.set_bar_tip(ss(&tip));
             st.set_chart_left_label(ss(format!("{} days ago", n.saturating_sub(1))));
-            st.set_map_title(ss(if e.lifetime() { format!("Days {}–{}", off + 1, off + len) } else { format!("{}-day map", e.s.plan) }));
             st.set_map_done(ss(format!("{done} of {len} days")));
             st.set_cells(model(cells));
             st.set_insights(model(vec![
@@ -1051,16 +1064,17 @@ impl Ctrl {
     fn refresh_profile(&self) {
         let e = &self.eng;
         let badges: Vec<BadgeItem> =
-            [7u32, 30, 90, 180, 365].iter().map(|&d| BadgeItem { days: ss(d.to_string()), unlocked: e.s.best >= d }).collect();
+            [7u32, 14, 30, 90].iter().map(|&d| BadgeItem { days: ss(d.to_string()), unlocked: e.s.best >= d }).collect();
         self.with_ui(|ui| {
             let st = ui.global::<AppState>();
             st.set_profile_name(ss(&e.s.name));
             st.set_profile_sub(ss(format!("{} · Day {}", e.rank(), e.day())));
             st.set_achievements(model(vec![
-                pair("Streak", e.s.streak.to_string(), ""),
-                pair("Best", e.s.best.to_string(), ""),
+                pair("Best streak", e.s.best.to_string(), ""),
                 pair("Days done", e.s.log.iter().filter(|&&v| v > 0).count().to_string(), ""),
+                pair("Challenges won", e.s.challenges.iter().filter(|c| c.d >= c.of).count().to_string(), ""),
             ]));
+            st.set_badges_sub(ss(format!("{} of 4 unlocked", badges.iter().filter(|b| b.unlocked).count())));
             st.set_badges(model(badges));
             st.set_alltime_since(ss(format!("Since {}", e.date_of_day(1).medium())));
             st.set_alltime(model(vec![
@@ -1069,7 +1083,6 @@ impl Ctrl {
                 pair("Completion", format!("{}%", e.completion()), "of days"),
                 pair("Challenges", e.s.challenges.len().to_string(), "active"),
             ]));
-            st.set_share_name(ss(e.s.name.to_uppercase()));
             st.set_share_day(ss(format!("Day {}", e.day())));
             st.set_share_sub(ss(format!("{} day streak · {}", e.s.streak, e.rank())));
             st.set_detail_title(ss(e.title()));
@@ -1078,7 +1091,7 @@ impl Ctrl {
             st.set_detail_started(ss(e.date_of_day(1).medium()));
             st.set_detail_ends(ss(e.projected_finish()));
             st.set_timeline(model(
-                e.timeline().into_iter().map(|t| TimelineEntry { name: ss(&t.name), day: ss(format!("Day {}", t.day)), done: t.done }).collect(),
+                e.timeline().into_iter().map(|t| TimelineEntry { name: ss(format!("Day {} · {}", t.day, t.name)), day: ss(if t.done { "Done".to_string() } else { format!("in {} days", t.day.saturating_sub(e.day())) }), done: t.done }).collect(),
             ));
             st.set_detail_rules_count(ss(format!("{}/{}", e.rules_done(), e.s.rules.len())));
             st.set_abandon_text(ss("This returns you to Day 1 and the welcome screen. Your streak history will be cleared."));
@@ -1103,7 +1116,7 @@ impl Ctrl {
                     row("Sync", "", "toggle", s.sync, "sync"),
                     row("Strict mode", "", "toggle", s.strict, "strict"),
                     row("Accent colour", ACCENT_NAMES[s.acc % ACCENT_NAMES.len()], "link", false, "accent"),
-                    row("Challenge length", &self.eng.plan_label(), "link", false, "plan"),
+                    row("Challenge length", &format!("{} days", self.eng.default_len()), "link", false, "plan"),
                 ]),
             },
             SettingGroup {
@@ -1146,20 +1159,18 @@ impl Ctrl {
         self.with_ui(|ui| {
             let st = ui.global::<AppState>();
             st.set_height_sheet(ss(format!("{} cm", self.height_edit)));
+            st.set_goal_sheet(ss(thousands(self.goal_edit as i64)));
+            st.set_swatches(model(
+                ACCENTS
+                    .iter()
+                    .zip(ACCENT_NAMES.iter())
+                    .enumerate()
+                    .map(|(i, (c, n))| SwatchItem { name: ss(n), color: hex(c), on: i == self.eng.s.acc % ACCENTS.len() })
+                    .collect(),
+            ));
+            let reset = format!("“{}” goes back to Day 1 and today's rules are unticked.", self.eng.title());
+            st.set_reset_text(ss(reset));
+            st.set_abandon_warn(ss(format!("You will lose a {}-day streak", self.eng.s.streak)));
         });
     }
-}
-
-/// Tick-mark geometry for the hero ring (100×100 viewbox, 30 ticks).
-fn ticks(lit: u32) -> (String, String, String) {
-    let seg = |k: u32| {
-        let a = k as f32 / 30.0 * std::f32::consts::TAU - std::f32::consts::FRAC_PI_2;
-        let (c, s) = (a.cos(), a.sin());
-        format!("M {:.2} {:.2} L {:.2} {:.2} ", 50.0 + 37.0 * c, 50.0 + 37.0 * s, 50.0 + 46.0 * c, 50.0 + 46.0 * s)
-    };
-    let lit = lit.min(30);
-    let on: String = (0..lit.saturating_sub(1)).map(seg).collect();
-    let off: String = (lit..30).map(seg).collect();
-    let now = if lit > 0 { seg(lit - 1) } else { String::new() };
-    (on, off, now)
 }

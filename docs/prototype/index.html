@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lazboring · Interactive app prototype</title>
+<meta name="claude:search" content="Interactive mobile app prototype of Lazboring, a dark discipline and habit tracker, shown inside a phone frame. Tap through home, goals, targets, stats, profile, settings and reminders, check off daily rules, count live steps and open bottom sheets. Dark carbon and ember-orange look, like a native habit-streak app.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="design.css">
+<link rel="stylesheet" href="extra.css">
+</head>
+<body>
+<div class="stage">
+  <aside class="side" id="side"></aside>
+  <div class="pw" id="pw"><div class="phone" id="phone">
+    <div class="screen" id="screen">
+      <div class="status" id="status"><span id="clock">9:41</span><span class="cam"></span><span class="ind"><span class="sig"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:11px"></i></span><span class="batt"><i></i></span></span></div>
+      <div class="vp" id="vp"><div id="view"></div></div>
+      <nav class="tabs hide" id="tabs"></nav>
+      <div id="sheetHost"></div>
+      <div id="toast" role="status"></div>
+      <div class="homebar"></div>
+    </div>
+  </div></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

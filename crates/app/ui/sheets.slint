@@ -1,14 +1,16 @@
 import { Theme } from "theme.slint";
 import { AppState } from "state.slint";
-import { Card, Btn, Chip, Field, RoundBtn, SheetTitle, Label, Tile } from "components.slint";
+import { Card, Btn, Chip, Field, RoundBtn, SheetTitle, Label, Tile, Icon } from "components.slint";
+import { Icons } from "icons.slint";
 
 component TimeRow inherits Tile {
+    in property <string> label: "Time";
     height: 52px;
     HorizontalLayout {
         padding-left: 14px;
         padding-right: 14px;
         spacing: 10px;
-        Text { text: "Time"; font-size: 14px; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
+        Text { text: root.label; font-size: 14px; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
         VerticalLayout { alignment: center;
             RoundBtn { size: 34px; glyph: 0px; clicked => { AppState.act("tm", -30); }
                 Text { text: "−"; font-size: 18px; color: Theme.text; horizontal-alignment: center; vertical-alignment: center; } } }
@@ -19,6 +21,64 @@ component TimeRow inherits Tile {
     }
 }
 
+component Stepper inherits Tile {
+    in property <string> value;
+    in property <string> unit;
+    callback minus();
+    callback plus();
+    height: 72px;
+    HorizontalLayout {
+        padding: 12px;
+        VerticalLayout { alignment: center;
+            RoundBtn { glyph: 0px; clicked => { root.minus(); }
+                Text { text: "−"; font-size: 22px; color: Theme.text; horizontal-alignment: center; vertical-alignment: center; } } }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text { text: root.value; font-size: 32px; font-weight: 700; color: Theme.text; horizontal-alignment: center; }
+            Text { text: root.unit; font-size: 12px; color: Theme.muted; horizontal-alignment: center; }
+        }
+        VerticalLayout { alignment: center;
+            RoundBtn { glyph: 0px; clicked => { root.plus(); }
+                Text { text: "+"; font-size: 22px; color: Theme.text; horizontal-alignment: center; vertical-alignment: center; } } }
+    }
+}
+
+component Fieldset inherits VerticalLayout {
+    in property <string> title;
+    spacing: 8px;
+    Label { text: root.title; }
+    @children
+}
+
+component Milestone inherits VerticalLayout {
+    in property <bool> bad;
+    in property <string> title;
+    in property <string> body;
+    in property <string> button;
+    callback go();
+    spacing: 12px;
+    padding-top: 2px;
+    alignment: start;
+    Rectangle {
+        height: 84px;
+        Rectangle {
+            width: 76px;
+            height: 76px;
+            border-radius: 38px;
+            background: root.bad ? #e07a8e1f : Theme.accent.with-alpha(0.14);
+            border-width: 2px;
+            border-color: root.bad ? Theme.danger : Theme.accent;
+            drop-shadow-blur: 28px;
+            drop-shadow-color: root.bad ? #e07a8e4d : Theme.accent.with-alpha(0.4);
+            Icon { size: 30px; weight: 2; d: root.bad ? Icons.fire : Icons.trophy; color: root.bad ? Theme.danger : Theme.accent-light; }
+        }
+    }
+    Text { text: root.title; font-size: 24px; font-weight: 700; color: Theme.text; horizontal-alignment: center; }
+    Text { text: root.body; font-size: 15px; color: Theme.muted; wrap: word-wrap; horizontal-alignment: center; }
+    Btn { text: root.button; clicked => { root.go(); } }
+}
+
 component Area inherits Rectangle {
     in property <string> placeholder;
     in-out property <string> text <=> input.text;
@@ -27,7 +87,7 @@ component Area inherits Rectangle {
     background: #ffffff0d;
     border-width: 1px;
     border-color: input.has-focus ? Theme.accent : #ffffff1a;
-    if input.text == "": Text { x: 14px; y: 13px; text: root.placeholder; color: #6b746f; font-size: 15px; }
+    if input.text == "": Text { x: 14px; y: 13px; text: root.placeholder; color: #85858b; font-size: 15px; }
     input := TextInput {
         x: 14px;
         y: 12px;
@@ -63,84 +123,135 @@ export component SheetHost inherits Rectangle {
             spacing: 12px;
             Rectangle {
                 height: 6px;
-                Rectangle { width: 40px; height: 4px; border-radius: 2px; background: #2a342f; }
+                Rectangle { width: 40px; height: 4px; border-radius: 2px; background: #ffffff2e; }
             }
 
             if AppState.sheet == "height": VerticalLayout {
                 spacing: 12px;
                 SheetTitle { text: "Your height"; close => { AppState.act("close-sheet", 0); } }
-                Tile {
-                    height: 72px;
-                    HorizontalLayout {
-                        padding: 12px;
-                        VerticalLayout { alignment: center;
-                            RoundBtn { glyph: 0px; clicked => { AppState.act("height-step", -1); }
-                                Text { text: "−"; font-size: 22px; color: Theme.text; horizontal-alignment: center; vertical-alignment: center; } } }
-                        Text { text: AppState.height-sheet; font-size: 34px; font-weight: 600; color: Theme.text; horizontal-alignment: center; vertical-alignment: center; horizontal-stretch: 1; }
-                        VerticalLayout { alignment: center;
-                            RoundBtn { glyph: 0px; clicked => { AppState.act("height-step", 1); }
-                                Text { text: "+"; font-size: 22px; color: Theme.text; horizontal-alignment: center; vertical-alignment: center; } } }
+                Stepper { value: AppState.height-sheet; unit: "cm"; minus => { AppState.act("height-step", -1); } plus => { AppState.act("height-step", 1); } }
+                Text { text: "Used to estimate your stride length (height × 0.415) so walking distance is accurate."; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+                Btn { text: "Save"; clicked => { AppState.act("height-save", 0); } }
+            }
+
+            if AppState.sheet == "goal": VerticalLayout {
+                spacing: 12px;
+                SheetTitle { text: "Daily step goal"; close => { AppState.act("close-sheet", 0); } }
+                Stepper { value: AppState.goal-sheet; unit: "steps"; minus => { AppState.act("goal-step", -500); } plus => { AppState.act("goal-step", 500); } }
+                Text { text: "The “Walk steps” rule is ticked automatically when you reach your goal."; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+                Btn { text: "Save"; clicked => { AppState.act("goal-save", 0); } }
+            }
+
+            if AppState.sheet == "accent": VerticalLayout {
+                spacing: 16px;
+                SheetTitle { text: "Accent colour"; close => { AppState.act("close-sheet", 0); } }
+                HorizontalLayout {
+                    spacing: 8px;
+                    for sw[i] in AppState.swatches : VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 6px;
+                        Rectangle {
+                            height: 44px;
+                            Rectangle {
+                                width: 44px;
+                                height: 44px;
+                                border-radius: 22px;
+                                background: sw.color;
+                                border-width: sw.on ? 3px : 0px;
+                                border-color: Theme.text;
+                                drop-shadow-blur: sw.on ? 14px : 0px;
+                                drop-shadow-color: sw.color.with-alpha(0.55);
+                            }
+                            TouchArea { clicked => { AppState.act("accent-pick", i); } }
+                        }
+                        Text { text: sw.name; font-size: 12px; color: sw.on ? Theme.text : Theme.muted; horizontal-alignment: center; }
                     }
                 }
-                Text { text: "Used to estimate stride length (height × 0.415) for accurate walking distance."; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
-                Btn { text: "Save"; clicked => { AppState.act("height-save", 0); } }
+            }
+
+            if AppState.sheet == "length": VerticalLayout {
+                spacing: 12px;
+                SheetTitle { text: "Challenge length"; close => { AppState.act("close-sheet", 0); } }
+                Text { text: "Default length for new challenges."; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    for d in [14, 30, 60] : Chip { on: AppState.cl-days == d; text: d + " days"; clicked => { AppState.act("cl", d); } }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                Btn { text: "Save"; clicked => { AppState.act("length-save", 0); } }
+            }
+
+            if AppState.sheet == "reset": VerticalLayout {
+                spacing: 12px;
+                SheetTitle { text: "Reset challenge?"; close => { AppState.act("close-sheet", 0); } }
+                Text { text: AppState.reset-text; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
+                Btn { text: "Reset to Day 1"; variant: "danger"; clicked => { AppState.act("reset-yes", 0); } }
+                Btn { text: "Cancel"; variant: "outline"; clicked => { AppState.act("close-sheet", 0); } }
             }
 
             if AppState.sheet == "legal": VerticalLayout {
                 spacing: 12px;
                 SheetTitle { text: AppState.legal-title; close => { AppState.act("close-sheet", 0); } }
                 Text { text: AppState.legal-body; font-size: 15px; color: Theme.muted; wrap: word-wrap; }
-                Btn { text: "Close"; variant: "outline"; clicked => { AppState.act("close-sheet", 0); } }
+                Btn { text: "Got it"; variant: "outline"; clicked => { AppState.act("close-sheet", 0); } }
             }
 
             if AppState.sheet == "challenge": VerticalLayout {
-                spacing: 12px;
+                spacing: 16px;
                 SheetTitle { text: "New challenge"; close => { AppState.act("close-sheet", 0); } }
-                Field { placeholder: "Challenge name"; text <=> AppState.f-challenge; }
-                HorizontalLayout {
-                    spacing: 8px;
-                    for d in [14, 30, 60] : Chip { on: AppState.cl-days == d; text: d + " days"; clicked => { AppState.act("cl", d); } }
-                    Rectangle { horizontal-stretch: 1; }
+                Fieldset { title: "NAME"; Field { placeholder: "Challenge name"; text <=> AppState.f-challenge; accepted => { AppState.act("challenge-save", 0); } } }
+                Fieldset {
+                    title: "LENGTH";
+                    HorizontalLayout {
+                        spacing: 8px;
+                        for d in [14, 30, 60] : Chip { on: AppState.cl-days == d; text: d + " days"; clicked => { AppState.act("cl", d); } }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
                 }
                 Btn { text: "Create challenge"; clicked => { AppState.act("challenge-save", 0); } }
             }
 
             if AppState.sheet == "target": VerticalLayout {
-                spacing: 12px;
+                spacing: 16px;
                 SheetTitle { text: "New target"; close => { AppState.act("close-sheet", 0); } }
-                Field { placeholder: "Target name"; text <=> AppState.f-target; }
-                Label { text: "CATEGORY"; }
-                HorizontalLayout {
-                    spacing: 8px;
-                    for c[i] in AppState.categories : Chip { on: c.on; text: c.label; clicked => { AppState.act("cat", i); } }
-                    Rectangle { horizontal-stretch: 1; }
+                Fieldset { title: "NAME"; Field { placeholder: "Target name"; text <=> AppState.f-target; } }
+                Fieldset {
+                    title: "CATEGORY";
+                    HorizontalLayout {
+                        spacing: 8px;
+                        for c[i] in AppState.categories : Chip { on: c.on; text: c.label; clicked => { AppState.act("cat", i); } }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
                 }
-                TimeRow { }
+                Fieldset { title: "TIME"; TimeRow { label: "Starts at"; } }
                 Btn { text: "Save target"; clicked => { AppState.act("target-save", 0); } }
             }
 
             if AppState.sheet == "reminder": VerticalLayout {
-                spacing: 12px;
+                spacing: 16px;
                 SheetTitle { text: "Add reminder"; close => { AppState.act("close-sheet", 0); } }
-                Field { placeholder: "What should we remind you?"; text <=> AppState.f-reminder; }
-                TimeRow { }
+                Fieldset { title: "MESSAGE"; Field { placeholder: "What should we remind you?"; text <=> AppState.f-reminder; } }
+                Fieldset { title: "TIME"; TimeRow { label: "Remind at"; } }
                 Btn { text: "Save reminder"; clicked => { AppState.act("reminder-save", 0); } }
             }
 
             if AppState.sheet == "journal": VerticalLayout {
-                spacing: 12px;
+                spacing: 16px;
                 SheetTitle { text: AppState.sheet-title; close => { AppState.act("close-sheet", 0); } }
-                HorizontalLayout {
-                    spacing: 8px;
-                    for m[i] in AppState.moods : Chip { horizontal-stretch: 1; on: m.on; text: m.label; clicked => { AppState.act("mood", i); } }
+                Fieldset {
+                    title: "MOOD";
+                    HorizontalLayout {
+                        spacing: 8px;
+                        for m[i] in AppState.moods : Chip { horizontal-stretch: 1; on: m.on; text: m.label; clicked => { AppState.act("mood", i); } }
+                    }
                 }
-                Area { placeholder: "How did today go?"; text <=> AppState.f-journal; }
+                Fieldset { title: "NOTES"; Area { placeholder: "How did today go?"; text <=> AppState.f-journal; } }
                 Btn { text: "Save entry"; clicked => { AppState.act("journal-save", 0); } }
             }
 
             if AppState.sheet == "profile": VerticalLayout {
                 spacing: 12px;
-                SheetTitle { text: "Edit profile"; close => { AppState.act("close-sheet", 0); } }
+                SheetTitle { text: "Your name"; close => { AppState.act("close-sheet", 0); } }
                 Field { placeholder: "Your name"; text <=> AppState.f-profile; accepted => { AppState.act("profile-save", 0); } }
                 Btn { text: "Save"; clicked => { AppState.act("profile-save", 0); } }
             }
@@ -148,7 +259,35 @@ export component SheetHost inherits Rectangle {
             if AppState.sheet == "abandon": VerticalLayout {
                 spacing: 12px;
                 SheetTitle { text: "Abandon challenge?"; close => { AppState.act("close-sheet", 0); } }
-                Text { text: AppState.abandon-text; font-size: 15px; color: Theme.muted; wrap: word-wrap; }
+                Rectangle {
+                    height: 74px;
+                    border-radius: 14px;
+                    background: #e07a8e14;
+                    border-width: 1px;
+                    border-color: #e07a8e4d;
+                    HorizontalLayout {
+                        padding: 14px;
+                        spacing: 12px;
+                        VerticalLayout { alignment: center;
+                            Rectangle {
+                                width: 42px;
+                                height: 42px;
+                                border-radius: 21px;
+                                background: #e07a8e1a;
+                                border-width: 1px;
+                                border-color: #e07a8e4d;
+                                Icon { size: 20px; d: Icons.fire; color: Theme.danger; }
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 2px;
+                            Text { text: AppState.abandon-warn; font-size: 14px; font-weight: 600; color: Theme.text; }
+                            Text { text: "Your history stays, but progress restarts."; font-size: 12px; color: Theme.muted; wrap: word-wrap; }
+                        }
+                    }
+                }
+                Text { text: AppState.abandon-text; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
                 Btn { text: "Yes, abandon"; variant: "danger"; clicked => { AppState.act("abandon-yes", 0); } }
                 Btn { text: "Keep going"; variant: "outline"; clicked => { AppState.act("close-sheet", 0); } }
             }
@@ -157,36 +296,35 @@ export component SheetHost inherits Rectangle {
                 spacing: 12px;
                 SheetTitle { text: "Share progress"; close => { AppState.act("close-sheet", 0); } }
                 Rectangle {
-                    height: 150px;
-                    border-radius: 16px;
-                    background: #16221b;
+                    height: 160px;
+                    border-radius: 18px;
+                    background: @radial-gradient(circle, Theme.accent.with-alpha(0.30) 0%, #0a0a0ce6 85%);
                     border-width: 1px;
-                    border-color: Theme.card-line;
+                    border-color: Theme.accent.with-alpha(0.35);
                     VerticalLayout {
                         alignment: center;
                         spacing: 4px;
-                        Text { text: AppState.share-name; font-size: 12px; color: Theme.accent; letter-spacing: 2px; horizontal-alignment: center; }
-                        Text { text: AppState.share-day; font-size: 52px; font-weight: 600; color: Theme.text; horizontal-alignment: center; }
+                        Text { text: "LAZBORING"; font-size: 11px; font-weight: 700; color: Theme.accent-light; letter-spacing: 2.6px; horizontal-alignment: center; }
+                        Text { text: AppState.share-day; font-size: 54px; font-weight: 700; color: Theme.text; horizontal-alignment: center; }
                         Text { text: AppState.share-sub; font-size: 14px; color: Theme.muted; horizontal-alignment: center; }
                     }
                 }
-                Btn { text: "Share / copy"; clicked => { AppState.act("share-go", 0); } }
+                Btn { text: "Share or copy"; icon: Icons.sh; clicked => { AppState.act("share-go", 0); } }
             }
 
-            if AppState.sheet == "fail": VerticalLayout {
-                spacing: 12px;
-                padding-top: 8px;
-                Text { text: "Streak reset"; font-size: 22px; font-weight: 700; color: Theme.text; horizontal-alignment: center; }
-                Text { text: "Strict mode restarted your challenge at Day 1. Every rule counts, every day."; font-size: 15px; color: Theme.muted; wrap: word-wrap; horizontal-alignment: center; }
-                Btn { text: "Restart now"; clicked => { AppState.act("close-sheet", 0); } }
+            if AppState.sheet == "fail": Milestone {
+                bad: true;
+                title: "Streak reset";
+                body: "Strict mode restarted your challenge at Day 1. Every rule counts, every day.";
+                button: "Restart now";
+                go => { AppState.act("close-sheet", 0); }
             }
 
-            if AppState.sheet == "win": VerticalLayout {
-                spacing: 12px;
-                padding-top: 8px;
-                Text { text: AppState.win-title; font-size: 24px; font-weight: 700; color: Theme.text; horizontal-alignment: center; }
-                Text { text: AppState.win-body; font-size: 15px; color: Theme.muted; wrap: word-wrap; horizontal-alignment: center; }
-                Btn { text: "Celebrate"; clicked => { AppState.act("close-sheet", 0); } }
+            if AppState.sheet == "win": Milestone {
+                title: AppState.win-title;
+                body: AppState.win-body;
+                button: "Celebrate";
+                go => { AppState.act("close-sheet", 0); }
             }
         }
     }

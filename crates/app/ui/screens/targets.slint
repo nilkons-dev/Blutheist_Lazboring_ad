@@ -1,62 +1,58 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { AppState } from "../state.slint";
-import { Icon, Ring, Card, Btn, Check, Header, Seg } from "../components.slint";
+import { Icon, Ring, Card, Btn, Check, Head, Seg, RoundBtn } from "../components.slint";
 
 export component TargetsScreen inherits Rectangle {
     Flickable {
         VerticalLayout {
-            Header {
-                HorizontalLayout {
-                    VerticalLayout {
-                        alignment: center;
-                        Text { text: AppState.targets-date; font-size: 12px; color: Theme.link; letter-spacing: 1.2px; }
-                        Text { text: "Targets"; font-size: 22px; font-weight: 700; color: Theme.text; }
-                    }
-                    Rectangle { horizontal-stretch: 1; }
-                    Rectangle {
-                        width: 56px; height: 56px;
-                        Ring { width: 56px; height: 56px; value: AppState.targets-progress; thickness: 7px; }
-                        Text { text: AppState.targets-pct; font-size: 12px; font-weight: 600; color: Theme.text; horizontal-alignment: center; vertical-alignment: center; }
-                    }
-                }
-                Seg {
-                    items: ["Today", "Upcoming", "Done"];
-                    index: AppState.targets-filter;
-                    picked(i) => { AppState.act("targets-filter", i); }
+            Head {
+                eyebrow: AppState.targets-date;
+                title: "Targets";
+                Rectangle {
+                    width: 56px; height: 56px;
+                    Ring { width: 56px; height: 56px; value: AppState.targets-progress; thickness: 7px; tint: Theme.accent-light; }
+                    Text { text: AppState.targets-pct; font-size: 13px; font-weight: 700; color: Theme.text; horizontal-alignment: center; vertical-alignment: center; }
                 }
             }
             VerticalLayout {
                 padding-left: 16px;
                 padding-right: 16px;
-                padding-top: 14px;
-                padding-bottom: 110px + AppState.inset-bottom;
+                padding-top: 6px;
+                padding-bottom: 130px + AppState.inset-bottom;
                 alignment: start;
-                spacing: 10px;
+                spacing: 12px;
+                Seg {
+                    items: ["Today", "Upcoming", "Done"];
+                    index: AppState.targets-filter;
+                    picked(i) => { AppState.act("targets-filter", i); }
+                }
                 for t[i] in AppState.targets : Card {
                     pad: 12px;
                     HorizontalLayout {
                         spacing: 12px;
                         Rectangle {
-                            width: 40px; height: 40px;
-                            Check { y: 7px; on: t.done; }
+                            width: 28px;
+                            VerticalLayout { alignment: center; Check { on: t.done; } }
                             TouchArea { clicked => { AppState.act("target-toggle", AppState.target-index[i]); } }
                         }
                         VerticalLayout {
                             horizontal-stretch: 1;
                             alignment: center;
-                            Text { text: t.name; font-size: 15px; font-weight: 500; overflow: elide; color: t.done ? #8d969199 : Theme.text; }
+                            Text { text: t.name; font-size: 15px; font-weight: 600; overflow: elide; color: t.done ? #ededee8c : Theme.text; }
                             Text { text: t.meta; font-size: 12px; color: Theme.muted; }
                         }
-                        Rectangle {
-                            width: 40px; height: 40px;
-                            Icon { x: 10px; y: 10px; d: Icons.tr; size: 18px; color: Theme.muted; }
-                            TouchArea { clicked => { AppState.act("target-delete", AppState.target-index[i]); } }
-                        }
+                        VerticalLayout { alignment: center; RoundBtn { size: 36px; glyph: 18px; icon: Icons.tr; clicked => { AppState.act("target-delete", AppState.target-index[i]); } } }
                     }
                 }
-                if AppState.targets.length == 0: Text { text: "Nothing here ✨"; font-size: 15px; color: Theme.muted; horizontal-alignment: center; }
-                Btn { text: "+ Add target"; clicked => { AppState.act("sheet-target", 0); } }
+                if AppState.targets.length == 0: Card {
+                    pad: 22px;
+                    Text {
+                        text: AppState.targets-filter == 0 ? "Nothing planned for today. Add a target below." : AppState.targets-filter == 1 ? "No upcoming targets." : "Completed targets will show up here.";
+                        font-size: 13px; color: Theme.muted; horizontal-alignment: center; wrap: word-wrap;
+                    }
+                }
+                Btn { text: "Add target"; icon: Icons.plus; clicked => { AppState.act("sheet-target", 0); } }
             }
         }
     }

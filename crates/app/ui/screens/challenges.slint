@@ -1,72 +1,76 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { AppState } from "../state.slint";
-import { Icon, Ring, ProgressBar, Card, Btn, Chip, RoundBtn, Header, Seg, Check, Toggle, Divider, LinkBtn } from "../components.slint";
+import { Icon, Ring, ProgressBar, Card, Chip, RoundBtn, Head, Seg, Btn } from "../components.slint";
 
 export component ChallengesScreen inherits Rectangle {
     Flickable {
         VerticalLayout {
-            Header {
-                HorizontalLayout {
-                    Text { text: "Challenges"; font-size: 22px; font-weight: 700; color: Theme.text; vertical-alignment: center; }
-                    Rectangle { horizontal-stretch: 1; }
-                    RoundBtn { size: 40px; icon: Icons.plus; clicked => { AppState.act("sheet-challenge", 0); } }
-                }
+            Head {
+                eyebrow: AppState.challenges-tab == 0 ? "YOUR CHALLENGES" : "FIND YOUR NEXT ONE";
+                title: "Goals";
+                RoundBtn { size: 40px; accent: true; icon: Icons.plus; clicked => { AppState.act("sheet-challenge", 0); } }
+            }
+            VerticalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 6px;
+                padding-bottom: 130px + AppState.inset-bottom;
+                alignment: start;
+                spacing: 12px;
                 Seg {
                     items: ["Active", "Explore"];
                     index: AppState.challenges-tab;
                     picked(i) => { AppState.act("challenges-tab", i); }
                 }
-            }
-            VerticalLayout {
-                padding-left: 16px;
-                padding-right: 16px;
-                padding-top: 14px;
-                padding-bottom: 110px + AppState.inset-bottom;
-                alignment: start;
-                spacing: 10px;
-                if AppState.challenges-tab == 0: Rectangle {
-                    height: 108px;
-                    border-radius: 16px;
-                    background: #16221b;
-                    border-width: 1px;
-                    border-color: Theme.card-line;
+                if AppState.challenges-tab == 0 && AppState.challenges.length == 0: Card {
+                    hot: true;
+                    pad: 24px;
+                    gap: 10px;
+                    Text { text: "No active challenges"; font-size: 16px; font-weight: 600; color: Theme.text; horizontal-alignment: center; }
+                    Text { text: "Pick one from Explore or create your own."; font-size: 13px; color: Theme.muted; horizontal-alignment: center; wrap: word-wrap; }
+                    Btn { height: 38px; text: "New challenge"; icon: Icons.plus; clicked => { AppState.act("sheet-challenge", 0); } }
+                }
+                if AppState.challenges-tab == 0 && AppState.challenges.length > 0: Card {
+                    hot: true;
+                    pad: 18px;
                     HorizontalLayout {
-                        padding: 16px;
                         spacing: 14px;
                         VerticalLayout {
                             horizontal-stretch: 1;
                             alignment: center;
-                            spacing: 4px;
-                            Text { text: "FEATURED"; font-size: 12px; color: Theme.accent; letter-spacing: 1.4px; }
-                            Text { text: AppState.feat-title; font-size: 21px; font-weight: 700; color: Theme.text; overflow: elide; }
+                            spacing: 6px;
+                            Text { text: "FEATURED"; font-size: 11px; font-weight: 600; color: Theme.accent-light; letter-spacing: 1.8px; }
+                            Text { text: AppState.feat-title; font-size: 22px; font-weight: 700; color: Theme.text; overflow: elide; }
                             Text { text: AppState.feat-sub; font-size: 13px; color: Theme.muted; overflow: elide; }
+                            Rectangle { height: 2px; }
+                            ProgressBar { value: AppState.feat-progress; }
                         }
                         Rectangle {
-                            width: 76px;
-                            height: 76px;
-                            Ring { width: 76px; height: 76px; value: AppState.feat-progress; thickness: 9px; }
-                            Text { text: AppState.feat-pct; font-size: 13px; font-weight: 600; color: Theme.accent; horizontal-alignment: center; vertical-alignment: center; }
+                            width: 84px;
+                            height: 84px;
+                            Ring { width: 84px; height: 84px; value: AppState.feat-progress; thickness: 9px; tint: Theme.accent-light; }
+                            Text { text: AppState.feat-pct; font-size: 16px; font-weight: 700; color: Theme.accent-light; horizontal-alignment: center; vertical-alignment: center; }
                         }
                     }
                     TouchArea { clicked => { AppState.nav("detail"); } }
                 }
-                if AppState.challenges-tab == 0: Text { text: "Your challenges"; font-size: 15px; font-weight: 600; color: Theme.text; }
+                if AppState.challenges-tab == 0 && AppState.challenges.length > 0: Text { text: "All active"; font-size: 16px; font-weight: 600; color: Theme.text; }
                 for c[i] in AppState.challenges : Card {
                     pad: 14px;
                     HorizontalLayout {
-                        spacing: 12px;
+                        spacing: 14px;
                         Rectangle {
-                            width: 46px; height: 46px;
-                            Ring { width: 46px; height: 46px; value: c.progress; thickness: 5px; }
-                            Icon { x: 15px; y: 15px; d: Icons.fire; size: 16px; color: Theme.accent; }
+                            width: 48px; height: 48px;
+                            Ring { width: 48px; height: 48px; value: c.progress; thickness: 5px; tint: Theme.accent-light; }
+                            Icon { x: 15px; y: 15px; d: Icons.fire; size: 18px; color: Theme.accent-light; }
                         }
                         VerticalLayout {
                             horizontal-stretch: 1;
                             alignment: center;
                             spacing: 8px;
                             HorizontalLayout {
-                                Text { text: c.name; font-size: 15px; font-weight: 500; color: Theme.text; overflow: elide; }
+                                Text { text: c.name; font-size: 15px; font-weight: 600; color: Theme.text; overflow: elide; }
                                 Rectangle { horizontal-stretch: 1; }
                                 Text { text: c.sub; font-size: 12px; color: Theme.muted; }
                             }
@@ -76,7 +80,8 @@ export component ChallengesScreen inherits Rectangle {
                             alignment: center;
                             Chip {
                                 pad: 10px;
-                                height: 34px;
+                                height: 36px;
+                                min-width: 48px;
                                 on: c.checked;
                                 text: c.checked ? "✓" : "+1";
                                 clicked => { AppState.act("challenge-check", i); }
@@ -84,17 +89,42 @@ export component ChallengesScreen inherits Rectangle {
                         }
                     }
                 }
+                if AppState.challenges-tab == 0: Rectangle {
+                    height: 76px;
+                    border-radius: 20px;
+                    border-width: 1px;
+                    border-color: #ffffff1f;
+                    HorizontalLayout {
+                        padding: 14px;
+                        spacing: 14px;
+                        VerticalLayout { alignment: center; RoundBtn { size: 40px; accent: true; icon: Icons.plus; clicked => { AppState.act("sheet-challenge", 0); } } }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            Text { text: "Start a new challenge"; font-size: 15px; font-weight: 600; color: Theme.text; }
+                            Text { text: "14, 30 or 60 days"; font-size: 12px; color: Theme.muted; }
+                        }
+                        VerticalLayout { alignment: center; Icon { size: 16px; d: Icons.ch; color: Theme.muted; } }
+                    }
+                    TouchArea { clicked => { AppState.act("sheet-challenge", 0); } }
+                }
+                if AppState.challenges-tab == 1: Text { text: "Popular challenges, built for steady habits."; font-size: 13px; color: Theme.muted; }
                 for name[i] in AppState.explore : Card {
                     pad: 14px;
                     HorizontalLayout {
-                        spacing: 12px;
-                        RoundBtn { icon: Icons.flag; tint: Theme.accent; clicked => { } }
-                        Text { text: name; font-size: 15px; font-weight: 500; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                        spacing: 14px;
+                        VerticalLayout { alignment: center; RoundBtn { size: 44px; accent: !AppState.explore-joined[i]; tint: Theme.ok; icon: Icons.flag; clicked => { } } }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            Text { text: name; font-size: 15px; font-weight: 600; color: Theme.text; overflow: elide; }
+                            Text { text: AppState.explore-desc[i]; font-size: 12px; color: Theme.muted; overflow: elide; }
+                        }
                         VerticalLayout {
                             alignment: center;
                             Chip {
                                 on: !AppState.explore-joined[i];
-                                text: AppState.explore-joined[i] ? "Joined ✓" : "Join";
+                                text: AppState.explore-joined[i] ? "✓ Joined" : "Join";
                                 clicked => { AppState.act("explore-join", i); }
                             }
                         }

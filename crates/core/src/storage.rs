@@ -39,6 +39,10 @@ pub fn is_signed_in(dir: &Path) -> bool {
     dir.join("guest").exists()
 }
 
+pub fn clear_guest(dir: &Path) {
+    let _ = fs::remove_file(dir.join("guest"));
+}
+
 pub fn set_guest(dir: &Path) {
     let _ = fs::create_dir_all(dir);
     let _ = fs::write(dir.join("guest"), b"1");

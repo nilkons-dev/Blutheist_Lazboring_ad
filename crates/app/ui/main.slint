@@ -1,6 +1,6 @@
 import { Theme } from "theme.slint";
 import { Icons } from "icons.slint";
-import { AppState, RuleItem, MilestoneItem, StatTile, TargetItem, ChallengeItem, ReminderItem, TimelineEntry, BarItem, CellItem, Pair, BadgeItem, SettingRow, SettingGroup, ChoiceItem } from "state.slint";
+import { AppState, RuleItem, MilestoneItem, StatTile, TargetItem, ChallengeItem, ReminderItem, TimelineEntry, BarItem, CellItem, Pair, BadgeItem, SettingRow, SettingGroup, ChoiceItem, SwatchItem } from "state.slint";
 import { Icon } from "components.slint";
 import { SheetHost } from "sheets.slint";
 import { HomeScreen } from "screens/home.slint";
@@ -14,27 +14,27 @@ import { RemindersScreen } from "screens/reminders.slint";
 import { LoginScreen } from "screens/login.slint";
 import { Splash } from "splash.slint";
 
-export { AppState, Theme, RuleItem, MilestoneItem, StatTile, TargetItem, ChallengeItem, ReminderItem, TimelineEntry, BarItem, CellItem, Pair, BadgeItem, SettingRow, SettingGroup, ChoiceItem }
+export { AppState, Theme, RuleItem, MilestoneItem, StatTile, TargetItem, ChallengeItem, ReminderItem, TimelineEntry, BarItem, CellItem, Pair, BadgeItem, SettingRow, SettingGroup, ChoiceItem, SwatchItem }
 
 component TabBar inherits Rectangle {
     property <[string]> icons: [Icons.home, Icons.flag, Icons.list, Icons.stats, Icons.user];
     property <[string]> labels: ["Home", "Goals", "Targets", "Stats", "Profile"];
-    height: 66px;
-    border-radius: 33px;
-    background: #141a17f5;
+    height: 68px;
+    border-radius: 34px;
+    background: #101012e6;
     border-width: 1px;
-    border-color: #ffffff1f;
+    border-color: #ffffff17;
     property <length> cell: (root.width - 12px) / 5;
     // glass "lens" behind the active tab
     Rectangle {
         x: 6px + root.cell * AppState.tab-index + (root.cell - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        width: Math.min(root.cell - 4px, 62px);
-        height: 50px;
-        border-radius: 25px;
-        background: #ffffff17;
+        width: root.cell - 2px;
+        height: 58px;
+        border-radius: 29px;
+        background: Theme.accent.with-alpha(0.12);
         border-width: 1px;
-        border-color: #ffffff30;
+        border-color: Theme.accent.with-alpha(0.28);
         animate x { duration: 420ms; easing: cubic-bezier(0.34, 1.35, 0.5, 1); }
     }
     for i in 5: Rectangle {
@@ -46,9 +46,9 @@ component TabBar inherits Rectangle {
             spacing: 3px;
             Rectangle {
                 height: 22px;
-                Icon { x: (parent.width - 22px) / 2; d: root.icons[i]; size: 22px; color: AppState.tab-index == i ? Theme.accent : Theme.muted; }
+                Icon { x: (parent.width - 22px) / 2; d: root.icons[i]; size: 22px; color: AppState.tab-index == i ? Theme.accent-light : #8a8a90; }
             }
-            Text { text: root.labels[i]; font-size: 10px; font-weight: 500; horizontal-alignment: center; color: AppState.tab-index == i ? Theme.accent : Theme.muted; }
+            Text { text: root.labels[i]; font-size: 10px; font-weight: 600; horizontal-alignment: center; color: AppState.tab-index == i ? Theme.accent-light : #8a8a90; }
         }
         TouchArea { clicked => { AppState.tab(i); } }
     }
@@ -98,6 +98,15 @@ export component MainWindow inherits Window {
     init => {
         AppState.inset-top = self.safe-area-insets.top;
         AppState.inset-bottom = self.safe-area-insets.bottom;
+    }
+
+    // ember glow behind every screen except login
+    if AppState.screen != "login": Rectangle {
+        y: 0; height: 440px; clip: true;
+        Rectangle {
+            x: (parent.width - self.width) / 2; y: -330px; width: 780px; height: 780px;
+            background: @radial-gradient(circle, Theme.accent.with-alpha(0.22) 0%, Theme.accent.with-alpha(0.08) 45%, transparent 70%);
+        }
     }
 
     Rectangle {
