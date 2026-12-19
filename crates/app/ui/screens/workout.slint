@@ -1,0 +1,142 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { AppState, WSet } from "../state.slint";
+import { Icon, Card, Btn, RoundBtn, Divider } from "../components.slint";
+
+component Mini inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+    width: 26px;
+    height: 30px;
+    border-radius: 9px;
+    background: ta.pressed ? #ffffff24 : #ffffff0f;
+    Text { text: root.text; font-size: 16px; color: Theme.text; horizontal-alignment: center; vertical-alignment: center; }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+component Num inherits HorizontalLayout {
+    in property <string> value;
+    in property <bool> dim;
+    callback minus();
+    callback plus();
+    spacing: 2px;
+    Mini { text: "−"; clicked => { root.minus(); } }
+    Text { text: root.value; width: 40px; font-size: 15px; font-weight: 600; color: root.dim ? Theme.muted : Theme.text; horizontal-alignment: center; vertical-alignment: center; }
+    Mini { text: "+"; clicked => { root.plus(); } }
+}
+
+component SetLine inherits Rectangle {
+    in property <WSet> s;
+    in property <int> ex;
+    in property <int> n;
+    height: 40px;
+    border-radius: 12px;
+    background: root.s.done ? Theme.accent.with-alpha(0.10) : transparent;
+    HorizontalLayout {
+        padding-left: 4px;
+        padding-right: 4px;
+        spacing: 6px;
+        Text { width: 26px; text: root.s.label; font-size: 13px; font-weight: 700; color: root.s.warm ? Theme.accent-light : Theme.muted; horizontal-alignment: center; vertical-alignment: center; }
+        Num { value: root.s.weight; dim: root.s.done; minus => { AppState.act("wk-set", root.ex * 10000 + root.n * 100 + 0); } plus => { AppState.act("wk-set", root.ex * 10000 + root.n * 100 + 1); } }
+        Num { value: root.s.reps; dim: root.s.done; minus => { AppState.act("wk-set", root.ex * 10000 + root.n * 100 + 2); } plus => { AppState.act("wk-set", root.ex * 10000 + root.n * 100 + 3); } }
+        Rectangle {
+            width: 34px;
+            Text { text: root.s.rir; font-size: 12px; font-weight: 600; color: root.s.rir == "–" ? #6a6a70 : Theme.accent-light; horizontal-alignment: center; vertical-alignment: center; }
+            TouchArea { clicked => { AppState.act("wk-set", root.ex * 10000 + root.n * 100 + 5); } }
+        }
+        Rectangle {
+            width: 34px;
+            Rectangle {
+                width: 28px; height: 28px; border-radius: 9px;
+                border-width: root.s.done ? 0px : 1.5px; border-color: #4a4a50;
+                background: root.s.done ? @linear-gradient(180deg, Theme.accent-light 0%, Theme.accent-deep 100%) : transparent;
+                if root.s.done: Icon { x: 6px; y: 6px; size: 16px; weight: 3.2; d: Icons.ok; color: Theme.on-accent; }
+            }
+            TouchArea { clicked => { AppState.act("wk-set", root.ex * 10000 + root.n * 100 + 4); } }
+        }
+    }
+}
+
+export component WorkoutScreen inherits Rectangle {
+    VerticalLayout {
+        HorizontalLayout {
+            padding-top: AppState.inset-top + 14px;
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-bottom: 8px;
+            spacing: 12px;
+            RoundBtn { size: 40px; icon: Icons.x; glyph: 18px; clicked => { AppState.act("wk-discard-ask", 0); } }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Text { text: AppState.wk-title; font-size: 17px; font-weight: 600; color: Theme.text; horizontal-alignment: center; overflow: elide; }
+                Text { text: AppState.wk-time + " · " + AppState.wk-meta; font-size: 12px; color: Theme.muted; horizontal-alignment: center; }
+            }
+            Rectangle {
+                width: 78px; height: 40px; border-radius: 20px;
+                background: @linear-gradient(180deg, Theme.accent 0%, Theme.accent-deep 100%);
+                Text { text: "Finish"; font-size: 14px; font-weight: 700; color: Theme.on-accent; horizontal-alignment: center; vertical-alignment: center; }
+                TouchArea { clicked => { AppState.act("wk-finish", 0); } }
+            }
+        }
+        Flickable {
+            VerticalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 6px;
+                padding-bottom: 110px + AppState.inset-bottom;
+                spacing: 12px;
+                alignment: start;
+                for e[ei] in AppState.wk-exercises : Card {
+                    pad: 12px;
+                    gap: 4px;
+                    Text { text: e.name; font-size: 17px; font-weight: 700; color: Theme.text; overflow: elide; }
+                    Text { text: e.note; font-size: 12px; color: Theme.muted; wrap: word-wrap; }
+                    HorizontalLayout {
+                        padding-left: 4px; padding-right: 4px; spacing: 6px;
+                        Text { width: 26px; text: "SET"; font-size: 10px; font-weight: 700; color: Theme.muted; horizontal-alignment: center; }
+                        Text { width: 94px; text: AppState.wk-unit.to-uppercase(); font-size: 10px; font-weight: 700; color: Theme.muted; horizontal-alignment: center; }
+                        Text { width: 94px; text: "REPS"; font-size: 10px; font-weight: 700; color: Theme.muted; horizontal-alignment: center; }
+                        Text { width: 34px; text: "RIR"; font-size: 10px; font-weight: 700; color: Theme.muted; horizontal-alignment: center; }
+                        Rectangle { width: 34px; }
+                    }
+                    for s[si] in e.sets : SetLine { s: s; ex: ei; n: si; }
+                    Btn { text: "Add set"; variant: "outline"; icon: Icons.plus; height: 40px; label-size: 13px; clicked => { AppState.act("wk-set", ei * 10000 + 6); } }
+                }
+            }
+        }
+    }
+
+    if AppState.wk-rest-on: Rectangle {
+        x: 14px;
+        width: parent.width - 28px;
+        height: 64px;
+        y: parent.height - self.height - 14px - AppState.inset-bottom;
+        border-radius: 22px;
+        background: #101012f2;
+        border-width: 1px;
+        border-color: Theme.accent-line;
+        drop-shadow-blur: 24px;
+        drop-shadow-color: #000000a0;
+        HorizontalLayout {
+            padding-left: 18px;
+            padding-right: 10px;
+            spacing: 8px;
+            VerticalLayout {
+                alignment: center;
+                Text { text: "REST"; font-size: 10px; font-weight: 700; letter-spacing: 1.6px; color: Theme.muted; }
+                Text { text: AppState.wk-rest; font-size: 24px; font-weight: 700; color: Theme.accent-light; }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            VerticalLayout { alignment: center; Rectangle { width: 52px; height: 36px; border-radius: 12px; background: #ffffff0f;
+                Text { text: "−15"; font-size: 13px; font-weight: 600; color: Theme.text; horizontal-alignment: center; vertical-alignment: center; }
+                TouchArea { clicked => { AppState.act("rest-add", -15); } } } }
+            VerticalLayout { alignment: center; Rectangle { width: 52px; height: 36px; border-radius: 12px; background: #ffffff0f;
+                Text { text: "+15"; font-size: 13px; font-weight: 600; color: Theme.text; horizontal-alignment: center; vertical-alignment: center; }
+                TouchArea { clicked => { AppState.act("rest-add", 15); } } } }
+            VerticalLayout { alignment: center; Rectangle { width: 60px; height: 36px; border-radius: 12px; background: Theme.accent-soft; border-width: 1px; border-color: Theme.accent-line;
+                Text { text: "Skip"; font-size: 13px; font-weight: 700; color: Theme.accent-light; horizontal-alignment: center; vertical-alignment: center; }
+                TouchArea { clicked => { AppState.act("rest-skip", 0); } } } }
+        }
+    }
+}

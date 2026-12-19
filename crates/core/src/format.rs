@@ -40,9 +40,42 @@ pub fn initial(name: &str) -> String {
     name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default()
 }
 
+/// Weight for display: at most one decimal, no trailing ".0" (82.5 -> "82.5", 80.0 -> "80").
+pub fn weight(v: f64) -> String {
+    let r = (v * 10.0).round() / 10.0;
+    if (r - r.round()).abs() < 1e-9 { format!("{}", r as i64) } else { format!("{:.1}", r) }
+}
+
+/// "barbell bench press" -> "Barbell Bench Press"; keeps hyphenated words ("push-up" -> "Push-Up").
+pub fn title_case(s: &str) -> String {
+    s.split(' ')
+        .map(|w| {
+            w.split('-')
+                .map(|p| {
+                    let mut c = p.chars();
+                    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+                })
+                .collect::<Vec<_>>()
+                .join("-")
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn weight_and_title_text() {
+        assert_eq!(weight(80.0), "80");
+        assert_eq!(weight(82.5), "82.5");
+        assert_eq!(weight(82.54), "82.5");
+        assert_eq!(weight(0.0), "0");
+        assert_eq!(title_case("barbell bench press"), "Barbell Bench Press");
+        assert_eq!(title_case("push-up"), "Push-Up");
+        assert_eq!(title_case(""), "");
+    }
 
     #[test]
     fn numbers_and_times() {

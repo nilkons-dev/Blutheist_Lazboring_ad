@@ -1,0 +1,75 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { AppState, ChoiceItem } from "../state.slint";
+import { Icon, Card, Chip, Field, RoundBtn, TopBar, Label } from "../components.slint";
+
+component ChipRow inherits Flickable {
+    in property <[ChoiceItem]> items;
+    in property <string> action;
+    height: 34px;
+    content-width: row.preferred-width;
+    row := HorizontalLayout {
+        spacing: 8px;
+        for c[i] in root.items : Chip { on: c.on; text: c.label; clicked => { AppState.act(root.action, i); } }
+    }
+}
+
+export component LibraryScreen inherits Rectangle {
+    property <string> q <=> AppState.lib-query;
+    changed q => { AppState.act("lib-search", 0); }
+    VerticalLayout {
+        TopBar { title: AppState.lib-pick ? "Add exercise" : "Exercises"; }
+        VerticalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-top: 8px;
+            spacing: 10px;
+            Field { placeholder: "Search exercises"; text <=> AppState.lib-query; }
+            ChipRow { items: AppState.lib-bodies; action: "lib-body"; }
+            ChipRow { items: AppState.lib-equips; action: "lib-equip"; }
+            HorizontalLayout {
+                spacing: 8px;
+                Chip { on: AppState.lib-favs; text: "★ Favourites"; clicked => { AppState.act("lib-favs", 0); } }
+                Rectangle { horizontal-stretch: 1; }
+                Text { text: AppState.lib-count; font-size: 12px; color: Theme.muted; vertical-alignment: center; }
+            }
+        }
+        Flickable {
+            VerticalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 10px;
+                padding-bottom: 40px + AppState.inset-bottom;
+                spacing: 8px;
+                alignment: start;
+                for e[i] in AppState.lib-results : Card {
+                    pad: 12px;
+                    Rectangle {
+                        height: 44px;
+                        HorizontalLayout {
+                            spacing: 10px;
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: 2px;
+                                Text { text: e.name; font-size: 15px; font-weight: 600; color: Theme.text; overflow: elide; }
+                                Text { text: e.meta; font-size: 12px; color: Theme.muted; overflow: elide; }
+                            }
+                            Rectangle { width: 40px; }
+                        }
+                        TouchArea { x: 0; width: parent.width - 44px; clicked => { AppState.act("lib-open", i); } }
+                        Rectangle {
+                            x: parent.width - 40px; y: (parent.height - self.height) / 2; width: 40px; height: 40px;
+                            Icon { size: 20px; d: AppState.lib-pick ? Icons.plus : Icons.star; weight: 2; color: AppState.lib-pick ? Theme.accent-light : e.fav ? Theme.accent-light : #6a6a70; }
+                            TouchArea { clicked => { AppState.act(AppState.lib-pick ? "lib-open" : "lib-fav", i); } }
+                        }
+                    }
+                }
+                if AppState.lib-results.length == 0: Card {
+                    pad: 22px;
+                    Text { text: "No exercises match. Try fewer words or clear a filter."; font-size: 13px; color: Theme.muted; horizontal-alignment: center; wrap: word-wrap; }
+                }
+            }
+        }
+    }
+}

@@ -1,12 +1,17 @@
 //! Lazboring core: all app logic, independent of the UI and of Android.
 
 pub mod auth;
+pub mod catalog;
 pub mod clock;
 pub mod engine;
 pub mod format;
 pub mod model;
+pub mod onerm;
+pub mod plates;
+pub mod progression;
 pub mod sensors;
 pub mod storage;
+pub mod workout;
 
 pub use clock::{Date, Now};
 pub use engine::{DayOutcome, Engine, Period};

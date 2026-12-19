@@ -91,6 +91,9 @@ pub struct State {
     pub last: String,
     /// ISO date the challenge started.
     pub start: String,
+    /// Training module data (routines, sessions, body log).
+    #[serde(default)]
+    pub train: crate::workout::WorkoutState,
 }
 
 impl Default for State {
@@ -145,6 +148,7 @@ impl Default for State {
             act: Activity::default(),
             last: String::new(),
             start: "2026-10-05".into(),
+            train: crate::workout::WorkoutState::default(),
         }
     }
 }
@@ -155,4 +159,25 @@ fn tg(n: &str, t: &str, c: &str, d: bool) -> Target {
 
 fn ch(n: &str, d: u32, of: u32) -> Challenge {
     Challenge { n: n.into(), d, of, ck: false }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn saves_from_before_the_training_module_still_load() {
+        let s: State = serde_json::from_str(r#"{"name":"Old","plan":30,"streak":4}"#).unwrap();
+        assert_eq!((s.name.as_str(), s.plan, s.streak), ("Old", 30, 4));
+        assert_eq!(s.train, crate::workout::WorkoutState::default());
+    }
+
+    #[test]
+    fn training_data_survives_a_save_round_trip() {
+        let mut s = State::default();
+        s.train.goal_kg = Some(72.5);
+        s.train.favs.push("push-up".into());
+        let back: State = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(back.train, s.train);
+    }
 }

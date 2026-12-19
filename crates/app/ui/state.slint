@@ -17,6 +17,14 @@ export struct SettingGroup { title: string, rows: [SettingRow] }
 export struct ChoiceItem { label: string, on: bool }
 export struct SwatchItem { name: string, color: color, on: bool }
 
+export struct WeekCell { label: string, planned: string, today: bool, trained: bool }
+export struct RoutineItem { name: string, sub: string, today: bool }
+export struct ExItem { name: string, meta: string, fav: bool }
+export struct EditEx { name: string, detail: string }
+
+export struct WSet { label: string, weight: string, reps: string, rir: string, done: bool, warm: bool }
+export struct WEx { name: string, note: string, sets: [WSet] }
+
 export global AppState {
     // ---- navigation / chrome ----
     in-out property <string> screen: "login";
@@ -41,6 +49,8 @@ export global AppState {
     in-out property <string> f-reminder;
     in-out property <string> f-journal;
     in-out property <string> f-profile;
+    in-out property <string> f-routine;
+    in-out property <string> lib-query;
 
     // ---- login ----
     in-out property <int> a-mode;          // 0=log in, 1=create account, 2=reset
@@ -184,4 +194,55 @@ export global AppState {
     in property <string> reset-text;
     in property <string> abandon-warn;
     in property <[SwatchItem]> swatches;
+
+    // ---- train ----
+    in property <string> train-date;
+    in property <bool> train-has-today;
+    in property <string> train-today-name;
+    in property <string> train-today-sub;
+    in property <string> train-week-note;
+    in property <[WeekCell]> train-week;
+    in property <[RoutineItem]> routines;
+
+    // ---- exercise library ----
+    in property <bool> lib-pick;
+    in property <bool> lib-favs;
+    in property <string> lib-count;
+    in property <[ChoiceItem]> lib-bodies;
+    in property <[ChoiceItem]> lib-equips;
+    in property <[ExItem]> lib-results;
+
+    // ---- exercise detail ----
+    in property <string> ex-name;
+    in property <[string]> ex-tags;
+    in property <bool> ex-fav;
+    in property <[Pair]> ex-numbers;
+    in property <string> ex-target;
+    in property <string> ex-target-why;
+    in property <[Pair]> ex-history;
+
+    // ---- routine editor / day / plan sheets ----
+    in property <string> re-title;
+    in property <bool> re-existing;
+    in property <[EditEx]> re-items;
+    in property <[ChoiceItem]> re-days;
+    in property <string> day-title;
+    in property <[ChoiceItem]> day-options;
+    in property <[string]> plan-names;
+    in property <[string]> plan-desc;
+
+    // ---- active workout ----
+    in property <bool> train-active;
+    in property <string> train-active-name;
+    in property <int> train-today-id;
+    in property <string> wk-title;
+    in property <string> wk-time;
+    in property <string> wk-meta;
+    in property <string> wk-unit;
+    in property <bool> wk-rest-on;
+    in property <string> wk-rest;
+    in property <[WEx]> wk-exercises;
+    in property <string> sum-title;
+    in property <[Pair]> sum-stats;
+    in property <[string]> sum-prs;
 }

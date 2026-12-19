@@ -25,7 +25,7 @@ use lazboring_core::{auth,
     storage,
 };
 
-const TABS: [&str; 5] = ["home", "challenges", "targets", "progress", "profile"];
+const TABS: [&str; 6] = ["home", "challenges", "train", "targets", "progress", "profile"];
 const PLANS: [u32; 4] = [7, 30, 90, 0];
 const EXPLORE: [&str; 5] = ["Wake up early", "Digital detox", "10,000 steps", "No sugar", "Read every day"];
 const EXPLORE_DESC: [&str; 5] = [
@@ -49,6 +49,9 @@ struct Shared {
     micro_km: AtomicU64,
 }
 
+mod session;
+mod train;
+
 pub struct Ctrl {
     ui: slint::Weak<MainWindow>,
     eng: Engine,
@@ -71,6 +74,7 @@ pub struct Ctrl {
     height_edit: u32,
     goal_edit: u32,
     last_fired: Option<(String, u32)>,
+    tr: train::TrainUi,
 }
 
 fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
@@ -150,6 +154,7 @@ pub fn start(ui: &MainWindow) {
         height_edit: 170,
         goal_edit: 10000,
         last_fired: None,
+        tr: Default::default(),
     }));
 
     {
@@ -172,7 +177,12 @@ pub fn start(ui: &MainWindow) {
         let c = ctrl.clone();
         st.on_tab(move |i| c.borrow_mut().tab(i as usize));
         let c = ctrl.clone();
-        st.on_act(move |n, i| c.borrow_mut().act(&n, i));
+        st.on_act(move |n, i| {
+            // A property-change callback can fire while the controller is busy; skip that one.
+            if let Ok(mut c) = c.try_borrow_mut() {
+                c.act(&n, i);
+            }
+        });
         let c = ctrl.clone();
         st.on_trend_select(move |f| c.borrow_mut().trend_select(f));
         let c = ctrl.clone();
@@ -273,12 +283,17 @@ impl Ctrl {
     fn back(&mut self) {
         let prev = self.stack.pop().unwrap_or_else(|| "home".into());
         self.set_screen(&prev);
+        // Leaving the exercise picker returns to the routine draft that asked for it.
+        let picking = std::mem::take(&mut self.tr.lib_pick);
         self.refresh_all();
+        if picking {
+            self.reopen_editor();
+        }
     }
 
     fn tab(&mut self, i: usize) {
         self.stack.clear();
-        self.set_screen(TABS[i.min(4)]);
+        self.set_screen(TABS[i.min(5)]);
         self.refresh_all();
     }
 
@@ -286,6 +301,7 @@ impl Ctrl {
 
     fn tick(&mut self) {
         let now = clock::now();
+        self.tick_workout();
         if let Some(out) = self.eng.rollover(&now) {
             self.after_day(out);
             self.save();
@@ -406,7 +422,10 @@ impl Ctrl {
         let today = self.today();
         match name {
             // sheets
-            "close-sheet" => self.open_sheet(""),
+            "close-sheet" => {
+                self.tr.edit = None;
+                self.open_sheet("");
+            }
             "sheet-height" => {
                 self.height_edit = self.eng.s.h;
                 self.open_sheet("height");
@@ -747,7 +766,11 @@ impl Ctrl {
                 });
                 self.open_sheet("legal");
             }
-            _ => {}
+            _ => {
+                if !self.train_act(name, i) {
+                    return;
+                }
+            }
         }
         self.save();
         self.refresh_all();
@@ -893,6 +916,7 @@ impl Ctrl {
         self.refresh_profile();
         self.refresh_settings();
         self.refresh_sheets();
+        self.refresh_train();
     }
 
     fn refresh_trend(&self) {

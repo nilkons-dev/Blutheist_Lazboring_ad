@@ -45,7 +45,7 @@ fn main() {
     st.invoke_act("auth-mode".into(), 0);
     st.invoke_act("guest".into(), 0);
     shot("home");
-    for (i, n) in ["home", "goals", "targets", "stats", "profile"].iter().enumerate().skip(1) {
+    for (i, n) in ["home", "goals", "train", "targets", "stats", "profile"].iter().enumerate().skip(1) {
         st.invoke_tab(i as i32);
         shot(n);
     }
@@ -59,4 +59,49 @@ fn main() {
     st.invoke_tab(0);
     st.invoke_act("sheet-journal".into(), 0);
     shot("sheet-journal");
+    st.invoke_act("close-sheet".into(), 0);
+    st.invoke_tab(2);
+    st.invoke_act("sheet-plans".into(), 0);
+    shot("sheet-plans");
+    st.invoke_act("plan-add".into(), 0);
+    shot("train-planned");
+    st.invoke_nav("library".into());
+    shot("library");
+    st.invoke_act("lib-open".into(), 2);
+    shot("exercise");
+    st.invoke_back();
+    st.invoke_back();
+    st.invoke_act("routine-edit".into(), 0);
+    shot("sheet-routine");
+    st.invoke_act("close-sheet".into(), 0);
+    st.invoke_act("day-open".into(), 2);
+    shot("sheet-day");
+    st.invoke_act("day-set".into(), 0);
+    st.invoke_act("close-sheet".into(), 0);
+    st.invoke_act("routine-new".into(), 0);
+    st.invoke_act("re-add".into(), 0);
+    shot("pick-library");
+    st.invoke_act("lib-open".into(), 1);
+    shot("pick-back");
+    st.invoke_act("routine-save".into(), 0);
+    shot("pick-save-empty-name");
+    // ---- active workout ----
+    st.invoke_act("close-sheet".into(), 0);
+    st.invoke_tab(2);
+    let rid = st.get_train_today_id();
+    st.invoke_act("wk-start".into(), rid);
+    for n in 0..4 {
+        for _ in 0..4 { st.invoke_act("wk-set".into(), n * 100 + 1); }
+        st.invoke_act("wk-set".into(), n * 100 + 4);
+    }
+    st.invoke_act("wk-set".into(), 100 * 0 + 5);
+    shot("workout-1");
+    st.invoke_act("wk-finish".into(), 0);
+    shot("summary-1");
+    st.invoke_act("close-sheet".into(), 0);
+    st.invoke_act("wk-start".into(), rid);
+    st.invoke_act("wk-set".into(), 4);
+    shot("workout-2-pr");
+    st.invoke_act("wk-discard-ask".into(), 0);
+    shot("discard");
 }

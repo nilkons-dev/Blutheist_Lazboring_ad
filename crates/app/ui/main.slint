@@ -1,12 +1,16 @@
 import { Theme } from "theme.slint";
 import { Icons } from "icons.slint";
-import { AppState, RuleItem, MilestoneItem, StatTile, TargetItem, ChallengeItem, ReminderItem, TimelineEntry, BarItem, CellItem, Pair, BadgeItem, SettingRow, SettingGroup, ChoiceItem, SwatchItem } from "state.slint";
+import { AppState, WSet, WEx, WeekCell, RoutineItem, ExItem, EditEx, RuleItem, MilestoneItem, StatTile, TargetItem, ChallengeItem, ReminderItem, TimelineEntry, BarItem, CellItem, Pair, BadgeItem, SettingRow, SettingGroup, ChoiceItem, SwatchItem } from "state.slint";
 import { Icon } from "components.slint";
 import { SheetHost } from "sheets.slint";
 import { HomeScreen } from "screens/home.slint";
 import { ChallengesScreen } from "screens/challenges.slint";
 import { DetailScreen } from "screens/detail.slint";
 import { TargetsScreen } from "screens/targets.slint";
+import { TrainScreen } from "screens/train.slint";
+import { LibraryScreen } from "screens/library.slint";
+import { ExerciseScreen } from "screens/exercise.slint";
+import { WorkoutScreen } from "screens/workout.slint";
 import { ProgressScreen } from "screens/progress.slint";
 import { ProfileScreen } from "screens/profile.slint";
 import { SettingsScreen } from "screens/settings.slint";
@@ -14,17 +18,17 @@ import { RemindersScreen } from "screens/reminders.slint";
 import { LoginScreen } from "screens/login.slint";
 import { Splash } from "splash.slint";
 
-export { AppState, Theme, RuleItem, MilestoneItem, StatTile, TargetItem, ChallengeItem, ReminderItem, TimelineEntry, BarItem, CellItem, Pair, BadgeItem, SettingRow, SettingGroup, ChoiceItem, SwatchItem }
+export { AppState, Theme, WSet, WEx, WeekCell, RoutineItem, ExItem, EditEx, RuleItem, MilestoneItem, StatTile, TargetItem, ChallengeItem, ReminderItem, TimelineEntry, BarItem, CellItem, Pair, BadgeItem, SettingRow, SettingGroup, ChoiceItem, SwatchItem }
 
 component TabBar inherits Rectangle {
-    property <[string]> icons: [Icons.home, Icons.flag, Icons.list, Icons.stats, Icons.user];
-    property <[string]> labels: ["Home", "Goals", "Targets", "Stats", "Profile"];
+    property <[string]> icons: [Icons.home, Icons.flag, Icons.dumbbell, Icons.list, Icons.stats, Icons.user];
+    property <[string]> labels: ["Home", "Goals", "Train", "Targets", "Stats", "Profile"];
     height: 68px;
     border-radius: 34px;
     background: #101012e6;
     border-width: 1px;
     border-color: #ffffff17;
-    property <length> cell: (root.width - 12px) / 5;
+    property <length> cell: (root.width - 12px) / 6;
     // glass "lens" behind the active tab
     Rectangle {
         x: 6px + root.cell * AppState.tab-index + (root.cell - self.width) / 2;
@@ -37,7 +41,7 @@ component TabBar inherits Rectangle {
         border-color: Theme.accent.with-alpha(0.28);
         animate x { duration: 420ms; easing: cubic-bezier(0.34, 1.35, 0.5, 1); }
     }
-    for i in 5: Rectangle {
+    for i in 6: Rectangle {
         x: 6px + root.cell * i;
         width: root.cell;
         height: parent.height;
@@ -114,6 +118,10 @@ export component MainWindow inherits Window {
         if AppState.screen == "home": HomeScreen { }
         if AppState.screen == "challenges": ChallengesScreen { }
         if AppState.screen == "detail": DetailScreen { }
+        if AppState.screen == "train": TrainScreen { }
+        if AppState.screen == "library": LibraryScreen { }
+        if AppState.screen == "exercise": ExerciseScreen { }
+        if AppState.screen == "workout": WorkoutScreen { }
         if AppState.screen == "targets": TargetsScreen { }
         if AppState.screen == "progress": ProgressScreen { }
         if AppState.screen == "profile": ProfileScreen { }

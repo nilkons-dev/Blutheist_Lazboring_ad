@@ -1,0 +1,54 @@
+id	name	bodyPart	target	equipment	category
+barbell-bench-press	barbell bench press	chest	pectorals	barbell	strength
+dumbbell-bench-press	dumbbell bench press	chest	pectorals	dumbbell	strength
+incline-dumbbell-press	incline dumbbell press	chest	pectorals	dumbbell	strength
+incline-barbell-bench-press	incline barbell bench press	chest	pectorals	barbell	strength
+dumbbell-fly	dumbbell fly	chest	pectorals	dumbbell	strength
+cable-crossover	cable crossover	chest	pectorals	cable	strength
+chest-dip	chest dip	chest	pectorals	body weight	strength
+push-up	push-up	chest	pectorals	body weight	strength
+barbell-overhead-press	barbell overhead press	shoulders	delts	barbell	strength
+dumbbell-shoulder-press	dumbbell shoulder press	shoulders	delts	dumbbell	strength
+dumbbell-lateral-raise	dumbbell lateral raise	shoulders	delts	dumbbell	strength
+dumbbell-rear-delt-fly	dumbbell rear delt fly	shoulders	delts	dumbbell	strength
+face-pull	face pull	shoulders	delts	cable	strength
+barbell-shrug	barbell shrug	neck	traps	barbell	strength
+cable-triceps-pushdown	cable triceps pushdown	upper arms	triceps	cable	strength
+ez-barbell-skullcrusher	ez barbell skullcrusher	upper arms	triceps	ez barbell	strength
+dumbbell-overhead-triceps-extension	dumbbell overhead triceps extension	upper arms	triceps	dumbbell	strength
+close-grip-bench-press	close-grip bench press	upper arms	triceps	barbell	strength
+triceps-dip	triceps dip	upper arms	triceps	body weight	strength
+barbell-curl	barbell curl	upper arms	biceps	barbell	strength
+dumbbell-curl	dumbbell curl	upper arms	biceps	dumbbell	strength
+dumbbell-hammer-curl	dumbbell hammer curl	upper arms	biceps	dumbbell	strength
+ez-barbell-preacher-curl	ez barbell preacher curl	upper arms	biceps	ez barbell	strength
+wrist-curl	wrist curl	lower arms	forearms	barbell	strength
+pull-up	pull-up	back	lats	body weight	strength
+chin-up	chin-up	back	lats	body weight	strength
+lat-pulldown	lat pulldown	back	lats	cable	strength
+barbell-bent-over-row	barbell bent over row	back	upper back	barbell	strength
+seated-cable-row	seated cable row	back	upper back	cable	strength
+one-arm-dumbbell-row	one-arm dumbbell row	back	lats	dumbbell	strength
+t-bar-row	t-bar row	back	upper back	barbell	strength
+barbell-deadlift	barbell deadlift	upper legs	glutes	barbell	strength
+back-extension	back extension	back	spine	body weight	strength
+barbell-back-squat	barbell back squat	upper legs	quads	barbell	strength
+barbell-front-squat	barbell front squat	upper legs	quads	barbell	strength
+goblet-squat	goblet squat	upper legs	quads	dumbbell	strength
+leg-press	leg press	upper legs	quads	machine	strength
+leg-extension	leg extension	upper legs	quads	machine	strength
+lying-leg-curl	lying leg curl	upper legs	hamstrings	machine	strength
+romanian-deadlift	romanian deadlift	upper legs	hamstrings	barbell	strength
+dumbbell-walking-lunge	dumbbell walking lunge	upper legs	quads	dumbbell	strength
+bulgarian-split-squat	bulgarian split squat	upper legs	quads	dumbbell	strength
+barbell-hip-thrust	barbell hip thrust	upper legs	glutes	barbell	strength
+standing-calf-raise	standing calf raise	lower legs	calves	machine	strength
+seated-calf-raise	seated calf raise	lower legs	calves	machine	strength
+plank	plank	waist	abs	body weight	strength
+cable-crunch	cable crunch	waist	abs	cable	strength
+hanging-leg-raise	hanging leg raise	waist	abs	body weight	strength
+russian-twist	russian twist	waist	abs	body weight	strength
+treadmill-run	treadmill run	cardio	cardiovascular system	machine	cardio
+stationary-bike	stationary bike	cardio	cardiovascular system	machine	cardio
+rowing-machine	rowing machine	cardio	cardiovascular system	machine	cardio
+jump-rope	jump rope	cardio	cardiovascular system	body weight	cardio
