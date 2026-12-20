@@ -64,7 +64,7 @@ impl Ctrl {
                 self.toast("Workout discarded");
             }
             "wk-finish" => self.finish_workout(),
-            _ => return false,
+            _ => return self.history_act(name, i),
         }
         true
     }
@@ -165,6 +165,7 @@ impl Ctrl {
         let (vol, sets, secs, unit) = (s.volume(), s.work_sets(), s.secs, t.unit);
         t.finish(s);
         self.tr.rest_end = None;
+        let ticked = self.eng.auto_tick_workout(secs);
 
         let cat = Catalog::builtin();
         let lines: Vec<SharedString> = prs
@@ -185,6 +186,9 @@ impl Ctrl {
             st.set_sum_stats(model(stats));
             st.set_sum_prs(model(lines));
         });
+        if ticked.is_some() {
+            self.toast("Workout rule ticked ✓");
+        }
         self.buzz(120);
         self.burst();
         self.stack.clear();

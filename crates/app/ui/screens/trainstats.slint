@@ -1,0 +1,107 @@
+import { Theme } from "../theme.slint";
+import { AppState } from "../state.slint";
+import { Card, TopBar, Tile } from "../components.slint";
+
+export component TrainStatsScreen inherits Rectangle {
+    Flickable {
+        VerticalLayout {
+            TopBar { title: "Training stats"; }
+            VerticalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 6px;
+                padding-bottom: 40px + AppState.inset-bottom;
+                alignment: start;
+                spacing: 10px;
+
+                Card {
+                    gap: 10px;
+                    Text { text: "Weekly volume"; font-size: 16px; font-weight: 600; color: Theme.text; }
+                    Text { text: AppState.ts-vol-note; font-size: 12px; color: Theme.muted; wrap: word-wrap; }
+                    Rectangle {
+                        height: 90px;
+                        property <length> slot: self.width / Math.max(AppState.ts-vol-bars.length, 1);
+                        for b[i] in AppState.ts-vol-bars: Rectangle {
+                            x: parent.slot * i + 2px;
+                            width: Math.max(parent.slot - 4px, 1px);
+                            height: Math.max(b.h * parent.height, 2px);
+                            y: parent.height - self.height;
+                            border-top-left-radius: 3px;
+                            border-top-right-radius: 3px;
+                            background: b.on ? Theme.accent : Theme.accent.with-alpha(0.35);
+                        }
+                    }
+                    HorizontalLayout {
+                        Text { text: "12 weeks ago"; font-size: 11px; color: Theme.muted; }
+                        Rectangle { horizontal-stretch: 1; }
+                        Text { text: "this week"; font-size: 11px; color: Theme.muted; }
+                    }
+                }
+
+                Card {
+                    gap: 10px;
+                    Text { text: "Strongest lifts"; font-size: 16px; font-weight: 600; color: Theme.text; }
+                    Text { text: "Estimated one-rep max. Tap a lift to see its curve."; font-size: 12px; color: Theme.muted; wrap: word-wrap; }
+                    if AppState.ts-lifts.length == 0: Text { text: "Finish a workout to see your lifts here."; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
+                    for l[i] in AppState.ts-lifts: Rectangle {
+                        height: 40px;
+                        border-radius: 10px;
+                        background: i == AppState.ts-lift-sel ? Theme.accent-soft : transparent;
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            Text { text: l.label; font-size: 14px; color: Theme.text; vertical-alignment: center; overflow: elide; }
+                            Rectangle { horizontal-stretch: 1; }
+                            Text { text: l.value; font-size: 14px; font-weight: 700; color: Theme.accent-light; vertical-alignment: center; }
+                        }
+                        TouchArea { clicked => { AppState.act("ts-lift", i); } }
+                    }
+                    if AppState.ts-lift-line != "": VerticalLayout {
+                        spacing: 6px;
+                        Text { text: AppState.ts-lift-name; font-size: 13px; font-weight: 600; color: Theme.text; }
+                        Rectangle {
+                            height: 100px;
+                            Path {
+                                width: parent.width; height: parent.height;
+                                viewbox-x: 0; viewbox-y: 0; viewbox-width: 330; viewbox-height: 110;
+                                commands: AppState.ts-lift-fill;
+                                fill: @linear-gradient(180deg, Theme.accent.with-alpha(0.4) 0%, Theme.accent.with-alpha(0) 100%);
+                            }
+                            Path {
+                                width: parent.width; height: parent.height;
+                                viewbox-x: 0; viewbox-y: 0; viewbox-width: 330; viewbox-height: 110;
+                                commands: AppState.ts-lift-line;
+                                stroke: Theme.accent; stroke-width: 2px; stroke-line-cap: round; stroke-line-join: round; fill: transparent;
+                            }
+                        }
+                        Text { text: AppState.ts-lift-note; font-size: 12px; color: Theme.muted; wrap: word-wrap; }
+                    }
+                }
+
+                Card {
+                    gap: 10px;
+                    Text { text: "Muscles · last 7 days"; font-size: 16px; font-weight: 600; color: Theme.text; }
+                    if AppState.ts-muscles.length == 0: Text { text: "No sets logged in the last 7 days."; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
+                    for m[i] in AppState.ts-muscles: VerticalLayout {
+                        spacing: 4px;
+                        HorizontalLayout {
+                            Text { text: m.label; font-size: 13px; color: Theme.text; }
+                            Rectangle { horizontal-stretch: 1; }
+                            Text { text: m.sub; font-size: 11px; color: Theme.muted; vertical-alignment: center; }
+                            Rectangle { width: 10px; }
+                            Text { text: m.value; font-size: 13px; font-weight: 600; color: Theme.text; }
+                        }
+                        Rectangle {
+                            height: 6px; border-radius: 3px; background: #26262a;
+                            Rectangle {
+                                x: 0; height: parent.height; border-radius: 3px;
+                                width: parent.width * AppState.ts-muscle-frac[i];
+                                background: Theme.accent;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

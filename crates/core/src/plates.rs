@@ -40,6 +40,35 @@ impl PlateSetup {
     }
 }
 
+impl PlateSetup {
+    /// True when this is exactly the stock kg or lb setup (nothing customised yet).
+    pub fn is_stock(&self) -> bool {
+        *self == PlateSetup::kg() || *self == PlateSetup::lb()
+    }
+
+    /// Changes how many of plate `idx` are owned (both sides together). Plates come in pairs,
+    /// so the count moves by `d` pairs and stays within 0..=40.
+    pub fn nudge_plate(&mut self, idx: usize, d: i32) -> bool {
+        let Some(p) = self.plates.get_mut(idx) else { return false };
+        let n = (p.n as i32 / 2 * 2 + d * 2).clamp(0, 40) as u32;
+        let changed = n != p.n;
+        p.n = n;
+        changed
+    }
+
+    /// Moves the bar weight by `d` (in the setup's own unit), keeping it between 0 and 100.
+    pub fn nudge_bar(&mut self, d: f64) {
+        self.bar = (((self.bar + d) * 100.0).round() / 100.0).clamp(0.0, 100.0);
+    }
+
+    /// Converts every weight to another unit (`factor` = new units per old unit), rounded to the
+    /// nearest quarter so the numbers stay readable.
+    pub fn converted(&self, factor: f64) -> PlateSetup {
+        let q = |x: f64| (x * factor * 4.0).round() / 4.0;
+        PlateSetup { bar: q(self.bar), plates: self.plates.iter().map(|p| PlateStock { w: q(p.w), n: p.n }).collect() }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Loading {
     /// (plate weight, count) for ONE side, heaviest first.
@@ -139,5 +168,45 @@ mod tests {
     fn unsorted_setup_still_loads_heaviest_first() {
         let s = PlateSetup { bar: 20.0, plates: vec![PlateStock { w: 5.0, n: 10 }, PlateStock { w: 20.0, n: 10 }] };
         assert_eq!(load(&s, 85.0).per_side, vec![(20.0, 1), (5.0, 2)]);
+    }
+    #[test]
+    fn plate_counts_move_in_pairs_and_stay_in_range() {
+        let mut s = PlateSetup::kg();
+        assert!(s.nudge_plate(0, 1));
+        assert_eq!(s.plates[0].n, 12);
+        assert!(s.nudge_plate(0, -10));
+        assert_eq!(s.plates[0].n, 0);
+        assert!(!s.nudge_plate(0, -1), "already at zero");
+        for _ in 0..30 {
+            s.nudge_plate(1, 1);
+        }
+        assert_eq!(s.plates[1].n, 40);
+        assert!(!s.nudge_plate(99, 1));
+        // an odd stock rounds down to whole pairs when nudged
+        s.plates[2].n = 5;
+        s.nudge_plate(2, 1);
+        assert_eq!(s.plates[2].n, 6);
+    }
+
+    #[test]
+    fn bar_weight_is_clamped() {
+        let mut s = PlateSetup::kg();
+        s.nudge_bar(2.5);
+        assert_eq!(s.bar, 22.5);
+        s.nudge_bar(-500.0);
+        assert_eq!(s.bar, 0.0);
+        s.nudge_bar(500.0);
+        assert_eq!(s.bar, 100.0);
+    }
+
+    #[test]
+    fn stock_detection_and_conversion() {
+        assert!(PlateSetup::kg().is_stock() && PlateSetup::lb().is_stock());
+        let mut c = PlateSetup::kg();
+        c.nudge_bar(5.0);
+        assert!(!c.is_stock());
+        let lb = PlateSetup::kg().converted(1.0 / 0.453_592_37);
+        assert_eq!(lb.bar, 44.0, "20 kg is 44.09 lb, rounded to a quarter");
+        assert_eq!(lb.plates[0].n, 10);
     }
 }

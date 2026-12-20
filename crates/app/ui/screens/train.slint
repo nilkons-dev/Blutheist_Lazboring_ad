@@ -96,6 +96,32 @@ export component TrainScreen inherits Rectangle {
                 }
 
                 HorizontalLayout {
+                    spacing: 8px;
+                    for t in [
+                        { label: "History", icon: Icons.clk, act: "tool-history", show: true },
+                        { label: "Body", icon: Icons.scale, act: "tool-body", show: AppState.mod-body },
+                        { label: "Plates", icon: Icons.plate, act: "tool-plates", show: AppState.mod-plates },
+                        { label: "1RM", icon: Icons.calc, act: "tool-orm", show: true },
+                    ] : Rectangle {
+                        horizontal-stretch: t.show ? 1 : 0;
+                        visible: t.show;
+                        max-width: t.show ? 1000px : 0px;
+                        height: 66px;
+                        border-radius: 16px;
+                        background: Theme.card;
+                        border-width: 1px;
+                        border-color: Theme.card-line;
+                        TouchArea { clicked => { AppState.act(t.act, 0); } }
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 5px;
+                            HorizontalLayout { alignment: center; Icon { d: t.icon; size: 22px; color: Theme.accent-light; } }
+                            Text { text: t.label; font-size: 12px; font-weight: 600; color: Theme.text; horizontal-alignment: center; }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
                     Text { text: "Routines"; font-size: 16px; font-weight: 600; color: Theme.text; vertical-alignment: center; }
                 }
                 for r[i] in AppState.routines : Card {

@@ -5,6 +5,7 @@ import { Icon, Card, TopBar, RoundBtn, Toggle, Divider } from "../components.sli
 
 export component SettingsScreen inherits Rectangle {
     Flickable {
+        viewport-y: -AppState.shot-scroll;
         VerticalLayout {
             TopBar { title: "Settings"; }
             VerticalLayout {

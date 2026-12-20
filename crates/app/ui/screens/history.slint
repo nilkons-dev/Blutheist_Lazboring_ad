@@ -1,0 +1,105 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { AppState } from "../state.slint";
+import { Card, Btn, RoundBtn, TopBar, Tile, Label } from "../components.slint";
+
+export component HistoryScreen inherits Rectangle {
+    VerticalLayout {
+        TopBar {
+            title: "History";
+            RoundBtn { size: 40px; icon: Icons.plus; glyph: 20px; accent: true; clicked => { AppState.act("past-open", 0); } }
+        }
+        Flickable {
+            VerticalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 8px;
+                padding-bottom: 40px + AppState.inset-bottom;
+                spacing: 12px;
+                alignment: start;
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    for p in AppState.hist-stats : Tile {
+                        horizontal-stretch: 1;
+                        height: 64px;
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 2px;
+                            Text { text: p.value; font-size: 17px; font-weight: 700; color: Theme.text; horizontal-alignment: center; overflow: elide; }
+                            Text { text: p.label; font-size: 11px; color: Theme.muted; horizontal-alignment: center; }
+                        }
+                    }
+                }
+
+                Card {
+                    pad: 16px;
+                    gap: 10px;
+                    HorizontalLayout {
+                        Text { text: "Activity"; font-size: 16px; font-weight: 600; color: Theme.text; vertical-alignment: center; }
+                        Rectangle { horizontal-stretch: 1; }
+                        Text { text: AppState.hist-heat-note; font-size: 12px; color: Theme.muted; vertical-alignment: center; }
+                    }
+                    heat := Rectangle {
+                        property <length> cw: (self.width - 33px) / 12;
+                        height: 7 * (self.cw + 3px) - 3px;
+                        for c[k] in AppState.hist-heat : Rectangle {
+                            x: Math.floor(k / 7) * (heat.cw + 3px);
+                            y: Math.mod(k, 7) * (heat.cw + 3px);
+                            width: heat.cw;
+                            height: heat.cw;
+                            border-radius: 4px;
+                            background: c.kind == 5 ? transparent : c.kind == 1 ? Theme.accent.with-alpha(0.35) : c.kind == 2 ? Theme.accent.with-alpha(0.65) : c.kind == 3 ? Theme.accent : Theme.track;
+                            border-width: c.kind == 4 ? 1px : 0px;
+                            border-color: Theme.accent;
+                        }
+                    }
+                    Text { text: "Each square is a day, darker means more sets. Newest week is on the right."; font-size: 11px; color: Theme.muted; wrap: word-wrap; }
+                }
+
+                HorizontalLayout {
+                    Text { text: "Workouts"; font-size: 16px; font-weight: 600; color: Theme.text; vertical-alignment: center; }
+                    Rectangle { horizontal-stretch: 1; }
+                    Text { text: AppState.hist-count; font-size: 12px; color: Theme.muted; vertical-alignment: center; }
+                }
+
+                if AppState.hist-rows.length == 0: Card {
+                    pad: 16px;
+                    Text { text: "No workouts yet. Finish one from the Train tab, or add an earlier one with the + button."; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
+                }
+
+                for r[k] in AppState.hist-rows : VerticalLayout {
+                    spacing: 8px;
+                    if r.header != "": Text { text: r.header; font-size: 13px; font-weight: 600; color: Theme.muted; }
+                    Card {
+                        pad: 14px;
+                        TouchArea { clicked => { AppState.act("hist-open", k); } }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 3px;
+                                Text { text: r.title; font-size: 16px; font-weight: 600; color: Theme.text; overflow: elide; }
+                                Text { text: r.date; font-size: 12px; color: Theme.muted; overflow: elide; }
+                                Text { text: r.meta; font-size: 12px; color: Theme.muted; overflow: elide; }
+                            }
+                            if r.prs > 0: VerticalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    height: 24px;
+                                    width: 46px;
+                                    border-radius: 12px;
+                                    background: Theme.accent-soft;
+                                    Text { text: r.prs == 1 ? "1 PR" : r.prs + " PR"; font-size: 11px; font-weight: 700; color: Theme.accent-light; horizontal-alignment: center; vertical-alignment: center; }
+                                }
+                            }
+                            VerticalLayout { alignment: center; Text { text: "›"; font-size: 22px; color: Theme.muted; } }
+                        }
+                    }
+                }
+
+                if AppState.hist-more != "": Btn { text: AppState.hist-more; variant: "outline"; clicked => { AppState.act("hist-more", 0); } }
+            }
+        }
+    }
+}

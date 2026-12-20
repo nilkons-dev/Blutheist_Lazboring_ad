@@ -1,6 +1,6 @@
 import { Theme } from "../theme.slint";
 import { AppState } from "../state.slint";
-import { Card, Tile, Head, Seg } from "../components.slint";
+import { Card, Tile, Head, Seg, LinkBtn } from "../components.slint";
 
 component BarChart inherits Rectangle {
     property <length> plot-h: 130px;
@@ -121,6 +121,15 @@ export component ProgressScreen inherits Rectangle {
                     }
                     HeatMap { }
                     Legend { }
+                }
+                Card {
+                    gap: 8px;
+                    HorizontalLayout {
+                        Text { text: "Training"; font-size: 16px; font-weight: 600; color: Theme.text; vertical-alignment: center; }
+                        Rectangle { horizontal-stretch: 1; }
+                        LinkBtn { text: "Details →"; clicked => { AppState.act("tool-trainstats", 0); } }
+                    }
+                    Text { text: AppState.ts-vol-note; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
                 }
                 Card {
                     gap: 12px;

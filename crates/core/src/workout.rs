@@ -13,6 +13,9 @@ use std::collections::BTreeMap;
 
 pub const KG_PER_LB: f64 = 0.453_592_37;
 
+/// Tape-measurement sites offered on the Body screen. `BodyEntry::cm` stores them lower-case.
+pub const MEASURES: [&str; 6] = ["chest", "waist", "hips", "arm", "thigh", "neck"];
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Unit {
     #[default]
@@ -68,7 +71,7 @@ impl SetRow {
         self.rir.map(|r| 10u8.saturating_sub(r))
     }
 
-    fn counts(&self) -> bool {
+    pub fn counts(&self) -> bool {
         self.done && self.kind == SetKind::Normal && self.r > 0
     }
 }
@@ -533,6 +536,293 @@ impl WorkoutState {
     }
 }
 
+impl WorkoutState {
+    // ------------------------------------------------------------------ history
+
+    /// Saved sessions, newest first (by date, then id).
+    pub fn sessions_desc(&self) -> Vec<&Session> {
+        self.sorted_sessions()
+    }
+
+    pub fn session(&self, id: u32) -> Option<&Session> {
+        self.sessions.iter().find(|s| s.id == id)
+    }
+
+    /// Nudges one set of a saved session: `dw_kg` changes the weight (never below 0), `dr` the
+    /// reps (kept within 0..=99). Returns false for an unknown session/exercise/set.
+    pub fn adjust_set(&mut self, id: u32, ex: usize, set: usize, dw_kg: f64, dr: i32) -> bool {
+        let Some(row) = self.sessions.iter_mut().find(|s| s.id == id).and_then(|s| s.ex.get_mut(ex)).and_then(|e| e.sets.get_mut(set)) else {
+            return false;
+        };
+        row.w = (((row.w + dw_kg).max(0.0)) * 1000.0).round() / 1000.0;
+        row.r = (row.r as i32 + dr).clamp(0, 99) as u32;
+        true
+    }
+
+    /// Removes one set of a saved session. An exercise left without sets is dropped, and a session
+    /// left without exercises is deleted. Returns false for an unknown session/exercise/set.
+    pub fn remove_set(&mut self, id: u32, ex: usize, set: usize) -> bool {
+        let Some(s) = self.sessions.iter_mut().find(|s| s.id == id) else { return false };
+        let Some(e) = s.ex.get_mut(ex) else { return false };
+        if set >= e.sets.len() {
+            return false;
+        }
+        e.sets.remove(set);
+        if e.sets.is_empty() {
+            s.ex.remove(ex);
+        }
+        if s.ex.is_empty() {
+            self.delete_session(id);
+        }
+        true
+    }
+
+    /// Moves a saved session to another ISO date. False if the date is invalid or the id unknown.
+    pub fn move_session(&mut self, id: u32, date: &str) -> bool {
+        if crate::clock::Date::parse_iso(date).is_none() {
+            return false;
+        }
+        match self.sessions.iter_mut().find(|s| s.id == id) {
+            Some(s) => {
+                s.date = date.to_string();
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Logs a workout that was done earlier: the routine's sets, pre-filled like a live workout
+    /// (without warm-ups) and already ticked, saved on `date`. The caller then edits the numbers.
+    /// Returns the new session id, or None for an unknown routine or invalid date.
+    pub fn log_past(&mut self, routine_id: u32, date: &str) -> Option<u32> {
+        crate::clock::Date::parse_iso(date)?;
+        let mut s = self.start_session(routine_id, date, 0)?;
+        for e in &mut s.ex {
+            e.sets.retain(|r| r.kind == SetKind::Normal);
+            for r in &mut e.sets {
+                r.done = true;
+            }
+        }
+        s.id = self.alloc_id();
+        let id = s.id;
+        self.sessions.push(s);
+        Some(id)
+    }
+
+    /// Finished working sets logged on an ISO date (drives the activity heat-map).
+    pub fn work_sets_on(&self, date: &str) -> usize {
+        self.sessions.iter().filter(|s| s.date == date).map(|s| s.work_sets()).sum()
+    }
+
+    // ---------------------------------------------------------------------- body
+
+    pub fn body_on(&self, date: &str) -> Option<&BodyEntry> {
+        self.body.iter().find(|b| b.date == date)
+    }
+
+    /// Stores today's weight without touching that day's measurements. A weight of 0 clears it;
+    /// an entry left with neither weight nor measurements is removed.
+    pub fn set_body_kg(&mut self, date: &str, kg: f64) {
+        let mut e = self.body_on(date).cloned().unwrap_or_else(|| BodyEntry { date: date.to_string(), ..BodyEntry::default() });
+        e.kg = if kg > 0.0 { (kg * 100.0).round() / 100.0 } else { 0.0 };
+        if e.kg == 0.0 && e.cm.is_empty() {
+            self.remove_body(date);
+        } else {
+            self.log_body(e);
+        }
+    }
+
+    /// Stores one tape measurement (cm) for a date; 0 or less removes it.
+    pub fn set_body_cm(&mut self, date: &str, key: &str, cm: f64) {
+        let mut e = self.body_on(date).cloned().unwrap_or_else(|| BodyEntry { date: date.to_string(), ..BodyEntry::default() });
+        if cm > 0.0 {
+            e.cm.insert(key.to_string(), (cm * 10.0).round() / 10.0);
+        } else {
+            e.cm.remove(key);
+        }
+        if e.kg == 0.0 && e.cm.is_empty() {
+            self.remove_body(date);
+        } else {
+            self.log_body(e);
+        }
+    }
+
+    pub fn remove_body(&mut self, date: &str) -> bool {
+        let n = self.body.len();
+        self.body.retain(|b| b.date != date);
+        self.body.len() != n
+    }
+
+    /// (date, kg) for every day with a recorded weight, oldest first.
+    pub fn kg_series(&self) -> Vec<(&str, f64)> {
+        self.body.iter().filter(|b| b.kg > 0.0).map(|b| (b.date.as_str(), b.kg)).collect()
+    }
+
+    /// (date, cm) for one measurement, oldest first.
+    pub fn cm_series(&self, key: &str) -> Vec<(&str, f64)> {
+        self.body.iter().filter_map(|b| b.cm.get(key).map(|&v| (b.date.as_str(), v))).collect()
+    }
+
+    // --------------------------------------------------------------------- units
+
+    /// Switches the display unit. Stored weights stay in kg. A stock plate setup swaps to the new
+    /// unit's stock; a customised one is converted weight by weight.
+    pub fn set_unit(&mut self, u: Unit) {
+        if u == self.unit {
+            return;
+        }
+        self.plates = if self.plates.is_stock() {
+            match u {
+                Unit::Kg => PlateSetup::kg(),
+                Unit::Lb => PlateSetup::lb(),
+            }
+        } else {
+            self.plates.converted(u.from_kg(self.unit.to_kg(1.0)))
+        };
+        self.unit = u;
+    }
+}
+
+impl WorkoutState {
+    // --------------------------------------------------------------------- stats
+
+    /// Total kg lifted per week (weeks start on Sunday), oldest first, the last entry being the
+    /// week that contains `today`.
+    pub fn weekly_volume(&self, today: crate::clock::Date, weeks: usize) -> Vec<f64> {
+        let mut out = vec![0.0; weeks];
+        if weeks == 0 {
+            return out;
+        }
+        let this_week = today.to_days() - today.weekday() as i64;
+        for s in &self.sessions {
+            let Some(d) = crate::clock::Date::parse_iso(&s.date) else { continue };
+            let ago = (this_week - (d.to_days() - d.weekday() as i64)) / 7;
+            if (0..weeks as i64).contains(&ago) {
+                out[weeks - 1 - ago as usize] += s.volume();
+            }
+        }
+        out
+    }
+
+    /// Best estimated one-rep max (kg) per day for one exercise, oldest first. Only finished
+    /// working sets count.
+    pub fn best_1rm_series(&self, ex: &str, f: crate::onerm::Formula) -> Vec<(String, f64)> {
+        let mut by_day: BTreeMap<String, f64> = BTreeMap::new();
+        for s in &self.sessions {
+            for e in s.ex.iter().filter(|e| e.ex == ex) {
+                for r in e.sets.iter().filter(|r| r.counts()) {
+                    if let Some(v) = crate::onerm::estimate(f, r.w, r.r) {
+                        let slot = by_day.entry(s.date.clone()).or_insert(0.0);
+                        if v > *slot {
+                            *slot = v;
+                        }
+                    }
+                }
+            }
+        }
+        by_day.into_iter().collect()
+    }
+
+    /// Exercises with a logged estimate, strongest first: (exercise id, best 1RM in kg).
+    pub fn lifts_ranked(&self, f: crate::onerm::Formula) -> Vec<(String, f64)> {
+        let mut ids: Vec<&str> = self.sessions.iter().flat_map(|s| &s.ex).map(|e| e.ex.as_str()).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        let mut out: Vec<(String, f64)> = ids
+            .into_iter()
+            .filter_map(|id| {
+                let best = self.best_1rm_series(id, f).into_iter().map(|(_, v)| v).fold(0.0, f64::max);
+                (best > 0.0).then(|| (id.to_string(), best))
+            })
+            .collect();
+        out.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal).then(a.0.cmp(&b.0)));
+        out
+    }
+
+    /// Finished working sets per target muscle over the last `days` days up to and including
+    /// `today`, most-trained first. Exercises missing from the catalogue are skipped.
+    pub fn muscle_sets(&self, cat: &crate::catalog::Catalog, today: crate::clock::Date, days: i64) -> Vec<(String, usize)> {
+        let mut m: BTreeMap<String, usize> = BTreeMap::new();
+        for s in &self.sessions {
+            let Some(d) = crate::clock::Date::parse_iso(&s.date) else { continue };
+            let ago = today.to_days() - d.to_days();
+            if ago < 0 || ago >= days {
+                continue;
+            }
+            for e in &s.ex {
+                let Some(x) = cat.get(&e.ex) else { continue };
+                let n = e.sets.iter().filter(|r| r.counts()).count();
+                if n > 0 {
+                    *m.entry(x.target.clone()).or_insert(0) += n;
+                }
+            }
+        }
+        let mut v: Vec<(String, usize)> = m.into_iter().collect();
+        v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        v
+    }
+
+    // ----------------------------------------------------------------- reminders
+
+    /// Whether a reminder called `name` should ping on `date`. Ordinary reminders always do.
+    /// A reminder whose name starts with "workout" stays quiet once you have trained that day,
+    /// and on rest days when you have a weekly plan.
+    pub fn reminder_due(&self, name: &str, date: crate::clock::Date) -> bool {
+        if !name.trim().to_lowercase().starts_with("workout") {
+            return true;
+        }
+        if self.trained_on(&date.iso()) {
+            return false;
+        }
+        self.routines.is_empty() || self.routine_for_weekday(date.weekday()).is_some()
+    }
+
+    // -------------------------------------------------------------------- export
+
+    /// Every logged set as CSV (weights in the display unit), oldest session first.
+    pub fn workout_csv(&self, cat: &crate::catalog::Catalog) -> String {
+        let mut out = String::from("date,workout,exercise,set,type,weight,unit,reps,rir\n");
+        let mut all: Vec<&Session> = self.sessions.iter().collect();
+        all.sort_by(|a, b| (a.date.as_str(), a.id).cmp(&(b.date.as_str(), b.id)));
+        let q = |t: &str| format!("\"{}\"", t.replace('"', "\"\""));
+        for s in all {
+            for e in &s.ex {
+                let name = cat.get(&e.ex).map(|x| x.name.clone()).unwrap_or_else(|| e.ex.clone());
+                for (i, r) in e.sets.iter().enumerate().filter(|(_, r)| r.done) {
+                    let kind = if r.kind == SetKind::Warmup { "warmup" } else { "work" };
+                    let rir = r.rir.map(|v| v.to_string()).unwrap_or_default();
+                    out.push_str(&format!(
+                        "{},{},{},{},{},{},{},{},{}\n",
+                        s.date,
+                        q(&s.name),
+                        q(&name),
+                        i + 1,
+                        kind,
+                        crate::format::weight(self.unit.from_kg(r.w)),
+                        self.unit.label(),
+                        r.r,
+                        rir
+                    ));
+                }
+            }
+        }
+        out
+    }
+}
+
+/// Plain-language band for a BMI value (adult ranges).
+pub fn bmi_label(b: f64) -> &'static str {
+    if b < 18.5 {
+        "Below the usual range"
+    } else if b < 25.0 {
+        "In the usual range"
+    } else if b < 30.0 {
+        "Above the usual range"
+    } else {
+        "Well above the usual range"
+    }
+}
+
 /// Body-mass index; `None` for non-positive input.
 pub fn bmi(kg: f64, cm: f64) -> Option<f64> {
     if kg > 0.0 && cm > 0.0 {
@@ -772,5 +1062,233 @@ mod tests {
         assert!(w.active.is_some());
         let back: WorkoutState = serde_json::from_str(&serde_json::to_string(&w).unwrap()).unwrap();
         assert_eq!(back, w);
+    }
+    fn two_set_session(id: u32, date: &str) -> Session {
+        sess(id, date, "x", vec![set(100.0, 5), set(100.0, 5)])
+    }
+
+    #[test]
+    fn sessions_are_listed_newest_first() {
+        let mut w = WorkoutState::default();
+        w.sessions.push(two_set_session(1, "2026-01-02"));
+        w.sessions.push(two_set_session(2, "2026-01-05"));
+        w.sessions.push(two_set_session(3, "2026-01-05"));
+        let ids: Vec<u32> = w.sessions_desc().iter().map(|s| s.id).collect();
+        assert_eq!(ids, vec![3, 2, 1]);
+        assert!(w.session(2).is_some() && w.session(9).is_none());
+    }
+
+    #[test]
+    fn adjust_set_clamps_weight_and_reps() {
+        let mut w = WorkoutState::default();
+        w.sessions.push(two_set_session(1, "2026-01-02"));
+        assert!(w.adjust_set(1, 0, 1, 2.5, 1));
+        assert_eq!((w.sessions[0].ex[0].sets[1].w, w.sessions[0].ex[0].sets[1].r), (102.5, 6));
+        assert!(w.adjust_set(1, 0, 1, -500.0, -500));
+        assert_eq!((w.sessions[0].ex[0].sets[1].w, w.sessions[0].ex[0].sets[1].r), (0.0, 0));
+        assert!(w.adjust_set(1, 0, 0, 0.0, 500));
+        assert_eq!(w.sessions[0].ex[0].sets[0].r, 99);
+        assert!(!w.adjust_set(1, 0, 9, 1.0, 0) && !w.adjust_set(1, 5, 0, 1.0, 0) && !w.adjust_set(7, 0, 0, 1.0, 0));
+        assert_eq!(w.sessions[0].ex[0].sets[0].w, 100.0, "failed edits change nothing");
+    }
+
+    #[test]
+    fn removing_the_last_set_drops_the_exercise_and_then_the_session() {
+        let mut w = WorkoutState::default();
+        let mut s = two_set_session(1, "2026-01-02");
+        s.ex.push(SessionEx { ex: "y".into(), sets: vec![set(50.0, 8)] });
+        w.sessions.push(s);
+        assert!(w.remove_set(1, 0, 0));
+        assert_eq!(w.sessions[0].ex[0].sets.len(), 1);
+        assert!(w.remove_set(1, 1, 0), "only set of the second exercise");
+        assert_eq!(w.sessions[0].ex.len(), 1);
+        assert!(w.remove_set(1, 0, 0));
+        assert!(w.session(1).is_none(), "an empty session is deleted");
+        assert!(!w.remove_set(1, 0, 0));
+    }
+
+    #[test]
+    fn moving_a_session_validates_the_date() {
+        let mut w = WorkoutState::default();
+        w.sessions.push(two_set_session(1, "2026-01-02"));
+        assert!(w.move_session(1, "2025-12-31"));
+        assert_eq!(w.sessions[0].date, "2025-12-31");
+        assert!(!w.move_session(1, "not a date") && !w.move_session(1, "2026-13-01") && !w.move_session(9, "2026-01-01"));
+        assert_eq!(w.sessions[0].date, "2025-12-31");
+    }
+
+    #[test]
+    fn logging_a_past_workout_ticks_every_working_set_and_skips_warmups() {
+        let mut w = WorkoutState::default();
+        w.add_plan(StarterPlan::PushPullLegs, Catalog::builtin());
+        w.routines[0].ex[0].warmup = true;
+        let rid = w.routines[0].id;
+        let before_sessions = w.sessions.len();
+        let id = w.log_past(rid, "2026-01-01").unwrap();
+        assert_eq!(w.sessions.len(), before_sessions + 1);
+        let s = w.session(id).unwrap();
+        assert_eq!((s.date.as_str(), s.routine, s.t0, s.secs), ("2026-01-01", rid, 0, 0));
+        assert!(s.ex.iter().flat_map(|e| &e.sets).all(|r| r.done && r.kind == SetKind::Normal));
+        assert_eq!(s.ex[0].sets.len(), w.routines[0].ex[0].sets as usize, "no warm-up rows");
+        assert!(w.log_past(999, "2026-01-01").is_none());
+        assert!(w.log_past(rid, "garbage").is_none());
+        assert_eq!(w.sessions.len(), before_sessions + 1, "failed logs add nothing");
+        assert!(w.trained_on("2026-01-01"));
+    }
+
+    #[test]
+    fn work_sets_on_counts_only_that_day() {
+        let mut w = WorkoutState::default();
+        w.sessions.push(two_set_session(1, "2026-01-02"));
+        w.sessions.push(two_set_session(2, "2026-01-02"));
+        w.sessions.push(two_set_session(3, "2026-01-03"));
+        assert_eq!((w.work_sets_on("2026-01-02"), w.work_sets_on("2026-01-03"), w.work_sets_on("2026-01-04")), (4, 2, 0));
+    }
+
+    #[test]
+    fn weight_and_measurements_share_one_entry_per_day() {
+        let mut w = WorkoutState::default();
+        w.set_body_kg("2026-01-02", 80.456);
+        w.set_body_cm("2026-01-02", "waist", 82.44);
+        assert_eq!(w.body.len(), 1);
+        assert_eq!((w.body[0].kg, w.body[0].cm["waist"]), (80.46, 82.4));
+        w.set_body_kg("2026-01-02", 79.0);
+        assert_eq!(w.body[0].cm["waist"], 82.4, "weight edit keeps measurements");
+        w.set_body_kg("2026-01-01", 81.0);
+        assert_eq!(w.body[0].date, "2026-01-01", "kept sorted by date");
+        assert_eq!(w.kg_series(), vec![("2026-01-01", 81.0), ("2026-01-02", 79.0)]);
+        assert_eq!(w.cm_series("waist"), vec![("2026-01-02", 82.4)]);
+        assert!(w.cm_series("chest").is_empty());
+    }
+
+    #[test]
+    fn clearing_weight_and_last_measurement_removes_the_entry() {
+        let mut w = WorkoutState::default();
+        w.set_body_kg("2026-01-02", 80.0);
+        w.set_body_cm("2026-01-02", "arm", 35.0);
+        w.set_body_kg("2026-01-02", 0.0);
+        assert_eq!(w.body.len(), 1, "measurement keeps the entry alive");
+        assert_eq!(w.latest_kg(), None);
+        w.set_body_cm("2026-01-02", "arm", 0.0);
+        assert!(w.body.is_empty());
+        w.set_body_kg("2026-01-03", 70.0);
+        assert!(w.remove_body("2026-01-03") && !w.remove_body("2026-01-03"));
+    }
+
+    #[test]
+    fn switching_units_swaps_stock_plates_and_converts_custom_ones() {
+        let mut w = WorkoutState::default();
+        w.set_unit(Unit::Lb);
+        assert_eq!((w.unit, w.plates.clone()), (Unit::Lb, PlateSetup::lb()));
+        w.set_unit(Unit::Kg);
+        assert_eq!(w.plates, PlateSetup::kg());
+        w.plates.nudge_bar(5.0);
+        w.set_unit(Unit::Lb);
+        assert_eq!(w.plates.bar, 55.0, "25 kg bar is 55.1 lb, to the nearest quarter");
+        assert_eq!(w.sessions.len(), 0);
+        w.set_unit(Unit::Lb);
+        assert_eq!(w.plates.bar, 55.0, "no change when the unit is the same");
+    }
+
+    #[test]
+    fn bmi_bands() {
+        assert_eq!(bmi_label(17.0), "Below the usual range");
+        assert_eq!(bmi_label(22.0), "In the usual range");
+        assert_eq!(bmi_label(25.0), "Above the usual range");
+        assert_eq!(bmi_label(31.0), "Well above the usual range");
+        assert!((bmi(70.0, 175.0).unwrap() - 22.86).abs() < 0.01);
+    }
+    #[test]
+    fn weekly_volume_buckets_by_sunday_start_weeks() {
+        use crate::clock::Date;
+        let today = Date::new(2026, 12, 20); // a Sunday
+        assert_eq!(today.weekday(), 0);
+        let mut w = WorkoutState::default();
+        w.sessions.push(sess(1, "2026-12-20", "x", vec![set(100.0, 5)])); // this week: 500
+        w.sessions.push(sess(2, "2026-12-19", "x", vec![set(50.0, 10)])); // Saturday, previous week: 500
+        w.sessions.push(sess(3, "2026-12-13", "x", vec![set(10.0, 10)])); // Sunday, previous week: 100
+        w.sessions.push(sess(4, "2026-10-01", "x", vec![set(10.0, 10)])); // out of range
+        w.sessions.push(sess(5, "2027-01-05", "x", vec![set(10.0, 10)])); // future, ignored
+        let v = w.weekly_volume(today, 3);
+        assert_eq!(v, vec![0.0, 600.0, 500.0]);
+        assert!(w.weekly_volume(today, 0).is_empty());
+    }
+
+    #[test]
+    fn one_rep_max_series_keeps_the_best_set_per_day() {
+        use crate::onerm::Formula;
+        let mut w = WorkoutState::default();
+        let mut a = sess(1, "2026-01-01", "bench", vec![set(60.0, 5), set(80.0, 1)]);
+        a.ex[0].sets.push(SetRow { w: 200.0, r: 1, done: false, ..SetRow::default() });
+        a.ex[0].sets.push(SetRow { w: 200.0, r: 1, kind: SetKind::Warmup, done: true, ..SetRow::default() });
+        w.sessions.push(a);
+        w.sessions.push(sess(2, "2026-01-08", "bench", vec![set(90.0, 1)]));
+        w.sessions.push(sess(3, "2026-01-08", "squat", vec![set(120.0, 1)]));
+        let s = w.best_1rm_series("bench", Formula::Epley);
+        assert_eq!(s.len(), 2);
+        assert_eq!(s[0].0, "2026-01-01");
+        assert!((s[0].1 - 80.0).abs() < 1e-9, "a single is its own 1RM and beats 60x5 = 70; unfinished and warm-up sets ignored");
+        assert_eq!(s[1], ("2026-01-08".to_string(), 90.0));
+        let ranked = w.lifts_ranked(Formula::Epley);
+        assert_eq!(ranked.iter().map(|(e, _)| e.as_str()).collect::<Vec<_>>(), vec!["squat", "bench"]);
+        assert!(w.best_1rm_series("nothing", Formula::Epley).is_empty());
+    }
+
+    #[test]
+    fn muscle_sets_count_a_rolling_window() {
+        use crate::clock::Date;
+        let cat = Catalog::builtin();
+        let bench = "barbell-bench-press";
+        let target = cat.get(bench).unwrap().target.clone();
+        let today = Date::new(2026, 12, 20);
+        let mut w = WorkoutState::default();
+        w.sessions.push(sess(1, "2026-12-20", bench, vec![set(60.0, 5), set(60.0, 5)]));
+        w.sessions.push(sess(2, "2026-12-14", bench, vec![set(60.0, 5)])); // 6 days ago, inside 7
+        w.sessions.push(sess(3, "2026-12-13", bench, vec![set(60.0, 5)])); // 7 days ago, outside
+        w.sessions.push(sess(4, "2026-12-20", "not-in-catalogue", vec![set(60.0, 5)]));
+        assert_eq!(w.muscle_sets(cat, today, 7), vec![(target, 3)]);
+        assert!(w.muscle_sets(cat, today, 0).is_empty());
+    }
+
+    #[test]
+    fn workout_reminders_stay_quiet_after_training_and_on_rest_days() {
+        use crate::clock::Date;
+        let mut w = WorkoutState::default();
+        let d = Date::new(2026, 12, 21);
+        assert!(w.reminder_due("Drink water", d));
+        assert!(w.reminder_due("Workout time", d), "no plan yet: always remind");
+        w.add_plan(StarterPlan::PushPullLegs, Catalog::builtin());
+        let planned: Vec<usize> = (0..7).filter(|&i| w.routine_for_weekday(i).is_some()).collect();
+        let rest = (0..7).find(|i| !planned.contains(i));
+        let day = |wd: usize| Date::new(2026, 12, 20).add_days(wd as i64); // 20th is a Sunday
+        let on = day(planned[0]);
+        assert!(w.reminder_due("  workout", on));
+        w.sessions.push(sess(1, &on.iso(), "x", vec![set(10.0, 10)]));
+        assert!(!w.reminder_due("Workout time", on), "already trained");
+        assert!(w.reminder_due("Drink water", on));
+        if let Some(r) = rest {
+            assert!(!w.reminder_due("Workout time", day(r)), "rest day");
+        }
+    }
+
+    #[test]
+    fn csv_export_lists_finished_sets_in_the_display_unit() {
+        let cat = Catalog::builtin();
+        let mut w = WorkoutState::default();
+        let mut s = sess(2, "2026-01-02", "barbell-bench-press", vec![set(100.0, 5)]);
+        s.name = "Push \"A\"".into();
+        s.ex[0].sets.push(SetRow { w: 40.0, r: 8, kind: SetKind::Warmup, done: true, rir: Some(3) });
+        s.ex[0].sets.push(SetRow { w: 1.0, r: 1, done: false, ..SetRow::default() });
+        w.sessions.push(s);
+        w.sessions.push(sess(1, "2026-01-01", "unknown-ex", vec![set(10.0, 3)]));
+        let csv = w.workout_csv(cat);
+        let lines: Vec<&str> = csv.lines().collect();
+        assert_eq!(lines[0], "date,workout,exercise,set,type,weight,unit,reps,rir");
+        assert_eq!(lines[1], "2026-01-01,\"\",\"unknown-ex\",1,work,10,kg,3,");
+        assert_eq!(lines[2], "2026-01-02,\"Push \"\"A\"\"\",\"barbell bench press\",1,work,100,kg,5,");
+        assert_eq!(lines[3], "2026-01-02,\"Push \"\"A\"\"\",\"barbell bench press\",2,warmup,40,kg,8,3");
+        assert_eq!(lines.len(), 4, "unfinished sets are left out");
+        w.unit = Unit::Lb;
+        assert!(w.workout_csv(cat).contains(",lb,"));
     }
 }

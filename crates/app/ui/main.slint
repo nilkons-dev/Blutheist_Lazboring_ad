@@ -1,6 +1,6 @@
 import { Theme } from "theme.slint";
 import { Icons } from "icons.slint";
-import { AppState, WSet, WEx, WeekCell, RoutineItem, ExItem, EditEx, RuleItem, MilestoneItem, StatTile, TargetItem, ChallengeItem, ReminderItem, TimelineEntry, BarItem, CellItem, Pair, BadgeItem, SettingRow, SettingGroup, ChoiceItem, SwatchItem } from "state.slint";
+import { AppState, WSet, WEx, WeekCell, RoutineItem, ExItem, EditEx, RuleItem, MilestoneItem, StatTile, TargetItem, ChallengeItem, ReminderItem, TimelineEntry, BarItem, CellItem, Pair, BadgeItem, SettingRow, SettingGroup, ChoiceItem, SwatchItem, HistRow, SessSet, SessEx, PlateDraw } from "state.slint";
 import { Icon } from "components.slint";
 import { SheetHost } from "sheets.slint";
 import { HomeScreen } from "screens/home.slint";
@@ -11,6 +11,10 @@ import { TrainScreen } from "screens/train.slint";
 import { LibraryScreen } from "screens/library.slint";
 import { ExerciseScreen } from "screens/exercise.slint";
 import { WorkoutScreen } from "screens/workout.slint";
+import { HistoryScreen } from "screens/history.slint";
+import { SessionScreen } from "screens/session.slint";
+import { BodyScreen } from "screens/body.slint";
+import { TrainStatsScreen } from "screens/trainstats.slint";
 import { ProgressScreen } from "screens/progress.slint";
 import { ProfileScreen } from "screens/profile.slint";
 import { SettingsScreen } from "screens/settings.slint";
@@ -18,7 +22,7 @@ import { RemindersScreen } from "screens/reminders.slint";
 import { LoginScreen } from "screens/login.slint";
 import { Splash } from "splash.slint";
 
-export { AppState, Theme, WSet, WEx, WeekCell, RoutineItem, ExItem, EditEx, RuleItem, MilestoneItem, StatTile, TargetItem, ChallengeItem, ReminderItem, TimelineEntry, BarItem, CellItem, Pair, BadgeItem, SettingRow, SettingGroup, ChoiceItem, SwatchItem }
+export { AppState, Theme, WSet, WEx, WeekCell, RoutineItem, ExItem, EditEx, RuleItem, MilestoneItem, StatTile, TargetItem, ChallengeItem, ReminderItem, TimelineEntry, BarItem, CellItem, Pair, BadgeItem, SettingRow, SettingGroup, ChoiceItem, SwatchItem, HistRow, SessSet, SessEx, PlateDraw }
 
 component TabBar inherits Rectangle {
     property <[string]> icons: [Icons.home, Icons.flag, Icons.dumbbell, Icons.list, Icons.stats, Icons.user];
@@ -122,6 +126,10 @@ export component MainWindow inherits Window {
         if AppState.screen == "library": LibraryScreen { }
         if AppState.screen == "exercise": ExerciseScreen { }
         if AppState.screen == "workout": WorkoutScreen { }
+        if AppState.screen == "history": HistoryScreen { }
+        if AppState.screen == "session": SessionScreen { }
+        if AppState.screen == "body": BodyScreen { }
+        if AppState.screen == "trainstats": TrainStatsScreen { }
         if AppState.screen == "targets": TargetsScreen { }
         if AppState.screen == "progress": ProgressScreen { }
         if AppState.screen == "profile": ProfileScreen { }

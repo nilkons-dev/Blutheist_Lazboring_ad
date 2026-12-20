@@ -25,6 +25,11 @@ export struct EditEx { name: string, detail: string }
 export struct WSet { label: string, weight: string, reps: string, rir: string, done: bool, warm: bool }
 export struct WEx { name: string, note: string, sets: [WSet] }
 
+export struct HistRow { header: string, title: string, date: string, meta: string, prs: int }
+export struct SessSet { label: string, weight: string, reps: string }
+export struct SessEx { name: string, sets: [SessSet] }
+export struct PlateDraw { label: string, h: float }
+
 export global AppState {
     // ---- navigation / chrome ----
     in-out property <string> screen: "login";
@@ -245,4 +250,90 @@ export global AppState {
     in property <string> sum-title;
     in property <[Pair]> sum-stats;
     in property <[string]> sum-prs;
+
+    // ---- train: tools row (module switches) ----
+    in property <bool> mod-body: true;
+    in property <bool> mod-plates: true;
+
+    // ---- history ----
+    in property <string> hist-count;
+    in property <string> hist-heat-note;
+    in property <[CellItem]> hist-heat;      // 12 weeks x 7 days, week-major (index = week * 7 + weekday)
+    in property <[Pair]> hist-stats;
+    in property <[HistRow]> hist-rows;
+    in property <string> hist-more;
+    in property <string> past-date;
+    in property <[ChoiceItem]> past-routines;
+
+    // ---- saved-session editor ----
+    in property <string> sess-name;
+    in property <string> sess-date;
+    in property <string> sess-meta;
+    in property <string> sess-unit;
+    in property <[SessEx]> sess-exercises;
+
+    // ---- body ----
+    in property <bool> body-has;
+    in property <string> body-now;
+    in property <string> body-unit;
+    in property <string> body-delta;
+    in property <string> body-goal-text;
+    in property <bool> body-goal-set;
+    in property <int> body-range: 1;
+    in property <string> body-line;
+    in property <string> body-fill;
+    in property <float> body-goal-y: -1;     // 0..1 from the top, -1 = no goal line
+    in property <float> body-sel-fx;
+    in property <float> body-sel-fy;
+    in property <string> body-sel-label;
+    in property <string> body-min;
+    in property <string> body-max;
+    in property <string> bmi-value;
+    in property <string> bmi-text;
+    in property <string> bmi-note;
+    in property <[Pair]> measures;
+    in property <[Pair]> body-entries;
+    in property <string> body-edit;
+    in property <string> body-goal-edit;
+    in property <string> measure-title;
+    in property <string> measure-edit;
+
+    // ---- plate calculator ----
+    in property <string> plate-target;
+    in property <string> plate-unit;
+    in property <string> plate-total;
+    in property <string> plate-note;
+    in property <bool> plate-warn;
+    in property <[Pair]> plate-lines;
+    in property <[PlateDraw]> plate-draw;
+    in property <string> plate-bar;
+    in property <[Pair]> plate-stock;
+
+    // ---- 1RM / percentage calculator ----
+    in property <string> orm-weight;
+    in property <string> orm-reps;
+    in property <string> orm-result;
+    in property <string> orm-unit;
+    in property <string> orm-note;
+    in property <int> orm-mode;
+    in property <[ChoiceItem]> orm-formulas;
+    in property <[Pair]> orm-rows;
+
+    // ---- step 5: modules, training stats, home card ----
+    in property <bool> mod-effort: true;
+    /// Scroll offset used only by the headless screenshot tool (examples/shot.rs).
+    in property <length> shot-scroll: 0px;
+    in property <string> ts-vol-note;
+    in property <[BarItem]> ts-vol-bars;
+    in property <[Pair]> ts-lifts;
+    in property <int> ts-lift-sel;
+    in property <string> ts-lift-name;
+    in property <string> ts-lift-line;
+    in property <string> ts-lift-fill;
+    in property <string> ts-lift-note;
+    in property <[Pair]> ts-muscles;
+    in property <[float]> ts-muscle-frac;
+    in property <bool> home-train-has;
+    in property <string> home-train-title;
+    in property <string> home-train-sub;
 }

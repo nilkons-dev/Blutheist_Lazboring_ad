@@ -49,7 +49,11 @@ struct Shared {
     micro_km: AtomicU64,
 }
 
+mod body;
+mod history;
 mod session;
+mod stats;
+mod tools;
 mod train;
 
 pub struct Ctrl {
@@ -344,7 +348,7 @@ impl Ctrl {
             .s
             .reminders
             .iter()
-            .filter(|r| r.on && parse_hm(&r.t) == Some(now.minutes_of_day()))
+            .filter(|r| r.on && parse_hm(&r.t) == Some(now.minutes_of_day()) && self.eng.s.train.reminder_due(&r.n, now.date))
             .map(|r| r.n.clone())
             .collect();
         if due.is_empty() {
@@ -917,6 +921,11 @@ impl Ctrl {
         self.refresh_settings();
         self.refresh_sheets();
         self.refresh_train();
+        self.refresh_history();
+        self.refresh_body();
+        self.refresh_tools();
+        self.refresh_trainstats();
+        self.refresh_home_train();
     }
 
     fn refresh_trend(&self) {
@@ -1152,9 +1161,22 @@ impl Ctrl {
                 ]),
             },
             SettingGroup {
+                title: ss("Training"),
+                rows: model(vec![
+                    row("Units", self.eng.s.train.unit.label(), "link", false, "unit"),
+                    row("Plates & bar", &format!("Bar {} {}", lazboring_core::format::weight(self.eng.s.train.plates.bar), self.eng.s.train.unit.label()), "link", false, "plates"),
+                    row("1RM formula", self.eng.s.train.formula.name(), "link", false, "formula"),
+                    row("Effort (RIR) column", "", "toggle", self.eng.s.train.modules.effort, "mod-effort"),
+                    row("Plate calculator", "", "toggle", self.eng.s.train.modules.plates, "mod-plates"),
+                    row("Body tracking", "", "toggle", self.eng.s.train.modules.body, "mod-body"),
+                    row("Workout reminder", "", "link", false, "wrem"),
+                ]),
+            },
+            SettingGroup {
                 title: ss("Data"),
                 rows: model(vec![
                     row("Export data", "", "link", false, "export"),
+                    row("Export workouts (CSV)", "", "link", false, "export-csv"),
                     row("Reset challenge", "", "link", false, "reset"),
                 ]),
             },

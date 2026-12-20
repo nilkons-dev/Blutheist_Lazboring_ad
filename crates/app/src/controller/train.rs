@@ -20,6 +20,8 @@ const PLAN_DESC: [&str; 4] = [
 
 #[derive(Default)]
 pub struct TrainUi {
+    /// Index of the lift shown on the training-stats curve.
+    pub ts_sel: usize,
     pub lib_body: usize,
     pub lib_equip: usize,
     pub lib_favs: bool,
@@ -33,6 +35,26 @@ pub struct TrainUi {
     pub day_sel: usize,
     /// Unix time (seconds) when the current rest period ends.
     pub rest_end: Option<u64>,
+    // history / saved-session editor
+    pub hist_all: bool,
+    /// Session ids behind the visible history rows.
+    pub hist_ids: RefCell<Vec<u32>>,
+    pub sess_sel: u32,
+    /// Days back from today for "log a past workout" (0 = today).
+    pub past_ago: i64,
+    // body
+    pub body_range: usize,
+    /// Tapped position on the weight chart (0..=1 of its width); None = latest point.
+    pub body_sel: Option<f32>,
+    pub body_edit: f64,
+    pub body_goal_edit: f64,
+    pub meas_sel: usize,
+    pub meas_edit: f64,
+    // calculators (display unit; 0 = not set yet)
+    pub plate_target: f64,
+    pub orm_w: f64,
+    pub orm_r: u32,
+    pub orm_mode: usize,
 }
 
 fn choice_list(first: &str, rest: Vec<String>, on: usize) -> Vec<ChoiceItem> {

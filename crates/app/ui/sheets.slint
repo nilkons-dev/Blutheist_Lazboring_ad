@@ -1,6 +1,6 @@
 import { Theme } from "theme.slint";
 import { AppState } from "state.slint";
-import { Card, Btn, Chip, Field, RoundBtn, SheetTitle, Label, Tile, Icon } from "components.slint";
+import { Card, Btn, Chip, Field, RoundBtn, SheetTitle, Label, Tile, Icon, Seg } from "components.slint";
 import { Icons } from "icons.slint";
 
 component TimeRow inherits Tile {
@@ -24,18 +24,21 @@ component TimeRow inherits Tile {
 component Stepper inherits Tile {
     in property <string> value;
     in property <string> unit;
+    in property <length> value-size: 32px;
+    in property <length> pad: 12px;
+    in property <length> h: 72px;
     callback minus();
     callback plus();
-    height: 72px;
+    height: root.h;
     HorizontalLayout {
-        padding: 12px;
+        padding: root.pad;
         VerticalLayout { alignment: center;
             RoundBtn { glyph: 0px; clicked => { root.minus(); }
                 Text { text: "−"; font-size: 22px; color: Theme.text; horizontal-alignment: center; vertical-alignment: center; } } }
         VerticalLayout {
             alignment: center;
             horizontal-stretch: 1;
-            Text { text: root.value; font-size: 32px; font-weight: 700; color: Theme.text; horizontal-alignment: center; }
+            Text { text: root.value; font-size: root.value-size; font-weight: 700; color: Theme.text; horizontal-alignment: center; }
             Text { text: root.unit; font-size: 12px; color: Theme.muted; horizontal-alignment: center; }
         }
         VerticalLayout { alignment: center;
@@ -389,6 +392,197 @@ export component SheetHost inherits Rectangle {
                         VerticalLayout { alignment: center; Icon { size: 20px; weight: 2.4; d: Icons.plus; color: Theme.accent-light; } }
                     }
                     TouchArea { clicked => { AppState.act("plan-add", i); } }
+                }
+            }
+
+            if AppState.sheet == "past-log": VerticalLayout {
+                spacing: 12px;
+                SheetTitle { text: "Log a past workout"; close => { AppState.act("close-sheet", 0); } }
+                Stepper { value: AppState.past-date; unit: "date"; value-size: 24px; minus => { AppState.act("past-day", -1); } plus => { AppState.act("past-day", 1); } }
+                Text { text: "Pick the routine you did. Its sets are filled in and ticked, then you can edit the numbers."; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+                if AppState.past-routines.length == 0: Text { text: "You have no routines yet. Add one from the Train tab first."; font-size: 14px; color: Theme.text; wrap: word-wrap; }
+                Flickable {
+                    height: min(220px, past-col.preferred-height);
+                    past-col := VerticalLayout {
+                        spacing: 8px;
+                        for r[k] in AppState.past-routines : Tile {
+                            height: 48px;
+                            TouchArea { clicked => { AppState.act("past-pick", k); } }
+                            HorizontalLayout {
+                                padding-left: 14px;
+                                padding-right: 14px;
+                                Text { text: r.label; font-size: 15px; font-weight: 600; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                                Text { text: "›"; font-size: 20px; color: Theme.muted; vertical-alignment: center; }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if AppState.sheet == "sess-del": VerticalLayout {
+                spacing: 12px;
+                SheetTitle { text: "Delete workout?"; close => { AppState.act("close-sheet", 0); } }
+                Text { text: "This removes the workout from your history. Personal records are recalculated from what is left."; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
+                Btn { text: "Delete workout"; variant: "danger"; clicked => { AppState.act("sess-del-yes", 0); } }
+                Btn { text: "Keep it"; variant: "outline"; clicked => { AppState.act("close-sheet", 0); } }
+            }
+
+            if AppState.sheet == "body-log": VerticalLayout {
+                spacing: 12px;
+                SheetTitle { text: "Today's weight"; close => { AppState.act("close-sheet", 0); } }
+                Stepper { value: AppState.body-edit; unit: AppState.body-unit; minus => { AppState.act("body-adj", -1); } plus => { AppState.act("body-adj", 1); } }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Chip { text: "−5"; horizontal-stretch: 1; clicked => { AppState.act("body-adj", -50); } }
+                    Chip { text: "−1"; horizontal-stretch: 1; clicked => { AppState.act("body-adj", -10); } }
+                    Chip { text: "+1"; horizontal-stretch: 1; clicked => { AppState.act("body-adj", 10); } }
+                    Chip { text: "+5"; horizontal-stretch: 1; clicked => { AppState.act("body-adj", 50); } }
+                }
+                Btn { text: "Save"; clicked => { AppState.act("body-save", 0); } }
+            }
+
+            if AppState.sheet == "body-goal": VerticalLayout {
+                spacing: 12px;
+                SheetTitle { text: "Weight goal"; close => { AppState.act("close-sheet", 0); } }
+                Stepper { value: AppState.body-goal-edit; unit: AppState.body-unit; minus => { AppState.act("body-goal-adj", -1); } plus => { AppState.act("body-goal-adj", 1); } }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Chip { text: "−5"; horizontal-stretch: 1; clicked => { AppState.act("body-goal-adj", -50); } }
+                    Chip { text: "−1"; horizontal-stretch: 1; clicked => { AppState.act("body-goal-adj", -10); } }
+                    Chip { text: "+1"; horizontal-stretch: 1; clicked => { AppState.act("body-goal-adj", 10); } }
+                    Chip { text: "+5"; horizontal-stretch: 1; clicked => { AppState.act("body-goal-adj", 50); } }
+                }
+                Btn { text: "Save goal"; clicked => { AppState.act("body-goal-save", 0); } }
+                if AppState.body-goal-set: Btn { text: "Remove goal"; variant: "outline"; clicked => { AppState.act("body-goal-clear", 0); } }
+            }
+
+            if AppState.sheet == "measure": VerticalLayout {
+                spacing: 12px;
+                SheetTitle { text: AppState.measure-title; close => { AppState.act("close-sheet", 0); } }
+                Stepper { value: AppState.measure-edit; unit: "cm"; minus => { AppState.act("meas-adj", -5); } plus => { AppState.act("meas-adj", 5); } }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Chip { text: "−5"; horizontal-stretch: 1; clicked => { AppState.act("meas-adj", -50); } }
+                    Chip { text: "−1"; horizontal-stretch: 1; clicked => { AppState.act("meas-adj", -10); } }
+                    Chip { text: "+1"; horizontal-stretch: 1; clicked => { AppState.act("meas-adj", 10); } }
+                    Chip { text: "+5"; horizontal-stretch: 1; clicked => { AppState.act("meas-adj", 50); } }
+                }
+                Btn { text: "Save"; clicked => { AppState.act("meas-save", 0); } }
+                Btn { text: "Remove today's value"; variant: "outline"; clicked => { AppState.act("meas-clear", 0); } }
+            }
+
+            if AppState.sheet == "plates": VerticalLayout {
+                spacing: 10px;
+                SheetTitle { text: "Plate calculator"; close => { AppState.act("close-sheet", 0); } }
+                Stepper { value: AppState.plate-target; unit: "target · " + AppState.plate-unit; minus => { AppState.act("plate-step", -1); } plus => { AppState.act("plate-step", 1); } }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Chip { text: AppState.plate-unit == "kg" ? "−10 kg" : "−20 lb"; horizontal-stretch: 1; clicked => { AppState.act("plate-step", -4); } }
+                    Chip { text: AppState.plate-unit == "kg" ? "+10 kg" : "+20 lb"; horizontal-stretch: 1; clicked => { AppState.act("plate-step", 4); } }
+                }
+                Tile {
+                    height: 84px;
+                    Rectangle { x: 10px; y: 38px; height: 8px; width: parent.width - 20px; border-radius: 4px; background: #ffffff30; }
+                    Rectangle { x: 24px; y: 22px; width: 6px; height: 40px; border-radius: 2px; background: #ffffff55; }
+                    for p[k] in AppState.plate-draw : Rectangle {
+                        x: 34px + k * 17px;
+                        width: 14px;
+                        height: 72px * p.h;
+                        y: (84px - self.height) / 2;
+                        border-radius: 3px;
+                        background: Theme.accent;
+                        opacity: 0.55 + 0.45 * p.h;
+                    }
+                }
+                Text { text: "PER SIDE, FROM THE BAR OUT"; font-size: 11px; font-weight: 600; letter-spacing: 1.4px; color: Theme.muted; }
+                Flickable {
+                    height: min(112px, plate-col.preferred-height);
+                    plate-col := VerticalLayout {
+                        spacing: 4px;
+                        if AppState.plate-lines.length == 0: Text { text: "No plates needed"; font-size: 14px; color: Theme.muted; }
+                        for l in AppState.plate-lines : HorizontalLayout {
+                            Text { text: l.label; font-size: 15px; font-weight: 600; color: Theme.text; horizontal-stretch: 1; }
+                            Text { text: l.value; font-size: 15px; color: Theme.text; }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    Text { text: "Total on the bar"; font-size: 13px; color: Theme.muted; horizontal-stretch: 1; vertical-alignment: center; }
+                    Text { text: AppState.plate-total; font-size: 16px; font-weight: 700; color: Theme.text; }
+                }
+                Text { text: AppState.plate-note; font-size: 13px; color: AppState.plate-warn ? Theme.danger : Theme.ok; wrap: word-wrap; }
+                HorizontalLayout {
+                    spacing: 10px;
+                    Btn { text: "Edit plates"; variant: "outline"; horizontal-stretch: 1; clicked => { AppState.act("plate-setup", 0); } }
+                    Btn { text: "Done"; horizontal-stretch: 1; clicked => { AppState.act("close-sheet", 0); } }
+                }
+            }
+
+            if AppState.sheet == "plate-setup": VerticalLayout {
+                spacing: 10px;
+                SheetTitle { text: "Bar & plates"; close => { AppState.act("close-sheet", 0); } }
+                Stepper { value: AppState.plate-bar; unit: "empty bar"; h: 64px; value-size: 24px; minus => { AppState.act("plate-bar", -1); } plus => { AppState.act("plate-bar", 1); } }
+                Text { text: "PLATES YOU OWN (BOTH SIDES TOGETHER)"; font-size: 11px; font-weight: 600; letter-spacing: 1.4px; color: Theme.muted; }
+                Flickable {
+                    height: min(250px, setup-col.preferred-height);
+                    setup-col := VerticalLayout {
+                        spacing: 6px;
+                        for s[k] in AppState.plate-stock : Tile {
+                            height: 44px;
+                            HorizontalLayout {
+                                padding-left: 14px;
+                                padding-right: 8px;
+                                spacing: 8px;
+                                Text { text: s.label; font-size: 15px; font-weight: 600; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
+                                VerticalLayout { alignment: center;
+                                    RoundBtn { size: 32px; glyph: 0px; clicked => { AppState.act("plate-count", k * 2); }
+                                        Text { text: "−"; font-size: 18px; color: Theme.text; horizontal-alignment: center; vertical-alignment: center; } } }
+                                Text { text: s.value; font-size: 15px; font-weight: 600; color: Theme.text; vertical-alignment: center; horizontal-alignment: center; min-width: 30px; }
+                                VerticalLayout { alignment: center;
+                                    RoundBtn { size: 32px; glyph: 0px; clicked => { AppState.act("plate-count", k * 2 + 1); }
+                                        Text { text: "+"; font-size: 18px; color: Theme.text; horizontal-alignment: center; vertical-alignment: center; } } }
+                            }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    Btn { text: "Reset"; variant: "outline"; horizontal-stretch: 1; clicked => { AppState.act("plate-reset", 0); } }
+                    Btn { text: "Done"; horizontal-stretch: 1; clicked => { AppState.act("close-sheet", 0); } }
+                }
+            }
+
+            if AppState.sheet == "onerm": VerticalLayout {
+                spacing: 10px;
+                SheetTitle { text: "1RM & percentages"; close => { AppState.act("close-sheet", 0); } }
+                Stepper { value: AppState.orm-weight; unit: AppState.orm-unit; h: 62px; pad: 8px; value-size: 24px; minus => { AppState.act("orm-w", -1); } plus => { AppState.act("orm-w", 1); } }
+                Stepper { value: AppState.orm-reps; unit: "reps"; h: 62px; pad: 8px; value-size: 24px; minus => { AppState.act("orm-r", -1); } plus => { AppState.act("orm-r", 1); } }
+                Tile {
+                    height: 62px;
+                    VerticalLayout {
+                        alignment: center;
+                        Text { text: AppState.orm-result + " " + AppState.orm-unit; font-size: 24px; font-weight: 700; color: Theme.accent-light; horizontal-alignment: center; }
+                        Text { text: AppState.orm-note != "" ? AppState.orm-note : "estimated one-rep max"; font-size: 11px; color: Theme.muted; horizontal-alignment: center; }
+                    }
+                }
+                Flickable {
+                    height: 36px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        for f[k] in AppState.orm-formulas : Chip { text: f.label; on: f.on; clicked => { AppState.act("orm-formula", k); } }
+                    }
+                }
+                Seg { items: ["Reps", "Percent"]; index: AppState.orm-mode; in-header: false; picked(i) => { AppState.act("orm-mode", i); } }
+                Flickable {
+                    height: min(160px, orm-col.preferred-height);
+                    orm-col := VerticalLayout {
+                        spacing: 4px;
+                        for r in AppState.orm-rows : HorizontalLayout {
+                            Text { text: r.label; font-size: 14px; color: Theme.text; horizontal-stretch: 1; }
+                            Text { text: r.sub; font-size: 13px; color: Theme.muted; min-width: 56px; horizontal-alignment: right; }
+                            Text { text: r.value; font-size: 14px; font-weight: 600; color: Theme.text; min-width: 90px; horizontal-alignment: right; }
+                        }
+                    }
                 }
             }
 

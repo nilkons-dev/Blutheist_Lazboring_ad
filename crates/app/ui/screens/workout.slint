@@ -39,7 +39,7 @@ component SetLine inherits Rectangle {
         Text { width: 26px; text: root.s.label; font-size: 13px; font-weight: 700; color: root.s.warm ? Theme.accent-light : Theme.muted; horizontal-alignment: center; vertical-alignment: center; }
         Num { value: root.s.weight; dim: root.s.done; minus => { AppState.act("wk-set", root.ex * 10000 + root.n * 100 + 0); } plus => { AppState.act("wk-set", root.ex * 10000 + root.n * 100 + 1); } }
         Num { value: root.s.reps; dim: root.s.done; minus => { AppState.act("wk-set", root.ex * 10000 + root.n * 100 + 2); } plus => { AppState.act("wk-set", root.ex * 10000 + root.n * 100 + 3); } }
-        Rectangle {
+        if AppState.mod-effort: Rectangle {
             width: 34px;
             Text { text: root.s.rir; font-size: 12px; font-weight: 600; color: root.s.rir == "–" ? #6a6a70 : Theme.accent-light; horizontal-alignment: center; vertical-alignment: center; }
             TouchArea { clicked => { AppState.act("wk-set", root.ex * 10000 + root.n * 100 + 5); } }
@@ -97,7 +97,7 @@ export component WorkoutScreen inherits Rectangle {
                         Text { width: 26px; text: "SET"; font-size: 10px; font-weight: 700; color: Theme.muted; horizontal-alignment: center; }
                         Text { width: 94px; text: AppState.wk-unit.to-uppercase(); font-size: 10px; font-weight: 700; color: Theme.muted; horizontal-alignment: center; }
                         Text { width: 94px; text: "REPS"; font-size: 10px; font-weight: 700; color: Theme.muted; horizontal-alignment: center; }
-                        Text { width: 34px; text: "RIR"; font-size: 10px; font-weight: 700; color: Theme.muted; horizontal-alignment: center; }
+                        if AppState.mod-effort: Text { width: 34px; text: "RIR"; font-size: 10px; font-weight: 700; color: Theme.muted; horizontal-alignment: center; }
                         Rectangle { width: 34px; }
                     }
                     for s[si] in e.sets : SetLine { s: s; ex: ei; n: si; }

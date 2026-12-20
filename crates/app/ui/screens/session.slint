@@ -1,0 +1,77 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { AppState } from "../state.slint";
+import { Card, Btn, RoundBtn, TopBar, Tile, Icon } from "../components.slint";
+
+component Nudge inherits Rectangle {
+    in property <string> glyph;
+    callback clicked();
+    width: 30px;
+    height: 30px;
+    border-radius: 15px;
+    background: #ffffff10;
+    TouchArea { clicked => { root.clicked(); } }
+    Text { text: root.glyph; font-size: 17px; color: Theme.text; horizontal-alignment: center; vertical-alignment: center; }
+}
+
+export component SessionScreen inherits Rectangle {
+    VerticalLayout {
+        TopBar { title: AppState.sess-name; }
+        Flickable {
+            VerticalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 8px;
+                padding-bottom: 40px + AppState.inset-bottom;
+                spacing: 12px;
+                alignment: start;
+
+                Tile {
+                    height: 56px;
+                    HorizontalLayout {
+                        padding: 10px;
+                        spacing: 8px;
+                        VerticalLayout { alignment: center; Nudge { glyph: "−"; clicked => { AppState.act("sess-date", -1); } } }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            Text { text: AppState.sess-date; font-size: 16px; font-weight: 600; color: Theme.text; horizontal-alignment: center; }
+                        }
+                        VerticalLayout { alignment: center; Nudge { glyph: "+"; clicked => { AppState.act("sess-date", 1); } } }
+                    }
+                }
+                Text { text: AppState.sess-meta; font-size: 13px; color: Theme.muted; horizontal-alignment: center; }
+
+                for e[ei] in AppState.sess-exercises : Card {
+                    pad: 14px;
+                    gap: 8px;
+                    Text { text: e.name; font-size: 16px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+                    HorizontalLayout {
+                        Text { text: "SET"; font-size: 10px; font-weight: 600; letter-spacing: 1px; color: Theme.muted; min-width: 26px; }
+                        Text { text: AppState.sess-unit.to-uppercase(); font-size: 10px; font-weight: 600; letter-spacing: 1px; color: Theme.muted; horizontal-stretch: 1; horizontal-alignment: center; }
+                        Text { text: "REPS"; font-size: 10px; font-weight: 600; letter-spacing: 1px; color: Theme.muted; horizontal-stretch: 1; horizontal-alignment: center; }
+                        Rectangle { width: 34px; }
+                    }
+                    for s[si] in e.sets : HorizontalLayout {
+                        spacing: 6px;
+                        height: 34px;
+                        Text { text: s.label; font-size: 14px; font-weight: 600; color: Theme.muted; vertical-alignment: center; min-width: 26px; }
+                        Nudge { glyph: "−"; clicked => { AppState.act("sess-set", ei * 10000 + si * 100 + 0); } }
+                        Text { text: s.weight; font-size: 15px; font-weight: 600; color: Theme.text; vertical-alignment: center; horizontal-alignment: center; horizontal-stretch: 1; }
+                        Nudge { glyph: "+"; clicked => { AppState.act("sess-set", ei * 10000 + si * 100 + 1); } }
+                        Nudge { glyph: "−"; clicked => { AppState.act("sess-set", ei * 10000 + si * 100 + 2); } }
+                        Text { text: s.reps; font-size: 15px; font-weight: 600; color: Theme.text; vertical-alignment: center; horizontal-alignment: center; horizontal-stretch: 1; }
+                        Nudge { glyph: "+"; clicked => { AppState.act("sess-set", ei * 10000 + si * 100 + 3); } }
+                        Rectangle {
+                            width: 30px;
+                            height: 30px;
+                            TouchArea { clicked => { AppState.act("sess-set", ei * 10000 + si * 100 + 7); } }
+                            Icon { d: Icons.tr; size: 18px; color: Theme.danger; x: 6px; y: 6px; }
+                        }
+                    }
+                }
+                Btn { text: "Delete workout"; variant: "danger"; clicked => { AppState.act("sess-del-ask", 0); } }
+            }
+        }
+    }
+}

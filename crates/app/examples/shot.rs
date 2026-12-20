@@ -16,20 +16,22 @@ fn main() {
     std::fs::create_dir_all(&out).unwrap();
     let win = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
     slint::platform::set_platform(Box::new(P(win.clone()))).unwrap();
-    let (w, h) = (390u32, 844u32);
+    let h: u32 = std::env::var("SHOT_H").ok().and_then(|v| v.parse().ok()).unwrap_or(844);
+    let (w, h) = (390u32, h);
     win.set_size(PhysicalSize::new(w, h));
     let ui = MainWindow::new().unwrap();
     ui.set_splash(false);
     lazboring::controller::start(&ui);
     ui.show().unwrap();
     let st = ui.global::<AppState>();
+    let ms: u64 = std::env::var("SHOT_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(900);
     let shot = |name: &str| {
         slint::platform::update_timers_and_animations();
         let mut buf = vec![slint::platform::software_renderer::PremultipliedRgbaColor::default(); (w * h) as usize];
         let _ = Rgb565Pixel::default();
         for _ in 0..3 {
             win.draw_if_needed(|r| { r.render(&mut buf, w as usize); });
-            std::thread::sleep(std::time::Duration::from_millis(900));
+            std::thread::sleep(std::time::Duration::from_millis(ms));
             slint::platform::update_timers_and_animations();
         }
         win.request_redraw();
@@ -88,7 +90,8 @@ fn main() {
     // ---- active workout ----
     st.invoke_act("close-sheet".into(), 0);
     st.invoke_tab(2);
-    let rid = st.get_train_today_id();
+    // Today's routine, or the first starter routine on a rest day, so the flow works on any weekday.
+    let rid = match st.get_train_today_id() { 0 => 1, id => id };
     st.invoke_act("wk-start".into(), rid);
     for n in 0..4 {
         for _ in 0..4 { st.invoke_act("wk-set".into(), n * 100 + 1); }
@@ -104,4 +107,76 @@ fn main() {
     shot("workout-2-pr");
     st.invoke_act("wk-discard-ask".into(), 0);
     shot("discard");
+    // ---- step 4: history, body, calculators ----
+    st.invoke_act("wk-discard-yes".into(), 0);
+    st.invoke_tab(2);
+    shot("train-tools");
+    st.invoke_act("tool-history".into(), 0);
+    shot("history");
+    st.invoke_act("hist-open".into(), 0);
+    shot("session");
+    st.invoke_act("sess-del-ask".into(), 0);
+    shot("sess-del");
+    st.invoke_act("close-sheet".into(), 0);
+    st.invoke_back();
+    st.invoke_act("past-open".into(), 0);
+    shot("sheet-past");
+    st.invoke_act("past-pick".into(), 0);
+    shot("session-past");
+    st.invoke_back();
+    st.invoke_back();
+    st.invoke_act("tool-body".into(), 0);
+    shot("body");
+    st.invoke_act("body-pick".into(), 300);
+    shot("body-picked");
+    st.invoke_act("body-log-open".into(), 0);
+    shot("sheet-body-log");
+    st.invoke_act("body-adj".into(), -12);
+    st.invoke_act("body-save".into(), 0);
+    st.invoke_act("meas-open".into(), 1);
+    shot("sheet-measure");
+    st.invoke_act("close-sheet".into(), 0);
+    st.invoke_act("body-goal-open".into(), 0);
+    shot("sheet-body-goal");
+    st.invoke_act("close-sheet".into(), 0);
+    st.invoke_back();
+    st.invoke_act("tool-plates".into(), 0);
+    st.invoke_act("plate-step".into(), 12);
+    shot("sheet-plates");
+    st.invoke_act("plate-setup".into(), 0);
+    shot("sheet-plate-setup");
+    st.invoke_act("close-sheet".into(), 0);
+    st.invoke_act("tool-orm".into(), 0);
+    shot("sheet-onerm");
+    st.invoke_act("orm-mode".into(), 1);
+    shot("sheet-onerm-percent");
+    st.invoke_act("close-sheet".into(), 0);
+    st.invoke_act("set-unit".into(), 0);
+    st.invoke_act("tool-plates".into(), 0);
+    shot("sheet-plates-lb");
+    st.invoke_act("close-sheet".into(), 0);
+    st.invoke_nav("settings".into());
+    shot("settings-training");
+    st.set_shot_scroll(640.0);
+    shot("settings-training-scrolled");
+    st.set_shot_scroll(0.0);
+    st.invoke_act("set-unit".into(), 0); // back to kg
+    // training stats, Stats tab card, Home card
+    st.invoke_act("tool-trainstats".into(), 0);
+    shot("trainstats");
+    st.invoke_nav("progress".into());
+    shot("stats-training");
+    st.invoke_nav("home".into());
+    st.set_shot_scroll(1200.0);
+    shot("home-train");
+    st.set_shot_scroll(0.0);
+    // effort module off hides the RIR column in a live workout
+    st.invoke_act("wk-start".into(), rid);
+    st.invoke_act("set-mod-effort".into(), 0);
+    shot("workout-no-effort");
+    st.invoke_act("set-mod-effort".into(), 0);
+    st.invoke_act("wk-discard-ask".into(), 0);
+    st.invoke_act("wk-discard-yes".into(), 0);
+    st.invoke_act("set-wrem".into(), 0);
+    shot("sheet-workout-reminder");
 }

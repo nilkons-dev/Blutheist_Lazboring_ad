@@ -231,6 +231,27 @@ impl Engine {
         }
     }
 
+    /// Ticks the first unfinished workout rule after a timed workout. A rule counts as a workout
+    /// rule when its name contains "workout"; a number in the name is the minimum minutes
+    /// ("Workout 30 minutes"). Untimed sessions (`secs == 0`) never tick anything.
+    /// Returns the index of the rule that was ticked.
+    pub fn auto_tick_workout(&mut self, secs: u32) -> Option<usize> {
+        if secs == 0 {
+            return None;
+        }
+        let minutes = secs / 60;
+        let i = self.s.rules.iter().position(|r| {
+            let n = r.n.to_lowercase();
+            if r.d || !n.contains("workout") {
+                return false;
+            }
+            let need = n.split(|c: char| !c.is_ascii_digit()).find(|t| !t.is_empty()).and_then(|t| t.parse::<u32>().ok()).unwrap_or(0);
+            minutes >= need
+        })?;
+        self.s.rules[i].d = true;
+        Some(i)
+    }
+
     pub fn add_rule(&mut self, name: &str) -> bool {
         let n = name.trim();
         if n.is_empty() {
@@ -495,6 +516,7 @@ impl Engine {
             "streak": self.s.streak,
             "log": self.s.log,
             "rules": self.s.rules,
+            "train": self.s.train,
         })
         .to_string()
     }
@@ -696,5 +718,29 @@ mod tests {
         assert_eq!(e.s.rules.len(), 6);
         e.remove_rule(5);
         assert_eq!(e.s.rules.len(), 5);
+    }
+    #[test]
+    fn a_long_enough_workout_ticks_the_workout_rule_once() {
+        let mut e = Engine::new(State::default());
+        let i = e.s.rules.iter().position(|r| r.n == "Workout 30 minutes").unwrap();
+        e.s.rules[i].d = false; // the stock demo state ships with this rule already ticked
+        assert_eq!(e.auto_tick_workout(0), None, "untimed sessions do nothing");
+        assert_eq!(e.auto_tick_workout(29 * 60), None, "too short");
+        assert!(!e.s.rules[i].d);
+        assert_eq!(e.auto_tick_workout(30 * 60), Some(i));
+        assert!(e.s.rules[i].d);
+        assert_eq!(e.auto_tick_workout(60 * 60), None, "already ticked");
+        e.add_rule("Gym session");
+        e.add_rule("Evening WORKOUT");
+        assert_eq!(e.auto_tick_workout(60), Some(e.s.rules.len() - 1), "no number in the name means any length; only names containing workout");
+    }
+
+    #[test]
+    fn export_includes_the_training_data() {
+        let mut e = Engine::new(State::default());
+        e.s.train.sessions.push(crate::workout::Session { id: 1, date: "2026-01-01".into(), ..Default::default() });
+        let v: serde_json::Value = serde_json::from_str(&e.export_json()).unwrap();
+        assert_eq!(v["train"]["sessions"][0]["date"], "2026-01-01");
+        assert!(v["rules"].is_array());
     }
 }

@@ -1,0 +1,146 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { AppState } from "../state.slint";
+import { Card, Btn, TopBar, Seg, Label, Divider, Icon } from "../components.slint";
+
+export component BodyScreen inherits Rectangle {
+    VerticalLayout {
+        TopBar { title: "Body"; }
+        Flickable {
+            VerticalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 8px;
+                padding-bottom: 40px + AppState.inset-bottom;
+                spacing: 12px;
+                alignment: start;
+
+                Card {
+                    pad: 16px;
+                    gap: 6px;
+                    hot: true;
+                    Label { text: "CURRENT WEIGHT"; font-weight: 600; letter-spacing: 1.8px; font-size: 11px; }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: start;
+                        Text { text: AppState.body-now; font-size: 36px; font-weight: 700; color: Theme.text; vertical-alignment: bottom; }
+                        if AppState.body-has: Text { text: AppState.body-unit; font-size: 15px; color: Theme.muted; vertical-alignment: bottom; }
+                    }
+                    if AppState.body-delta != "": Text { text: AppState.body-delta; font-size: 13px; color: Theme.muted; }
+                    Text { text: AppState.body-goal-text; font-size: 13px; color: Theme.accent-light; }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Btn { text: "Log weight"; horizontal-stretch: 1; clicked => { AppState.act("body-log-open", 0); } }
+                        Btn { text: AppState.body-goal-set ? "Edit goal" : "Set goal"; variant: "outline"; horizontal-stretch: 1; clicked => { AppState.act("body-goal-open", 0); } }
+                    }
+                }
+
+                Card {
+                    pad: 16px;
+                    gap: 10px;
+                    Seg { items: ["30 days", "90 days", "All"]; index: AppState.body-range; in-header: false; picked(i) => { AppState.act("body-range", i); } }
+                    if AppState.body-line == "": Text { text: "Log your weight to see the trend."; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
+                    if AppState.body-line != "": VerticalLayout {
+                        spacing: 6px;
+                        Text { text: AppState.body-sel-label; font-size: 13px; font-weight: 600; color: Theme.text; }
+                        Rectangle {
+                            height: 110px;
+                            Path {
+                                width: parent.width; height: parent.height;
+                                viewbox-x: 0; viewbox-y: 0; viewbox-width: 330; viewbox-height: 110;
+                                commands: AppState.body-fill;
+                                fill: @linear-gradient(180deg, Theme.accent.with-alpha(0.4) 0%, Theme.accent.with-alpha(0) 100%);
+                            }
+                            if AppState.body-goal-y >= 0: Rectangle {
+                                y: parent.height * AppState.body-goal-y;
+                                width: parent.width;
+                                height: 1px;
+                                background: Theme.ok.with-alpha(0.8);
+                            }
+                            Path {
+                                width: parent.width; height: parent.height;
+                                viewbox-x: 0; viewbox-y: 0; viewbox-width: 330; viewbox-height: 110;
+                                commands: AppState.body-line;
+                                stroke: Theme.accent; stroke-width: 2px; stroke-line-cap: round; stroke-line-join: round; fill: transparent;
+                            }
+                            Rectangle {
+                                x: parent.width * AppState.body-sel-fx - 5px;
+                                y: parent.height * AppState.body-sel-fy - 5px;
+                                width: 10px; height: 10px; border-radius: 5px;
+                                background: Theme.accent; border-width: 2px; border-color: #151a17;
+                            }
+                            TouchArea { clicked => { AppState.act("body-pick", Math.round(self.mouse-x / self.width * 1000)); } }
+                        }
+                        HorizontalLayout {
+                            Text { text: "low " + AppState.body-min; font-size: 11px; color: Theme.muted; }
+                            Rectangle { horizontal-stretch: 1; }
+                            if AppState.body-goal-y >= 0: Text { text: "green line = goal"; font-size: 11px; color: Theme.ok; }
+                            Rectangle { horizontal-stretch: 1; }
+                            Text { text: "high " + AppState.body-max; font-size: 11px; color: Theme.muted; }
+                        }
+                    }
+                }
+
+                Card {
+                    pad: 16px;
+                    gap: 6px;
+                    HorizontalLayout {
+                        Text { text: "BMI"; font-size: 16px; font-weight: 600; color: Theme.text; vertical-alignment: center; }
+                        Rectangle { horizontal-stretch: 1; }
+                        Text { text: AppState.bmi-value; font-size: 24px; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                    }
+                    Text { text: AppState.bmi-text; font-size: 14px; color: Theme.text; wrap: word-wrap; }
+                    Text { text: AppState.bmi-note; font-size: 12px; color: Theme.muted; wrap: word-wrap; }
+                    Btn { text: "Edit height"; variant: "outline"; clicked => { AppState.act("set-height", 0); } }
+                }
+
+                Card {
+                    pad: 16px;
+                    gap: 8px;
+                    Text { text: "Measurements"; font-size: 16px; font-weight: 600; color: Theme.text; }
+                    for m[k] in AppState.measures : VerticalLayout {
+                        spacing: 8px;
+                        if k > 0: Divider { }
+                        Rectangle {
+                            height: 32px;
+                            TouchArea { clicked => { AppState.act("meas-open", k); } }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Text { text: m.label; font-size: 14px; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
+                                Text { text: m.sub; font-size: 12px; color: Theme.muted; vertical-alignment: center; }
+                                Text { text: m.value; font-size: 14px; font-weight: 600; color: Theme.text; vertical-alignment: center; min-width: 64px; horizontal-alignment: right; }
+                                Text { text: "›"; font-size: 18px; color: Theme.muted; vertical-alignment: center; }
+                            }
+                        }
+                    }
+                }
+
+                if AppState.body-entries.length > 0: Card {
+                    pad: 16px;
+                    gap: 8px;
+                    Text { text: "Recent entries"; font-size: 16px; font-weight: 600; color: Theme.text; }
+                    for e[k] in AppState.body-entries : VerticalLayout {
+                        spacing: 8px;
+                        if k > 0: Divider { }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            height: 32px;
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                Text { text: e.label; font-size: 14px; color: Theme.text; }
+                                if e.sub != "": Text { text: e.sub; font-size: 11px; color: Theme.muted; }
+                            }
+                            Text { text: e.value; font-size: 14px; font-weight: 600; color: Theme.text; vertical-alignment: center; }
+                            Rectangle {
+                                width: 30px;
+                                TouchArea { clicked => { AppState.act("body-del", k); } }
+                                Icon { d: Icons.tr; size: 18px; color: Theme.danger; x: 6px; y: 7px; }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
