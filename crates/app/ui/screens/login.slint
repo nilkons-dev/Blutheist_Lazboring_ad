@@ -126,7 +126,7 @@ export component LoginScreen inherits Rectangle {
     Rectangle { background: @linear-gradient(180deg, #0b0b0c33 0%, #0b0b0c29 30%, #0b0b0c85 68%, #0b0b0cd1 100%); }
 
     Flickable {
-        viewport-height: max(self.height, page.preferred-height);
+        content-height: max(self.height, page.preferred-height);
         page := VerticalLayout {
             padding-top: AppState.inset-top + 18px;
             padding-bottom: AppState.inset-bottom + 12px;

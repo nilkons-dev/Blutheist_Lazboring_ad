@@ -136,7 +136,7 @@ impl Ctrl {
         let onote = if r == 1 { "A single rep is already your max".to_string() } else if r > onerm::REP_CAP { format!("Sets above {} reps are estimated as {}-rep sets", onerm::REP_CAP, onerm::REP_CAP) } else { String::new() };
 
         let (bar, mod_body, mod_plates, mod_effort) = (t.plates.bar, t.modules.body, t.modules.plates, t.modules.effort);
-        let (orm_mode, orm_result) = (self.tr.orm_mode as i32, est.map(|e| weight(e)).unwrap_or_else(|| "—".into()));
+        let (orm_mode, orm_result) = (self.tr.orm_mode as i32, est.map(weight).unwrap_or_else(|| "—".into()));
         self.with_ui(move |ui| {
             let a = ui.global::<AppState>();
             a.set_mod_body(mod_body);

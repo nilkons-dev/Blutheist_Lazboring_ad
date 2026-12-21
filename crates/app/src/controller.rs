@@ -537,8 +537,8 @@ impl Ctrl {
                     let fields: &[usize] = match mode { 0 => &[0, 3], 1 => &[1, 2, 3], _ => &[2] };
                     let mut ok = true;
                     for &k in fields {
-                        let e = auth::check(k, &field(&st, k), mode == 1);
-                        set_error(&st, k, e);
+                        let e = auth::check(k, &field(st, k), mode == 1);
+                        set_error(st, k, e);
                         ok &= e.is_empty();
                     }
                     ok
@@ -1001,10 +1001,10 @@ impl Ctrl {
             st.set_feat_sub(ss(format!("{} · {}", if e.s.strict { "Strict mode" } else { "Flexible mode" }, left)));
             st.set_feat_progress(e.progress() as f32);
             st.set_feat_pct(ss(format!("{}%", (e.progress() * 100.0).round() as u32)));
-            let (active, explore) = if self.ch_tab == 0 { (items, vec![]) } else { (vec![], EXPLORE.iter().map(|s| ss(s)).collect()) };
+            let (active, explore) = if self.ch_tab == 0 { (items, vec![]) } else { (vec![], EXPLORE.iter().map(ss).collect()) };
             st.set_challenges(model(active));
             st.set_explore(model(explore));
-            st.set_explore_desc(model(if self.ch_tab == 0 { vec![] } else { EXPLORE_DESC.iter().map(|s| ss(s)).collect() }));
+            st.set_explore_desc(model(if self.ch_tab == 0 { vec![] } else { EXPLORE_DESC.iter().map(ss).collect() }));
             st.set_explore_joined(model(joined));
             st.set_cl_days(self.cl_days as i32);
         });

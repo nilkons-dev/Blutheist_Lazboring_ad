@@ -285,7 +285,7 @@ impl Ctrl {
             .unwrap_or_default();
         let note = if planned == 0 { "No plan yet".to_string() } else { format!("{done} of {planned} done") };
         let plan_names: Vec<SharedString> = StarterPlan::ALL.iter().map(|p| ss(p.name())).collect();
-        let plan_desc: Vec<SharedString> = PLAN_DESC.iter().map(|d| ss(d)).collect();
+        let plan_desc: Vec<SharedString> = PLAN_DESC.iter().map(ss).collect();
         self.with_ui(|ui| {
             let st = ui.global::<AppState>();
             st.set_train_date(ss(format!("{} · {} {}", now.date.weekday_name(), now.date.d, now.date.month_long().chars().take(3).collect::<String>()).to_uppercase()));

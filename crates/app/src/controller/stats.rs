@@ -88,7 +88,7 @@ impl Ctrl {
         let last_trained = |target: &str| -> Option<i64> {
             t.sessions
                 .iter()
-                .filter(|s| s.ex.iter().any(|e| cat.get(&e.ex).map_or(false, |x| x.target == target) && e.sets.iter().any(|r| r.counts())))
+                .filter(|s| s.ex.iter().any(|e| cat.get(&e.ex).is_some_and(|x| x.target == target) && e.sets.iter().any(|r| r.counts())))
                 .filter_map(|s| Date::parse_iso(&s.date))
                 .map(|d| today.to_days() - d.to_days())
                 .filter(|a| *a >= 0)

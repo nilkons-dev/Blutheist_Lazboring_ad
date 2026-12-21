@@ -123,7 +123,7 @@ impl Ctrl {
             .kg_series()
             .into_iter()
             .filter_map(|(d, kg)| Date::parse_iso(d).map(|dt| (dt.to_days(), u.from_kg(kg))))
-            .filter(|(d, _)| days_back.map_or(true, |n| today.to_days() - d <= n))
+            .filter(|(d, _)| days_back.is_none_or(|n| today.to_days() - d <= n))
             .collect();
         let goal = t.goal_kg.map(|g| u.from_kg(g));
         let (mut lo, mut hi) = pts.iter().fold((f64::MAX, f64::MIN), |a, p| (a.0.min(p.1), a.1.max(p.1)));

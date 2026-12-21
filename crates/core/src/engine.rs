@@ -192,7 +192,7 @@ impl Engine {
             .filter(|&m| m > d)
             .take(2)
             .map(|m| {
-                let prev = std::iter::once(0).chain(MILESTONES).filter(|&x| x < m).next_back().unwrap_or(0);
+                let prev = std::iter::once(0).chain(MILESTONES).rfind(|&x| x < m).unwrap_or(0);
                 let p = ((d as f64 - prev as f64) / (m - prev) as f64).max(0.0);
                 MilestoneProgress {
                     name: Self::milestone_name(m).unwrap_or("Challenge complete").into(),
