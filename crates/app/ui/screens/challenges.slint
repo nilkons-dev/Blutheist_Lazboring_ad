@@ -6,6 +6,7 @@ import { Icon, Ring, ProgressBar, Card, Chip, RoundBtn, Head, Seg, Btn } from ".
 export component ChallengesScreen inherits Rectangle {
     Flickable {
         VerticalLayout {
+            width: parent.width;
             Head {
                 eyebrow: AppState.challenges-tab == 0 ? "YOUR CHALLENGES" : "FIND YOUR NEXT ONE";
                 title: "Goals";

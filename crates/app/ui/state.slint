@@ -44,6 +44,8 @@ export global AppState {
 
     callback nav(string);
     callback back();
+    // system back key / gesture; false lets Android close the app
+    callback back-key() -> bool;
     callback tab(int);
     callback act(string, int);
 

@@ -99,70 +99,94 @@ export component MainWindow inherits Window {
     in property <bool> splash: true;
     property <bool> splash-done: false;
 
+    property <bool> back-used;
+    property <string> cur-screen: AppState.screen;
+    property <string> cur-sheet: AppState.sheet;
+    property <int> cur-mode: AppState.a-mode;
+    // key events only reach a focused item, so take focus back whenever inputs may vanish
+    changed cur-screen => { keys.focus(); }
+    changed cur-sheet => { keys.focus(); }
+    changed cur-mode => { keys.focus(); }
+    forward-focus: keys;
+
     changed safe-area-insets => {
         AppState.inset-top = self.safe-area-insets.top;
         AppState.inset-bottom = self.safe-area-insets.bottom;
     }
     init => {
+        keys.focus();
         AppState.inset-top = self.safe-area-insets.top;
         AppState.inset-bottom = self.safe-area-insets.bottom;
     }
 
-    // ember glow behind every screen except login
-    if AppState.screen != "login": Rectangle {
-        y: 0; height: 440px; clip: true;
-        Rectangle {
-            x: (parent.width - self.width) / 2; y: -330px; width: 780px; height: 780px;
-            background: @radial-gradient(circle, Theme.accent.with-alpha(0.22) 0%, Theme.accent.with-alpha(0.08) 45%, transparent 70%);
+    keys := FocusScope {
+        width: 100%;
+        height: 100%;
+        key-pressed(e) => {
+            if (e.text != Key.Back) { return reject; }
+            if (!e.repeat) { root.back-used = AppState.back-key(); }
+            return root.back-used ? accept : reject;
         }
-    }
+        key-released(e) => {
+            return e.text == Key.Back && root.back-used ? accept : reject;
+        }
 
-    Rectangle {
-        if AppState.screen == "login": LoginScreen { }
-        if AppState.screen == "home": HomeScreen { }
-        if AppState.screen == "challenges": ChallengesScreen { }
-        if AppState.screen == "detail": DetailScreen { }
-        if AppState.screen == "train": TrainScreen { }
-        if AppState.screen == "library": LibraryScreen { }
-        if AppState.screen == "exercise": ExerciseScreen { }
-        if AppState.screen == "workout": WorkoutScreen { }
-        if AppState.screen == "history": HistoryScreen { }
-        if AppState.screen == "session": SessionScreen { }
-        if AppState.screen == "body": BodyScreen { }
-        if AppState.screen == "trainstats": TrainStatsScreen { }
-        if AppState.screen == "targets": TargetsScreen { }
-        if AppState.screen == "progress": ProgressScreen { }
-        if AppState.screen == "profile": ProfileScreen { }
-        if AppState.screen == "settings": SettingsScreen { }
-        if AppState.screen == "reminders": RemindersScreen { }
-    }
+        // ember glow behind every screen except login
+        if AppState.screen != "login": Rectangle {
+            y: 0; height: 440px; clip: true;
+            Rectangle {
+                x: (parent.width - self.width) / 2; y: -330px; width: 780px; height: 780px;
+                background: @radial-gradient(circle, Theme.accent.with-alpha(0.22) 0%, Theme.accent.with-alpha(0.08) 45%, transparent 70%);
+            }
+        }
 
-    if AppState.show-tabs: TabBar {
-        x: 14px;
-        width: parent.width - 28px;
-        y: parent.height - self.height - 14px - AppState.inset-bottom;
-    }
+        Rectangle {
+            if AppState.screen == "login": LoginScreen { }
+            if AppState.screen == "home": HomeScreen { }
+            if AppState.screen == "challenges": ChallengesScreen { }
+            if AppState.screen == "detail": DetailScreen { }
+            if AppState.screen == "train": TrainScreen { }
+            if AppState.screen == "library": LibraryScreen { }
+            if AppState.screen == "exercise": ExerciseScreen { }
+            if AppState.screen == "workout": WorkoutScreen { }
+            if AppState.screen == "history": HistoryScreen { }
+            if AppState.screen == "session": SessionScreen { }
+            if AppState.screen == "body": BodyScreen { }
+            if AppState.screen == "trainstats": TrainStatsScreen { }
+            if AppState.screen == "targets": TargetsScreen { }
+            if AppState.screen == "progress": ProgressScreen { }
+            if AppState.screen == "profile": ProfileScreen { }
+            if AppState.screen == "settings": SettingsScreen { }
+            if AppState.screen == "reminders": RemindersScreen { }
+        }
 
-    SheetHost { }
+        if AppState.show-tabs: TabBar {
+            x: 14px;
+            width: parent.width - 28px;
+            y: parent.height - self.height - 14px - AppState.inset-bottom;
+        }
 
-    if AppState.burst > 0: Confetti { width: parent.width; height: parent.height; }
+        SheetHost { }
 
-    // toast
-    Rectangle {
-        width: toast-text.preferred-width + 32px;
-        height: 38px;
-        x: (parent.width - self.width) / 2;
-        y: AppState.toast-visible ? AppState.inset-top + 14px : -60px;
-        border-radius: 12px;
-        background: #eceeed;
-        animate y { duration: 380ms; easing: cubic-bezier(0.5, 1.6, 0.5, 1); }
-        toast-text := Text { text: AppState.toast; font-size: 13px; font-weight: 500; color: #06210f; horizontal-alignment: center; vertical-alignment: center; }
-    }
+        if AppState.burst > 0: Confetti { width: parent.width; height: parent.height; }
 
-    // launch splash: always the last child so it covers everything, removed when it finishes
-    if root.splash && !root.splash-done: Splash {
-        width: parent.width;
-        height: parent.height;
-        finished => { root.splash-done = true; }
+        // toast
+        Rectangle {
+            width: toast-text.preferred-width + 32px;
+            height: 38px;
+            x: (parent.width - self.width) / 2;
+            y: AppState.toast-visible ? AppState.inset-top + 14px : -60px;
+            border-radius: 12px;
+            background: #eceeed;
+            animate y { duration: 380ms; easing: cubic-bezier(0.5, 1.6, 0.5, 1); }
+            toast-text := Text { text: AppState.toast; font-size: 13px; font-weight: 500; color: #06210f; horizontal-alignment: center; vertical-alignment: center; }
+        }
+
+        // launch splash: always the last child so it covers everything, removed when it finishes
+        if root.splash && !root.splash-done: Splash {
+            width: parent.width;
+            height: parent.height;
+            finished => { root.splash-done = true; }
+        }
     }
 }

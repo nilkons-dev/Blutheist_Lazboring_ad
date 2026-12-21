@@ -6,6 +6,7 @@ import { Icon, Card, TopBar, RoundBtn, Toggle } from "../components.slint";
 export component RemindersScreen inherits Rectangle {
     Flickable {
         VerticalLayout {
+            width: parent.width;
             TopBar {
                 title: "Reminders";
                 RoundBtn { size: 40px; accent: true; icon: Icons.plus; clicked => { AppState.act("sheet-reminder", 0); } }

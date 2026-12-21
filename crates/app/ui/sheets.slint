@@ -325,6 +325,7 @@ export component SheetHost inherits Rectangle {
                         height: Math.min(list.preferred-height, 230px);
                         content-height: list.preferred-height;
                         list := VerticalLayout {
+                            width: parent.width;
                             spacing: 6px;
                             for e[i] in AppState.re-items : Tile {
                                 height: 58px;
@@ -404,6 +405,7 @@ export component SheetHost inherits Rectangle {
                 Flickable {
                     height: min(220px, past-col.preferred-height);
                     past-col := VerticalLayout {
+                        width: parent.width;
                         spacing: 8px;
                         for r[k] in AppState.past-routines : Tile {
                             height: 48px;
@@ -498,6 +500,7 @@ export component SheetHost inherits Rectangle {
                 Flickable {
                     height: min(112px, plate-col.preferred-height);
                     plate-col := VerticalLayout {
+                        width: parent.width;
                         spacing: 4px;
                         if AppState.plate-lines.length == 0: Text { text: "No plates needed"; font-size: 14px; color: Theme.muted; }
                         for l in AppState.plate-lines : HorizontalLayout {
@@ -526,6 +529,7 @@ export component SheetHost inherits Rectangle {
                 Flickable {
                     height: min(250px, setup-col.preferred-height);
                     setup-col := VerticalLayout {
+                        width: parent.width;
                         spacing: 6px;
                         for s[k] in AppState.plate-stock : Tile {
                             height: 44px;
@@ -576,6 +580,7 @@ export component SheetHost inherits Rectangle {
                 Flickable {
                     height: min(160px, orm-col.preferred-height);
                     orm-col := VerticalLayout {
+                        width: parent.width;
                         spacing: 4px;
                         for r in AppState.orm-rows : HorizontalLayout {
                             Text { text: r.label; font-size: 14px; color: Theme.text; horizontal-stretch: 1; }

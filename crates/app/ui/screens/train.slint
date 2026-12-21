@@ -38,6 +38,7 @@ component DayCell inherits Rectangle {
 export component TrainScreen inherits Rectangle {
     Flickable {
         VerticalLayout {
+            width: parent.width;
             Head {
                 eyebrow: AppState.train-date;
                 title: "Train";

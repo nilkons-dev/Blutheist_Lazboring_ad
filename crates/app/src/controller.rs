@@ -77,6 +77,7 @@ pub struct Ctrl {
     mood: usize,
     height_edit: u32,
     goal_edit: u32,
+    exit_armed: Option<std::time::Instant>,
     last_fired: Option<(String, u32)>,
     tr: train::TrainUi,
 }
@@ -158,6 +159,7 @@ pub fn start(ui: &MainWindow) {
         height_edit: 170,
         goal_edit: 10000,
         last_fired: None,
+        exit_armed: None,
         tr: Default::default(),
     }));
 
@@ -178,6 +180,8 @@ pub fn start(ui: &MainWindow) {
         st.on_nav(move |s| c.borrow_mut().nav(&s));
         let c = ctrl.clone();
         st.on_back(move || c.borrow_mut().back());
+        let c = ctrl.clone();
+        st.on_back_key(move || c.try_borrow_mut().map_or(true, |mut c| c.back_key()));
         let c = ctrl.clone();
         st.on_tab(move |i| c.borrow_mut().tab(i as usize));
         let c = ctrl.clone();
@@ -263,6 +267,12 @@ impl Ctrl {
 
     fn set_screen(&mut self, s: &str) {
         self.screen = s.into();
+        // Home and Login are roots; returning to an earlier screen drops what came after it.
+        if s == "home" || s == "login" {
+            self.stack.clear();
+        } else if let Some(p) = self.stack.iter().rposition(|x| x == s) {
+            self.stack.truncate(p);
+        }
         let idx = TABS.iter().position(|t| *t == s);
         self.with_ui(|ui| {
             let st = ui.global::<AppState>();
@@ -284,6 +294,30 @@ impl Ctrl {
         self.refresh_all();
     }
 
+    /// System back. Returns false only when the app should close.
+    fn back_key(&mut self) -> bool {
+        let (mut sheet, mut mode) = (false, 0);
+        self.with_ui(|ui| {
+            let st = ui.global::<AppState>();
+            sheet = !st.get_sheet().is_empty();
+            mode = st.get_a_mode();
+        });
+        if sheet {
+            self.act("close-sheet", 0);
+        } else if self.screen == "login" && mode != 0 {
+            self.act("auth-mode", 0);
+        } else if self.screen == "home" || self.screen == "login" {
+            if self.exit_armed.is_some_and(|t| t.elapsed() < Duration::from_secs(2)) {
+                return false;
+            }
+            self.exit_armed = Some(std::time::Instant::now());
+            self.toast("Press back again to exit");
+        } else {
+            self.back();
+        }
+        true
+    }
+
     fn back(&mut self) {
         let prev = self.stack.pop().unwrap_or_else(|| "home".into());
         self.set_screen(&prev);
@@ -296,8 +330,11 @@ impl Ctrl {
     }
 
     fn tab(&mut self, i: usize) {
-        self.stack.clear();
-        self.set_screen(TABS[i.min(5)]);
+        let s = TABS[i.min(5)];
+        if s != self.screen {
+            self.stack.push(self.screen.clone());
+        }
+        self.set_screen(s);
         self.refresh_all();
     }
 

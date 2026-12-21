@@ -5,6 +5,7 @@ import { Card, TopBar, Tile } from "../components.slint";
 export component TrainStatsScreen inherits Rectangle {
     Flickable {
         VerticalLayout {
+            width: parent.width;
             TopBar { title: "Training stats"; }
             VerticalLayout {
                 padding-left: 16px;

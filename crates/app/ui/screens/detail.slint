@@ -6,6 +6,7 @@ import { Icon, Ring, Card, Tile, Btn, Check, RoundBtn, TopBar, Field } from "../
 export component DetailScreen inherits Rectangle {
     Flickable {
         VerticalLayout {
+            width: parent.width;
             TopBar { title: AppState.detail-title; }
             VerticalLayout {
                 padding-left: 16px;

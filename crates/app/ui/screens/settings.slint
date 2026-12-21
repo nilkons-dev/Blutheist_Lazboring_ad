@@ -7,6 +7,7 @@ export component SettingsScreen inherits Rectangle {
     Flickable {
         content-y: -AppState.shot-scroll;
         VerticalLayout {
+            width: parent.width;
             TopBar { title: "Settings"; }
             VerticalLayout {
                 padding-left: 16px;

@@ -6,6 +6,7 @@ import { Icon, Ring, Card, Btn, Check, Head, Seg, RoundBtn } from "../components
 export component TargetsScreen inherits Rectangle {
     Flickable {
         VerticalLayout {
+            width: parent.width;
             Head {
                 eyebrow: AppState.targets-date;
                 title: "Targets";
