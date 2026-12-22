@@ -41,16 +41,30 @@ jobs:
         with:
           gradle-version: "8.10.2"
 
-      - name: Load signing key from secrets
+      # With the four secrets: a release signed by the permanent key.
+      # Without them: a test APK (package ...lazboring.test, temporary key) that installs beside the real app.
+      - name: Prepare signing key
         env:
           KEY_B64: ${{ secrets.LAZBORING_KEYSTORE_BASE64 }}
+          STORE_PW: ${{ secrets.LAZBORING_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.LAZBORING_KEY_ALIAS }}
+          KEY_PW: ${{ secrets.LAZBORING_KEY_PASSWORD }}
         run: |
-          if [ -z "$KEY_B64" ]; then
-            echo "::error::Signing secrets are missing. Add the four LAZBORING_* secrets (see README)."; exit 1
+          KS="$RUNNER_TEMP/signing.keystore"
+          if [ -n "$KEY_B64" ]; then
+            echo "$KEY_B64" | base64 -d > "$KS"
           else
-            echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
-            echo "LAZBORING_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+            echo "::warning::No signing secrets: building a TEST APK with a temporary key."
+            STORE_PW=temporary-test-only; KEY_PW=temporary-test-only; ALIAS=test
+            keytool -genkeypair -keystore "$KS" -storepass "$STORE_PW" -keypass "$KEY_PW" -alias "$ALIAS" -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Lazboring Test"
+            echo "LAZBORING_TEST_BUILD=1" >> "$GITHUB_ENV"
           fi
+          {
+            echo "LAZBORING_KEYSTORE_FILE=$KS"
+            echo "LAZBORING_KEYSTORE_PASSWORD=$STORE_PW"
+            echo "LAZBORING_KEY_ALIAS=$ALIAS"
+            echo "LAZBORING_KEY_PASSWORD=$KEY_PW"
+          } >> "$GITHUB_ENV"
 
       - name: Build Rust library
         env:
@@ -59,10 +73,6 @@ jobs:
 
       - name: Build release APK
         run: gradle -p android-gradle :app:assembleRelease
-        env:
-          LAZBORING_KEYSTORE_PASSWORD: ${{ secrets.LAZBORING_KEYSTORE_PASSWORD }}
-          LAZBORING_KEY_ALIAS: ${{ secrets.LAZBORING_KEY_ALIAS }}
-          LAZBORING_KEY_PASSWORD: ${{ secrets.LAZBORING_KEY_PASSWORD }}
 
       - name: Verify and collect APK
         run: |
@@ -70,8 +80,12 @@ jobs:
           OUT=android-gradle/app/build/outputs/apk/release
           "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$OUT/app-release.apk" | tee certs.txt
           # Stops the build if a different key is ever used.
-          grep -qi 345369e85ca29661db6d050fb52485171e1937294abf8460310f8eb6fd029eef certs.txt
-          cp "$OUT/app-release.apk" dist/Lazboring.apk
+          if [ -z "$LAZBORING_TEST_BUILD" ]; then
+            grep -qi 345369e85ca29661db6d050fb52485171e1937294abf8460310f8eb6fd029eef certs.txt
+            cp "$OUT/app-release.apk" dist/Lazboring.apk
+          else
+            cp "$OUT/app-release.apk" dist/Lazboring-TEST.apk
+          fi
 
       - uses: actions/upload-artifact@v7
         with:

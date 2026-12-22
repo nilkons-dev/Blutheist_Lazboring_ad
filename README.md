@@ -67,7 +67,8 @@ Push to GitHub: the **Build Lazboring APK** workflow runs the tests and uploads
 `Lazboring.apk` as a build artifact (Actions -> latest run -> Artifacts).
 Signing uses these repository secrets (Settings -> Secrets and variables -> Actions):
 `LAZBORING_KEYSTORE_BASE64`, `LAZBORING_KEYSTORE_PASSWORD`, `LAZBORING_KEY_ALIAS`,
-`LAZBORING_KEY_PASSWORD`. Without them the workflow fails.
+`LAZBORING_KEY_PASSWORD`. Without them the workflow builds a TEST APK only (temporary key, package
+`dev.nilkons.lazboring.test`, installs beside the real app; not for release).
 CI sets `LAZBORING_REQUIRE_DEX=1`, so the build fails if the Java sensor/GPS bridge cannot be compiled.
 Never commit a keystore. Raise `versionCode` in `android-gradle/app/build.gradle` per release.
 

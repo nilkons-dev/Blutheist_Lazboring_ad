@@ -1,5 +1,7 @@
 # Lazboring handoff (updated 2026-12-22, after Stage 3A)
 
+Test build (2026-12-22): the first CI run stopped because the signing secrets were missing (core tests passed). Without secrets CI now builds `Lazboring-TEST.apk` (package suffix `.test`, temporary key, not for release). The permanent key is still required for release and was not found on the user's phone. The Android build itself has not yet run in CI.
+
 The sections below are the current brief, identical to `NEXT_CLAUDE_PROMPT_Stage3B.txt`.
 
 Checked (2026-12-22): 119 core tests pass; all Java compiles against an Android 34 jar; `cargo check --target aarch64-linux-android` passes on the real dependencies (C compiler and d8 were stand-ins, so nothing was linked or dexed). No APK build, no phone test.
