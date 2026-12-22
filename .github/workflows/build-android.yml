@@ -37,6 +37,15 @@ jobs:
           echo "ANDROID_NDK_ROOT=$NDK" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_HOME=$NDK" >> "$GITHUB_ENV"
 
+      # cargo-ndk exports ANDROID_PLATFORM=26 (our minSdk), so Slint would look for an
+      # android-26 SDK platform. ANDROID_JAR takes priority: compile Java against 34.
+      - name: Select the Android platform jar
+        run: |
+          JAR="$ANDROID_HOME/platforms/android-34/android.jar"
+          [ -f "$JAR" ] || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34"
+          test -f "$JAR"
+          echo "ANDROID_JAR=$JAR" >> "$GITHUB_ENV"
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.10.2"

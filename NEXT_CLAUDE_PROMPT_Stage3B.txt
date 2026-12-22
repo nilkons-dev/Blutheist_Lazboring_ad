@@ -4,7 +4,7 @@ You are the senior Android/Rust engineer taking over my app. Write to me in Beng
 
 ## Files attached
 1. `Lazboring-00-original.zip`: my oldest main source, before any tracking work. Reference only.
-2. `Lazboring-Stage3A-locationfix.zip`: the latest source. All work happens on this one.
+2. `Lazboring-Stage3A-buildfix.zip`: the latest source. All work happens on this one.
 I may also attach a GitHub Actions log and phone test results.
 
 ## The app

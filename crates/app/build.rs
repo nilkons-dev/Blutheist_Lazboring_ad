@@ -33,8 +33,13 @@ fn build_dex(out: &Path) -> bool {
         v.sort();
         v.pop()
     };
-    let Some(platform) = newest(sdk.join("platforms")) else { return false };
-    let jar = platform.join("android.jar");
+    let jar = match env::var_os("ANDROID_JAR") {
+        Some(j) => PathBuf::from(j),
+        None => match newest(sdk.join("platforms")) {
+            Some(p) => p.join("android.jar"),
+            None => return false,
+        },
+    };
     let Some(tools) = newest(sdk.join("build-tools")) else { return false };
     let d8 = tools.join(if cfg!(windows) { "d8.bat" } else { "d8" });
     let work = out.parent().unwrap().join("gps-classes");
