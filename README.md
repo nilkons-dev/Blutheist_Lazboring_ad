@@ -65,14 +65,23 @@ LAZBORING_SIMULATE_STEPS=1 cargo run -p lazboring --bin lazboring-desktop   # fa
 
 Push to GitHub: the **Build Lazboring APK** workflow runs the tests and uploads
 `Lazboring.apk` as a build artifact (Actions -> latest run -> Artifacts).
-The CI uses a throw-away signing key; create your own keystore before publishing.
+Signing uses these repository secrets (Settings -> Secrets and variables -> Actions):
+`LAZBORING_KEYSTORE_BASE64`, `LAZBORING_KEYSTORE_PASSWORD`, `LAZBORING_KEY_ALIAS`,
+`LAZBORING_KEY_PASSWORD`. Without them the workflow fails.
+CI sets `LAZBORING_REQUIRE_DEX=1`, so the build fails if the Java sensor/GPS bridge cannot be compiled.
+Never commit a keystore. Raise `versionCode` in `android-gradle/app/build.gradle` per release.
 
-Locally (needs the Android SDK + NDK): `cargo install cargo-apk` then
-`cargo apk build --release -p lazboring --lib`.
+Locally (Android SDK + NDK, JDK 17, Gradle 8.10.2):
+
+```sh
+cargo install cargo-ndk --locked
+cargo ndk -t arm64-v8a --platform 26 -o android-gradle/app/src/main/jniLibs build --release -p lazboring --lib
+gradle -p android-gradle :app:assembleRelease
+```
 
 ## Notes
 
-* Step counting uses the accelerometer and works while the app is open. Reminders
+* Step counting uses the phone's step sensors with accelerometer and gyroscope checks; a foreground service helps while minimised, but background counting is not guaranteed. Reminders
   also fire only while the app is running (no background service yet).
 * All data stays on the device (`state.json` in the app's private storage).
 
@@ -87,3 +96,12 @@ Locally (needs the Android SDK + NDK): `cargo install cargo-apk` then
 
 The splash is one clock (`tt`) driving every shape, so it can be frozen for debugging with
 `Splash { seek: 1.8; }`. The headless screenshot tool disables it (`ui.set_splash(false)`).
+
+Tracking status and limits: see HANDOFF.md and TRACKING_PLAN.md. Not yet tested on a phone.
+
+## Signing key (set once)
+
+Use the existing `lazboring-release.keystore`; never make a new one. Back it up and its password in two
+private places, never in Git. Add the four secrets under Settings -> Secrets and variables -> Actions.
+`LAZBORING_KEYSTORE_BASE64` is the output of `base64 -w0 lazboring-release.keystore`.
+Check the APK's certificate SHA-256 in the workflow log starts with `345369E8`.

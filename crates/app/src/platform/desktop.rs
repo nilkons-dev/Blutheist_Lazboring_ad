@@ -1,7 +1,7 @@
 //! Desktop stand-in used for development and screenshots. There are no real sensors:
 //! pressing "Start counting steps" simulates a walking cadence so the UI can be tested.
 
-use super::{AccelSink, GpsSink, Platform};
+use super::{SensorSink, GpsSink, Platform};
 use std::{
     path::PathBuf,
     sync::atomic::{AtomicBool, Ordering},
@@ -28,7 +28,7 @@ impl Platform for DesktopPlatform {
 
     fn vibrate(&self, _ms: u32) {}
 
-    fn start_accel(&self, sink: AccelSink) -> Result<(), String> {
+    fn start_steps(&self, sink: SensorSink) -> Result<u32, String> {
         if std::env::var_os("LAZBORING_SIMULATE_STEPS").is_none() {
             return Err("No motion sensor here — open this app on your phone".into());
         }
@@ -39,16 +39,22 @@ impl Platform for DesktopPlatform {
             while running.load(Ordering::SeqCst) {
                 let t = t0.elapsed().as_secs_f64();
                 let z = 9.8 + 3.0 * (t * std::f64::consts::TAU * 1.8).sin();
-                sink((t * 1000.0) as i64, 0.0, 0.0, z);
+                sink(lazboring_core::fusion::ACCEL, (t * 1000.0) as i64 + 1, [0.0, 0.0, z as f32], 0);
                 std::thread::sleep(Duration::from_millis(20));
             }
         });
-        Ok(())
+        Ok(lazboring_core::fusion::ACCEL)
     }
 
-    fn stop_accel(&self) {
+    fn stop_steps(&self) {
         self.running.store(false, Ordering::SeqCst);
     }
+
+    fn has_location(&self) -> bool {
+        false
+    }
+
+    fn keep_alive(&self, _on: bool) {}
 
     fn start_gps(&self, _sink: GpsSink) -> Result<(), String> {
         Err("GPS not available on desktop".into())

@@ -8,8 +8,8 @@ pub mod android;
 #[cfg(not(target_os = "android"))]
 pub mod desktop;
 
-/// Receives accelerometer samples `(timestamp_ms, x, y, z)` from a sensor thread.
-pub type AccelSink = Arc<dyn Fn(i64, f64, f64, f64) + Send + Sync>;
+/// Receives sensor events `(kind, timestamp_ms, values, boot_count)`.
+pub type SensorSink = Arc<dyn Fn(u32, i64, [f32; 3], u64) + Send + Sync>;
 /// Receives GPS fixes `(lat, lon, accuracy_m, timestamp_ms)`.
 pub type GpsSink = Arc<dyn Fn(f64, f64, f64, i64) + Send + Sync>;
 
@@ -17,8 +17,12 @@ pub trait Platform {
     /// Folder where the save file lives.
     fn data_dir(&self) -> PathBuf;
     fn vibrate(&self, ms: u32);
-    fn start_accel(&self, sink: AccelSink) -> Result<(), String>;
-    fn stop_accel(&self);
+    /// Returns the mask of sensors that started (see `lazboring_core::fusion`).
+    fn start_steps(&self, sink: SensorSink) -> Result<u32, String>;
+    fn stop_steps(&self);
+    fn has_location(&self) -> bool;
+    /// Keep counting while the app is minimised or the screen is off.
+    fn keep_alive(&self, on: bool);
     fn start_gps(&self, sink: GpsSink) -> Result<(), String>;
     fn stop_gps(&self);
     fn request_notification_permission(&self);

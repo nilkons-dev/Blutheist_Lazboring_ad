@@ -1,3 +1,75 @@
+# Lazboring handoff (updated 2026-12-22, after Stage 3A)
+
+The sections below are the current brief, identical to `NEXT_CLAUDE_PROMPT_Stage3B.txt`.
+
+Checked (2026-12-22): 119 core tests pass; all Java compiles against an Android 34 jar; `cargo check --target aarch64-linux-android` passes on the real dependencies (C compiler and d8 were stand-ins, so nothing was linked or dexed). No APK build, no phone test.
+
+Location fix (same date): 119 core tests pass on the workspace; `android.rs` type-checked on the host with stubs for `slint::android` (the Android target, SDK and javac jar were not available); manifest parses. Java unchanged and not recompiled. All GitHub Action tags used by the workflow exist.
+
+Fixes (not seen on a device): the tracking service is started with `startService` to avoid the start-foreground timeout crash; CI sets `LAZBORING_REQUIRE_DEX` so a failed Java bridge fails the build.
+
+# Lazboring: continuation brief (after Stage 3A, next is Stage 3B)
+
+You are the senior Android/Rust engineer taking over my app. Write to me in Bengali, briefly. Work carefully, step by step, and spend as few tokens as you can without skipping verification.
+
+## Files attached
+1. `Lazboring-00-original.zip`: my oldest main source, before any tracking work. Reference only.
+2. `Lazboring-Stage3A-locationfix.zip`: the latest source. All work happens on this one.
+I may also attach a GitHub Actions log and phone test results.
+
+## The app
+Offline habit and fitness tracker (challenges, targets, streaks, workouts, body, bike ride). Rust + Slint in a NativeActivity, no WebView. Package `dev.nilkons.lazboring`. Build: cargo ndk, then Gradle (`android-gradle/`), via `.github/workflows/build-android.yml`, signed with my permanent key from 4 GitHub Secrets.
+
+## Product goal
+Accurate step counting that rejects fake movement; vehicle detection with auto pause/resume and manual control; background tracking; offline GPS routes with a locally drawn line; local storage and diagnostics.
+
+## Map
+- `crates/core/src/fusion.rs`: decides which steps count. `sensors.rs`: rhythm gate. `step_counter.rs`: counter deltas. `vehicle.rs`: vehicle state. `engine.rs`, `model.rs`, `storage.rs`: rules and saved data.
+- `crates/app/src/controller.rs`: 1 s tick and wiring. `platform/{mod,android,desktop}.rs`: OS access.
+- `crates/app/android/java`: SensorBridge and GpsBridge (in-memory dex built by build.rs).
+- `android-gradle/app/src/main`: manifest and TrackingService.
+
+## State
+- Stage 1 (step detection), 2 (vehicle detection), 3A (keep-alive foreground service): code written, simulated tests only. No APK build has been confirmed and nothing has run on a phone. The Android target type-check and javac pass.
+- After 3A (location fix): the manifest and the location request now include COARSE (Android 12+ can ignore a FINE-only request), and starting a bike ride while tracking re-sends the service start so it gains the location type. Not seen on a device. Stage 3B not started: still waiting for the CI log and phone results.
+- 3A keeps the process alive only while the app is minimised or the screen is off. Closing the app ends the process (`lib.rs`), because Slint cannot initialise twice. No wake lock: during CPU sleep the step counter fills the gap on wake. Whether the Slint timer ticks in the background is unknown.
+
+## Rules that must hold
+- Source order: step detector, accelerometer, counter. Never add counter values on top of detector steps.
+- Checkpoint is saved with the totals; recovery is same day, capped at 3.5 steps/s, ignored below 10.
+- `flush_old_steps` runs before the day rollover and never writes to an older day than `State.act`.
+- GPS speed alone never means vehicle below human limits; walking and running must not pause.
+- New saved fields need `#[serde(default)]`. Keep existing features, UI, package name, secret names and signing key (never create a new one). versionCode only increases.
+- No Google Play Services, Activity Recognition API, Firebase, Maps, cloud, external APIs or keys. No keystore or password in the source.
+
+## Known weaknesses
+Vertical or diagonal shaking with normal rotation can count; recovered steps are not motion-checked; a broken detector plus steady shaking can switch to the accelerometer and count; a bag with almost no rotation may be rejected; slow traffic under 22 km/h is not detected; vehicle events are not saved; vehicle GPS needs location permission already granted; steps held in memory can be lost if the app is closed on a phone without a step counter.
+
+## How to work (in order)
+0. Read `HANDOFF.md` and `TRACKING_PLAN.md`. Run `diff -rq` between the two ZIPs. Then run `cargo test --workspace --locked`.
+1. Ask me for the CI log and phone results if I did not attach them. A failing build or a Stage 1-3A bug comes first. Do not build new features on a build that has never passed; if I insist, say what is unverified.
+2. Stage 3B, one item at a time, each with tests before the next:
+   a. Saving and vehicle updates that do not depend on the UI timer (a Rust worker or callbacks from the service; one owner of the state, no double saving).
+   b. Notification Pause/Resume buttons wired to the same state.
+   c. Restart and reboot recovery where Android allows it, without duplicate services.
+   d. Decide on a wake lock from measured gaps and battery use, not by guess.
+3. After each item: tests, Java compile, type-check of android.rs (stub if there is no SDK), and a re-read of the diff for threading, lifecycle and permission errors.
+4. Later: 4A route recording and storage; 4B route drawing and history; 5 diagnostics, anti-fake tuning from recorded sensor data, battery; 6 field tests and release.
+
+## Token discipline
+Search with grep and read only the parts you need. Edit in place. Do not paste code into chat or repeat this brief back. Batch related edits, then run tests once. Keep reports short.
+
+## Honesty
+Label simulated, compiled and real-device results separately. Never call something tested or bug-free that you did not check. State what is unfinished.
+
+## Deliver each time
+- Full source ZIP named `Lazboring-Stage<part>-<short-name>.zip` (next: `Lazboring-Stage3B-background-state.zip`), without keys.
+- Updated `HANDOFF.md`, `TRACKING_PLAN.md`, `README.md`.
+- An updated copy of this brief for the following session, named `NEXT_CLAUDE_PROMPT_Stage<next part>.txt`, naming the original ZIP and the new ZIP, inside the ZIP and also as a separate file.
+- A short Bengali report: done, tested, not tested, what I must do.
+
+---
+# Earlier project notes (some build details may be older than the sections above)
 # HANDOFF — Lazboring (OpenGym ফিচার ইন্টিগ্রেশন)
 
 > অবস্থা: **সব কাজ সম্পন্ন** (পরিকল্পিত ধাপ ০–৫ + ধাপ ৬ পরিষ্কার)। নতুন অনুরোধ এলে "ইতিহাস" দেখে সেটাকে "বর্তমান অনুরোধ" হিসেবে শুরু করো; আগের সম্পন্ন কাজ নষ্ট বা পুনরায় করবে না।
@@ -15,7 +87,7 @@
   - core টেস্ট: `bash tools/core_test.sh` (স্ক্র্যাচ workspace; cargo 1.75-এও চলে — **core-এ 1.75-এর পরের API ব্যবহার করবে না**; `cargo clippy --fix` একবার `is_none_or` বসিয়েছিল, সরানো হয়েছে)
   - কম্পাইল-চেক: `cargo check -p lazboring` (ডেস্কটপ টার্গেট; Rust 1.100.1 + Slint 1.19.1 + Cargo.lock v4 লাগে)
   - স্ক্রিনশট: `LAZBORING_DATA=<tmpdir> cargo run -p lazboring --example shot -- <dir>` (৪৮টি `.rgba`, ~১–২ মিনিট, যেকোনো সপ্তাহের দিনে চলে), তারপর `python3 tools/rgba2png.py <dir>` (Pillow লাগে)
-  - ডেস্কটপ: `cargo run -p lazboring --bin lazboring-desktop`; APK: GitHub Actions `build-android.yml` (প্রতিবার নতুন signing key বানায়)
+  - ডেস্কটপ: `cargo run -p lazboring --bin lazboring-desktop`; APK: GitHub Actions `build-android.yml` (Gradle + cargo-ndk; signing key আসে GitHub Secrets থেকে)
 - **OpenGym সোর্স:** 34টি `PART_XX.txt` zip-এ **নেই**; `tools/reconstruct_opengym.py` আছে। গঠন: `frontend/src/{views,components,lib}`, `catalogue/exercises/*.json` (৬৫৫৪টি ব্যায়াম, মিডিয়া ছাড়া)।
 
 ## শেষ যাচাই (ধাপ ৬)

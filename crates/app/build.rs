@@ -10,7 +10,12 @@ fn main() {
     let out = PathBuf::from(env::var("OUT_DIR").unwrap()).join("classes.dex");
     // Always produce the file so `include_bytes!` works on every target.
     let ok = env::var("TARGET").map(|t| t.contains("android")).unwrap_or(false) && build_dex(&out);
+    println!("cargo:rerun-if-env-changed=LAZBORING_REQUIRE_DEX");
     if !ok {
+        // CI sets this so an APK without sensors or GPS can never pass silently.
+        if env::var_os("LAZBORING_REQUIRE_DEX").is_some() && env::var("TARGET").is_ok_and(|t| t.contains("android")) {
+            panic!("Java bridge dex was not built (see the warnings above)");
+        }
         let _ = fs::write(&out, b"");
     }
 }
@@ -35,20 +40,21 @@ fn build_dex(out: &Path) -> bool {
     let work = out.parent().unwrap().join("gps-classes");
     let _ = fs::remove_dir_all(&work);
     fs::create_dir_all(&work).unwrap();
-    let src = "android/java/dev/nilkons/lazboring/GpsBridge.java";
+    let dir = "android/java/dev/nilkons/lazboring";
+    let srcs = [format!("{dir}/GpsBridge.java"), format!("{dir}/SensorBridge.java")];
     let javac = Command::new("javac")
         .args(["-source", "8", "-target", "8", "-encoding", "UTF-8", "-cp"])
-        .arg(&jar).arg("-d").arg(&work).arg(src).output();
+        .arg(&jar).arg("-d").arg(&work).args(&srcs).output();
     match javac {
         Ok(o) if o.status.success() => {}
         Ok(o) => { println!("cargo:warning=javac failed: {}", String::from_utf8_lossy(&o.stderr).replace('\n', " ")); return false }
         Err(e) => { println!("cargo:warning=javac not found: {e}"); return false }
     }
-    let class = work.join("dev/nilkons/lazboring/GpsBridge.class");
+    let classes = work.join("dev/nilkons/lazboring");
     let dexdir = work.join("dex");
     fs::create_dir_all(&dexdir).unwrap();
     let r = Command::new(d8).arg("--lib").arg(&jar).arg("--min-api").arg("26")
-        .arg("--output").arg(&dexdir).arg(&class).output();
+        .arg("--output").arg(&dexdir).args([classes.join("GpsBridge.class"), classes.join("SensorBridge.class")]).output();
     match r {
         Ok(o) if o.status.success() => fs::copy(dexdir.join("classes.dex"), out).is_ok(),
         Ok(o) => { println!("cargo:warning=d8 failed: {}", String::from_utf8_lossy(&o.stderr).replace('\n', " ")); false }

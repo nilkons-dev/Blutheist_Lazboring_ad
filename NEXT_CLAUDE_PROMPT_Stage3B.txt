@@ -1,0 +1,59 @@
+# Lazboring: continuation brief (after Stage 3A, next is Stage 3B)
+
+You are the senior Android/Rust engineer taking over my app. Write to me in Bengali, briefly. Work carefully, step by step, and spend as few tokens as you can without skipping verification.
+
+## Files attached
+1. `Lazboring-00-original.zip`: my oldest main source, before any tracking work. Reference only.
+2. `Lazboring-Stage3A-locationfix.zip`: the latest source. All work happens on this one.
+I may also attach a GitHub Actions log and phone test results.
+
+## The app
+Offline habit and fitness tracker (challenges, targets, streaks, workouts, body, bike ride). Rust + Slint in a NativeActivity, no WebView. Package `dev.nilkons.lazboring`. Build: cargo ndk, then Gradle (`android-gradle/`), via `.github/workflows/build-android.yml`, signed with my permanent key from 4 GitHub Secrets.
+
+## Product goal
+Accurate step counting that rejects fake movement; vehicle detection with auto pause/resume and manual control; background tracking; offline GPS routes with a locally drawn line; local storage and diagnostics.
+
+## Map
+- `crates/core/src/fusion.rs`: decides which steps count. `sensors.rs`: rhythm gate. `step_counter.rs`: counter deltas. `vehicle.rs`: vehicle state. `engine.rs`, `model.rs`, `storage.rs`: rules and saved data.
+- `crates/app/src/controller.rs`: 1 s tick and wiring. `platform/{mod,android,desktop}.rs`: OS access.
+- `crates/app/android/java`: SensorBridge and GpsBridge (in-memory dex built by build.rs).
+- `android-gradle/app/src/main`: manifest and TrackingService.
+
+## State
+- Stage 1 (step detection), 2 (vehicle detection), 3A (keep-alive foreground service): code written, simulated tests only. No APK build has been confirmed and nothing has run on a phone. The Android target type-check and javac pass.
+- After 3A (location fix): the manifest and the location request now include COARSE (Android 12+ can ignore a FINE-only request), and starting a bike ride while tracking re-sends the service start so it gains the location type. Not seen on a device. Stage 3B not started: still waiting for the CI log and phone results.
+- 3A keeps the process alive only while the app is minimised or the screen is off. Closing the app ends the process (`lib.rs`), because Slint cannot initialise twice. No wake lock: during CPU sleep the step counter fills the gap on wake. Whether the Slint timer ticks in the background is unknown.
+
+## Rules that must hold
+- Source order: step detector, accelerometer, counter. Never add counter values on top of detector steps.
+- Checkpoint is saved with the totals; recovery is same day, capped at 3.5 steps/s, ignored below 10.
+- `flush_old_steps` runs before the day rollover and never writes to an older day than `State.act`.
+- GPS speed alone never means vehicle below human limits; walking and running must not pause.
+- New saved fields need `#[serde(default)]`. Keep existing features, UI, package name, secret names and signing key (never create a new one). versionCode only increases.
+- No Google Play Services, Activity Recognition API, Firebase, Maps, cloud, external APIs or keys. No keystore or password in the source.
+
+## Known weaknesses
+Vertical or diagonal shaking with normal rotation can count; recovered steps are not motion-checked; a broken detector plus steady shaking can switch to the accelerometer and count; a bag with almost no rotation may be rejected; slow traffic under 22 km/h is not detected; vehicle events are not saved; vehicle GPS needs location permission already granted; steps held in memory can be lost if the app is closed on a phone without a step counter.
+
+## How to work (in order)
+0. Read `HANDOFF.md` and `TRACKING_PLAN.md`. Run `diff -rq` between the two ZIPs. Then run `cargo test --workspace --locked`.
+1. Ask me for the CI log and phone results if I did not attach them. A failing build or a Stage 1-3A bug comes first. Do not build new features on a build that has never passed; if I insist, say what is unverified.
+2. Stage 3B, one item at a time, each with tests before the next:
+   a. Saving and vehicle updates that do not depend on the UI timer (a Rust worker or callbacks from the service; one owner of the state, no double saving).
+   b. Notification Pause/Resume buttons wired to the same state.
+   c. Restart and reboot recovery where Android allows it, without duplicate services.
+   d. Decide on a wake lock from measured gaps and battery use, not by guess.
+3. After each item: tests, Java compile, type-check of android.rs (stub if there is no SDK), and a re-read of the diff for threading, lifecycle and permission errors.
+4. Later: 4A route recording and storage; 4B route drawing and history; 5 diagnostics, anti-fake tuning from recorded sensor data, battery; 6 field tests and release.
+
+## Token discipline
+Search with grep and read only the parts you need. Edit in place. Do not paste code into chat or repeat this brief back. Batch related edits, then run tests once. Keep reports short.
+
+## Honesty
+Label simulated, compiled and real-device results separately. Never call something tested or bug-free that you did not check. State what is unfinished.
+
+## Deliver each time
+- Full source ZIP named `Lazboring-Stage<part>-<short-name>.zip` (next: `Lazboring-Stage3B-background-state.zip`), without keys.
+- Updated `HANDOFF.md`, `TRACKING_PLAN.md`, `README.md`.
+- An updated copy of this brief for the following session, named `NEXT_CLAUDE_PROMPT_Stage<next part>.txt`, naming the original ZIP and the new ZIP, inside the ZIP and also as a separate file.
+- A short Bengali report: done, tested, not tested, what I must do.

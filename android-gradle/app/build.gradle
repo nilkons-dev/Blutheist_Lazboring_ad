@@ -1,0 +1,46 @@
+plugins { id "com.android.application" }
+
+// Signing comes only from the environment. Without it the APK stays unsigned.
+def keystore = System.getenv("LAZBORING_KEYSTORE_FILE")
+
+android {
+    namespace "dev.nilkons.lazboring"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "dev.nilkons.lazboring"
+        minSdk 26
+        targetSdk 34
+        // cargo-apk used 16842752 for 1.0.0; this must only ever go up.
+        versionCode 16842753
+        versionName "1.0.0"
+    }
+    signingConfigs {
+        if (keystore) {
+            release {
+                storeFile file(keystore)
+                storePassword System.getenv("LAZBORING_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("LAZBORING_KEY_ALIAS")
+                keyPassword System.getenv("LAZBORING_KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (keystore) signingConfig signingConfigs.release
+        }
+    }
+    sourceSets {
+        main { res.srcDirs = ["../../crates/app/android/res"] }
+    }
+}
+
+// Fail loudly instead of shipping an APK without the Rust library.
+tasks.named("preBuild") {
+    doFirst {
+        if (!file("src/main/jniLibs/arm64-v8a/liblazboring.so").exists()) {
+            throw new GradleException("Run cargo ndk first (see README).")
+        }
+    }
+}

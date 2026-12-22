@@ -61,6 +61,8 @@ pub struct Activity {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct State {
+    /// Present only while step counting is on; used to recover after a restart.
+    pub step_checkpoint: Option<crate::fusion::Checkpoint>,
     /// Challenge length in days; 0 means lifetime.
     pub plan: u32,
     pub strict: bool,
@@ -107,6 +109,7 @@ impl Default for State {
             log: (0..65).map(|i| (78.0 + crate::engine::rnd(i) * 22.0).round() as u32).collect(),
             rem: true,
             hap: true,
+            step_checkpoint: None,
             sync: true,
             acc: 0,
             rules: vec![

@@ -16,3 +16,6 @@ pub mod workout;
 pub use clock::{Date, Now};
 pub use engine::{DayOutcome, Engine, Period};
 pub use model::State;
+pub mod step_counter;
+pub mod fusion;
+pub mod vehicle;

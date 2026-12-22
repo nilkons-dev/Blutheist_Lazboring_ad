@@ -11,9 +11,7 @@ pub struct StepDetector {
     filtered: f64,
     armed: bool,
     last_step_ms: i64,
-    candidates: Vec<i64>,
-    counting: bool,
-    last_peak_ms: i64,
+    rhythm: Rhythm,
     /// Set while a bike ride is active; steps are ignored then.
     pub riding: bool,
 }
@@ -25,9 +23,7 @@ impl Default for StepDetector {
             filtered: 0.0,
             armed: false,
             last_step_ms: 0,
-            candidates: Vec::new(),
-            counting: false,
-            last_peak_ms: 0,
+            rhythm: Rhythm::default(),
             riding: false,
         }
     }
@@ -50,7 +46,7 @@ impl StepDetector {
         self.gravity = self.gravity * 0.98 + m * 0.02;
         self.filtered = self.filtered * 0.6 + (m - self.gravity) * 0.4;
         let mut steps = 0;
-        if self.filtered > 1.1 && !self.armed && t_ms - self.last_step_ms > 300 {
+        if self.filtered > 1.1 && !self.armed && t_ms - self.last_step_ms > 250 {
             self.armed = true;
             self.last_step_ms = t_ms;
             steps = self.peak(t_ms);
@@ -62,27 +58,54 @@ impl StepDetector {
     }
 
     fn peak(&mut self, t: i64) -> u32 {
-        if self.riding {
-            return 0;
-        }
-        if self.counting && t - self.last_peak_ms > 2000 {
+        if self.riding { 0 } else { self.rhythm.step(t) }
+    }
+}
+
+/// Accepts step events only while they are evenly spaced.
+#[derive(Debug, Clone, Default)]
+pub struct Rhythm {
+    candidates: Vec<i64>,
+    counting: bool,
+    last_ms: i64,
+    pace_ms: i64,
+}
+
+impl Rhythm {
+    pub fn step(&mut self, t: i64) -> u32 {
+        let gap = t - self.last_ms;
+        self.last_ms = t;
+        // A long pause ends the walk; so does a sudden break in rhythm.
+        if gap > 2000 || (self.counting && !fits(gap, self.pace_ms)) {
             self.counting = false;
             self.candidates.clear();
         }
-        self.last_peak_ms = t;
         if self.counting {
+            self.pace_ms = (self.pace_ms * 3 + gap) / 4;
             return 1;
         }
-        self.candidates.retain(|&c| t - c < 4000);
         self.candidates.push(t);
-        if self.candidates.len() >= 5 {
-            self.counting = true;
-            let n = self.candidates.len() as u32;
-            self.candidates.clear();
-            return n;
+        if self.candidates.len() < WARMUP {
+            return 0;
         }
+        let pace = (t - self.candidates[0]) / (WARMUP as i64 - 1);
+        if self.candidates.windows(2).all(|w| fits(w[1] - w[0], pace)) {
+            self.counting = true;
+            self.pace_ms = pace;
+            self.candidates.clear();
+            return WARMUP as u32;
+        }
+        self.candidates.remove(0);
         0
     }
+}
+
+/// Peaks needed, evenly spaced, before anything is counted.
+const WARMUP: usize = 6;
+
+/// Is this interval a plausible step (walk to sprint) close to the current pace?
+fn fits(gap: i64, pace: i64) -> bool {
+    (250..=1200).contains(&gap) && (gap - pace).abs() * 100 <= pace * 30
 }
 
 /// Great-circle distance in metres.
@@ -178,6 +201,29 @@ mod tests {
             n += d.feed(2200 + i * 20, 0.0, 0.0, 9.8);
         }
         assert_eq!(n, 0);
+    }
+
+    fn jolts(gaps: &[i64]) -> u32 {
+        let mut d = StepDetector::new();
+        let (mut t, mut n) = (0, 0);
+        for gap in gaps.iter().cycle().take(40) {
+            for i in 0..gap / 20 {
+                let z = if i < 5 { 14.0 } else { 9.8 };
+                n += d.feed(t, 0.0, 0.0, z);
+                t += 20;
+            }
+        }
+        n
+    }
+
+    #[test]
+    fn irregular_jolts_are_rejected() {
+        assert_eq!(jolts(&[300, 900, 420, 1100, 340]), 0);
+    }
+
+    #[test]
+    fn steady_running_is_counted() {
+        assert!(jolts(&[340]) >= 35);
     }
 
     #[test]

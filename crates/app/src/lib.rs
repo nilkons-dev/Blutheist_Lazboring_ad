@@ -18,4 +18,7 @@ fn android_main(app: slint::android::AndroidApp) {
     slint::android::init(app.clone()).expect("failed to init the Android backend");
     platform::android::init(app);
     run();
+    // A second launch in the same process cannot initialise Slint again, and the
+    // foreground service could keep this one alive. End it with the window.
+    std::process::exit(0);
 }

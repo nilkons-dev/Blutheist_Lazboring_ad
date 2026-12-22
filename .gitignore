@@ -3,3 +3,7 @@
 *.apk
 *.rgba
 Cargo.lock.bak
+android-gradle/app/src/main/jniLibs/
+android-gradle/**/build/
+android-gradle/.gradle/
+*.jks

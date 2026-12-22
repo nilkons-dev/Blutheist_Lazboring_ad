@@ -3,27 +3,26 @@
 //!
 //! NOTE: this file only compiles for `target_os = "android"` (built in CI).
 
-use super::{AccelSink, GpsSink, Platform};
+use super::{SensorSink, GpsSink, Platform};
 use jni::{
     objects::{GlobalRef, JClass, JObject, JString, JValue},
-    sys::{jdouble, jlong},
+    sys::{jdouble, jfloat, jint, jlong},
     JNIEnv, JavaVM, NativeMethod,
 };
 use slint::android::android_activity::AndroidApp;
 use std::{
-    ffi::{c_void, CString},
+    ffi::c_void,
     path::PathBuf,
-    ptr,
     sync::{
         atomic::{AtomicBool, Ordering},
         Mutex, OnceLock,
     },
-    thread::JoinHandle,
 };
 
 static APP: OnceLock<AndroidApp> = OnceLock::new();
-static ACCEL_STOP: AtomicBool = AtomicBool::new(true);
-static ACCEL_THREAD: Mutex<Option<JoinHandle<()>>> = Mutex::new(None);
+static STEP_SINK: Mutex<Option<SensorSink>> = Mutex::new(None);
+static STEP_OBJ: Mutex<Option<GlobalRef>> = Mutex::new(None);
+static ASKED_ACTIVITY: AtomicBool = AtomicBool::new(false);
 static GPS_SINK: Mutex<Option<GpsSink>> = Mutex::new(None);
 static GPS_OBJ: Mutex<Option<GlobalRef>> = Mutex::new(None);
 static GPS_READY: AtomicBool = AtomicBool::new(false);
@@ -58,11 +57,13 @@ fn sdk_int(env: &mut JNIEnv) -> i32 {
     env.get_static_field("android/os/Build$VERSION", "SDK_INT", "I").and_then(|v| v.i()).unwrap_or(0)
 }
 
-fn request_permission(permission: &str) {
+fn request_permissions(permissions: &[&str]) {
     with_env(|env, activity| {
-        let arr = env.new_object_array(1, "java/lang/String", JObject::null())?;
-        let p = env.new_string(permission)?;
-        env.set_object_array_element(&arr, 0, p)?;
+        let arr = env.new_object_array(permissions.len() as jint, "java/lang/String", JObject::null())?;
+        for (i, permission) in permissions.iter().enumerate() {
+            let p = env.new_string(permission)?;
+            env.set_object_array_element(&arr, i as jint, p)?;
+        }
         env.call_method(activity, "requestPermissions", "([Ljava/lang/String;I)V", &[JValue::Object(&arr), JValue::Int(77)])?;
         Ok(())
     });
@@ -130,26 +131,71 @@ impl Platform for AndroidPlatform {
         });
     }
 
-    fn start_accel(&self, sink: AccelSink) -> Result<(), String> {
-        self.stop_accel();
-        ACCEL_STOP.store(false, Ordering::SeqCst);
-        let handle = std::thread::spawn(move || accel_loop(sink));
-        *ACCEL_THREAD.lock().unwrap() = Some(handle);
-        Ok(())
+    fn start_steps(&self, sink: SensorSink) -> Result<u32, String> {
+        const ACTIVITY: &str = "android.permission.ACTIVITY_RECOGNITION";
+        let needed = with_env(|env, _| Ok(sdk_int(env) >= 29)).unwrap_or(false);
+        let hardware = !needed || has_permission(ACTIVITY);
+        // Ask once; if refused, the next tap counts with the accelerometer.
+        if !hardware && !ASKED_ACTIVITY.swap(true, Ordering::SeqCst) {
+            request_permissions(&[ACTIVITY]);
+            return Err("Allow physical activity, then tap again".into());
+        }
+        *STEP_SINK.lock().unwrap() = Some(sink);
+        let mask = with_env(|env, activity| {
+            if STEP_OBJ.lock().unwrap().is_none() {
+                let native = NativeMethod { name: "onSensor".into(), sig: "(IJFFFI)V".into(), fn_ptr: on_sensor as *mut c_void };
+                let obj = load_bridge(env, activity, "dev.nilkons.lazboring.SensorBridge", native)?;
+                *STEP_OBJ.lock().unwrap() = Some(obj);
+            }
+            let obj = STEP_OBJ.lock().unwrap().clone();
+            match obj {
+                Some(o) => env.call_method(o.as_obj(), "start", "(Landroid/content/Context;Z)I", &[JValue::Object(activity), JValue::Bool(hardware as u8)])?.i(),
+                None => Ok(0),
+            }
+        })
+        .unwrap_or(0);
+        if mask == 0 { Err("No step sensor is available".into()) } else { Ok(mask as u32) }
     }
 
-    fn stop_accel(&self) {
-        ACCEL_STOP.store(true, Ordering::SeqCst);
-        if let Some(h) = ACCEL_THREAD.lock().unwrap().take() {
-            let _ = h.join();
+    fn stop_steps(&self) {
+        let obj = STEP_OBJ.lock().unwrap().clone();
+        if let Some(obj) = obj {
+            with_env(|env, _| env.call_method(obj.as_obj(), "stop", "()V", &[]).map(|_| ()));
         }
+        *STEP_SINK.lock().unwrap() = None;
+    }
+
+    fn has_location(&self) -> bool {
+        has_permission("android.permission.ACCESS_FINE_LOCATION")
+    }
+
+    fn keep_alive(&self, on: bool) {
+        with_env(|env, activity| {
+            // Android 14 rejects a "health" service without this permission.
+            if on && sdk_int(env) >= 29 && !has_permission("android.permission.ACTIVITY_RECOGNITION") {
+                return Ok(());
+            }
+            let intent = env.new_object("android/content/Intent", "()V", &[])?;
+            let class = env.new_string(format!("{PACKAGE}.TrackingService"))?;
+            env.call_method(&intent, "setClassName", "(Landroid/content/Context;Ljava/lang/String;)Landroid/content/Intent;", &[JValue::Object(activity), JValue::Object(&class)])?;
+            // Not startForegroundService: that one crashes the app if the service is
+            // refused or stopped before startForeground(). We only start while visible.
+            let (method, sig) = if on {
+                ("startService", "(Landroid/content/Intent;)Landroid/content/ComponentName;")
+            } else {
+                ("stopService", "(Landroid/content/Intent;)Z")
+            };
+            env.call_method(activity, method, sig, &[JValue::Object(&intent)])?;
+            Ok(())
+        });
     }
 
     fn start_gps(&self, sink: GpsSink) -> Result<(), String> {
         const FINE: &str = "android.permission.ACCESS_FINE_LOCATION";
         if !has_permission(FINE) {
-            request_permission(FINE);
-            return Err("Allow location, then tap Start bike ride again".into());
+            // Android 12+ ignores a request for precise location without the approximate one.
+            request_permissions(&[FINE, "android.permission.ACCESS_COARSE_LOCATION"]);
+            return Err("Allow precise location, then tap Start bike ride again".into());
         }
         if DEX.is_empty() {
             return Err("GPS bridge was not built into this APK".into());
@@ -182,7 +228,7 @@ impl Platform for AndroidPlatform {
     fn request_notification_permission(&self) {
         let needs = with_env(|env, _| Ok(sdk_int(env) >= 33)).unwrap_or(false);
         if needs && !has_permission("android.permission.POST_NOTIFICATIONS") {
-            request_permission("android.permission.POST_NOTIFICATIONS");
+            request_permissions(&["android.permission.POST_NOTIFICATIONS"]);
         }
     }
 
@@ -264,7 +310,7 @@ impl Platform for AndroidPlatform {
 
 // ---------------------------------------------------------------- GPS bridge
 
-fn load_gps_class(env: &mut JNIEnv, activity: &JObject) -> jni::errors::Result<()> {
+fn load_bridge(env: &mut JNIEnv, activity: &JObject, name: &str, native: NativeMethod) -> jni::errors::Result<GlobalRef> {
     // Load the embedded dex with InMemoryDexClassLoader (API 26+).
     let buf = unsafe { env.new_direct_byte_buffer(DEX.as_ptr() as *mut u8, DEX.len())? };
     let parent = env.call_method(activity, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])?.l()?;
@@ -273,21 +319,20 @@ fn load_gps_class(env: &mut JNIEnv, activity: &JObject) -> jni::errors::Result<(
         "(Ljava/nio/ByteBuffer;Ljava/lang/ClassLoader;)V",
         &[JValue::Object(&buf), JValue::Object(&parent)],
     )?;
-    let name = env.new_string("dev.nilkons.lazboring.GpsBridge")?;
+    let name = env.new_string(name)?;
     let class_obj = env
         .call_method(&loader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;", &[JValue::Object(&name)])?
         .l()?;
     let class = JClass::from(class_obj);
-    env.register_native_methods(
-        &class,
-        &[NativeMethod {
-            name: "onFix".into(),
-            sig: "(DDDJ)V".into(),
-            fn_ptr: on_fix as *mut c_void,
-        }],
-    )?;
+    env.register_native_methods(&class, &[native])?;
     let obj = env.new_object(&class, "()V", &[])?;
-    *GPS_OBJ.lock().unwrap() = Some(env.new_global_ref(obj)?);
+    env.new_global_ref(obj)
+}
+
+fn load_gps_class(env: &mut JNIEnv, activity: &JObject) -> jni::errors::Result<()> {
+    let native = NativeMethod { name: "onFix".into(), sig: "(DDDJ)V".into(), fn_ptr: on_fix as *mut c_void };
+    let obj = load_bridge(env, activity, "dev.nilkons.lazboring.GpsBridge", native)?;
+    *GPS_OBJ.lock().unwrap() = Some(obj);
     GPS_READY.store(true, Ordering::SeqCst);
     Ok(())
 }
@@ -298,46 +343,11 @@ extern "system" fn on_fix(_env: JNIEnv, _class: JClass, lat: jdouble, lon: jdoub
     }
 }
 
-// ------------------------------------------------------------ accelerometer
+// ---------------------------------------------------------------- step sensors
 
-fn accel_loop(sink: AccelSink) {
-    use ndk_sys::*;
-    unsafe {
-        let looper = ALooper_prepare(ALOOPER_PREPARE_ALLOW_NON_CALLBACKS as i32);
-        let pkg = CString::new(PACKAGE).unwrap();
-        let mgr = ASensorManager_getInstanceForPackage(pkg.as_ptr());
-        if mgr.is_null() {
-            return;
-        }
-        let sensor = ASensorManager_getDefaultSensor(mgr, ASENSOR_TYPE_ACCELEROMETER as i32);
-        if sensor.is_null() {
-            return;
-        }
-        const IDENT: i32 = 7;
-        let queue = ASensorManager_createEventQueue(mgr, looper, IDENT, None, ptr::null_mut());
-        if queue.is_null() {
-            return;
-        }
-        ASensorEventQueue_enableSensor(queue, sensor);
-        ASensorEventQueue_setEventRate(queue, sensor, 20_000); // 50 Hz
-        let mut events: [ASensorEvent; 16] = std::mem::zeroed();
-        while !ACCEL_STOP.load(Ordering::SeqCst) {
-            let id = ALooper_pollOnce(100, ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
-            if id != IDENT {
-                continue;
-            }
-            loop {
-                let n = ASensorEventQueue_getEvents(queue, events.as_mut_ptr(), events.len());
-                if n <= 0 {
-                    break;
-                }
-                for ev in &events[..n as usize] {
-                    let d = ev.__bindgen_anon_1.__bindgen_anon_1.data;
-                    sink(ev.timestamp / 1_000_000, d[0] as f64, d[1] as f64, d[2] as f64);
-                }
-            }
-        }
-        ASensorEventQueue_disableSensor(queue, sensor);
-        ASensorManager_destroyEventQueue(mgr, queue);
+extern "system" fn on_sensor(_env: JNIEnv, _class: JClass, kind: jint, t_ns: jlong, x: jfloat, y: jfloat, z: jfloat, boot: jint) {
+    let sink = STEP_SINK.lock().unwrap().clone();
+    if let Some(sink) = sink {
+        sink(kind as u32, t_ns / 1_000_000, [x, y, z], boot as u64);
     }
 }
