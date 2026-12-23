@@ -1095,19 +1095,27 @@ impl Ctrl {
                 self.toast(&e);
             }
         }
+        // Counting can start from the timer, which redraws only when steps arrive.
+        self.refresh_steps();
     }
 
     fn diagnostics_text(&self) -> String {
+        // One lock each, taken once: locking a mutex twice in one statement never returns.
+        let (pace, dropped) = {
+            let mut walk = self.shared.walk.lock().unwrap();
+            (walk.pace(millis()).unwrap_or_else(|| "no fresh GPS".into()), walk.dropped)
+        };
+        let device = self.plat.device_report();
         let fusion = self.shared.fusion.lock().unwrap();
         let state = if self.tracking { "on" } else { "off" };
         let pause = if fusion.checkpoint.paused { "you" } else if fusion.held { "vehicle" } else if fusion.riding { "bike ride" } else { "none" };
         let error = if self.step_error.is_empty() { "none" } else { &self.step_error };
         format!(
             "{}Counting: {state}, paused by: {pause}\nLast error: {error}\nGPS walk check: {}, pace: {}, steps dropped by it: {}\nLongest timer gap while counting: {} s\n{}",
-            self.plat.device_report(),
+            device,
             if self.vehicle_gps { "on" } else { "off" },
-            self.shared.walk.lock().unwrap().pace(millis()).unwrap_or_else(|| "no fresh GPS".into()),
-            self.shared.walk.lock().unwrap().dropped,
+            pace,
+            dropped,
             self.longest_gap / 1000,
             fusion.report(millis())
         )

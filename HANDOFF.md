@@ -1,4 +1,15 @@
-# Lazboring handoff (updated 2026-12-22, after Stage 3A)
+# Lazboring handoff (updated 2026-12-23, app freeze fix)
+
+## App freeze fix (2026-12-23)
+Phone report: "Lazboring isn't responding" after allowing permissions and starting counting.
+Cause (reproduced on desktop): `diagnostics_text` locked the GPS walk mutex twice in one `format!`, so the screen
+thread waited on itself. It runs by itself 5 timer ticks after launch. Fixed; the Java sensor report is also read
+before taking the fusion lock. The screen now redraws as soon as counting starts. versionCode 16842757.
+Verified: `cargo test -p lazboring --test freeze` (new; froze before the fix, passes after; not part of CI),
+137 core tests, desktop `cargo check`. Not verified: APK build of this change, phone. Java and `android.rs` unchanged.
+Lesson: `cargo check` cannot find this; run the freeze test after any controller change.
+
+Latest source: `Lazboring-Stage3B-freezefix.zip`. Next: phone check, see `NEXT_CLAUDE_PROMPT.txt`. Older notes follow.
 
 Test build (2026-12-22): the first CI run stopped because the signing secrets were missing (core tests passed). Without secrets CI now builds `Lazboring-TEST.apk` (package suffix `.test`, temporary key, not for release). The permanent key is still required for release and was not found on the user's phone. The Android build itself has not yet run in CI.
 

@@ -116,3 +116,7 @@ Hardware step counter first; step detector or accelerometer only when it is miss
 Profile > Sensor diagnostics shows device, sensors, permissions, event counts and the algorithm in use; export or share it.
 
 With precise location, the GPS walk check counts outdoor steps only while the phone changes place.
+
+## Freeze regression test
+
+`cargo test -p lazboring --locked --test freeze` drives the app headless and fails if the screen thread stops responding.
