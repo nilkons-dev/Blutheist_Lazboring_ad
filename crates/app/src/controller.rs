@@ -51,6 +51,7 @@ fn millis() -> i64 {
 #[derive(Default)]
 struct Shared {
     fusion: Mutex<Fusion>,
+    walk: Mutex<lazboring_core::walk::WalkCheck>,
     resumed: std::sync::atomic::AtomicBool,
     ride: Mutex<RideTracker>,
     vehicle: Mutex<Vehicle>,
@@ -387,6 +388,11 @@ impl Ctrl {
         if moved {
             self.eng.s.step_checkpoint = checkpoint;
         }
+        let steps = if self.tracking && !self.riding && self.eng.s.gps_walk {
+            self.shared.walk.lock().unwrap().filter(millis(), steps)
+        } else {
+            steps
+        };
         let micro = self.shared.micro_km.swap(0, Relaxed);
         if steps > 0 || micro > 0 || moved {
             let today = now.date;
@@ -405,7 +411,12 @@ impl Ctrl {
             self.save();
             self.refresh_steps();
         }
-        let info = if self.tracking { self.shared.fusion.lock().unwrap().diagnostics() } else { String::new() };
+        let info = if self.tracking {
+            let pace = self.shared.walk.lock().unwrap().pace(millis()).map_or(String::new(), |p| format!("Pace: {p}. "));
+            format!("{pace}{}", self.shared.fusion.lock().unwrap().diagnostics())
+        } else {
+            String::new()
+        };
         self.with_ui(|ui| ui.global::<AppState>().set_sensor_info(ss(&info)));
         let left = now.countdown_to_midnight();
         self.with_ui(|ui| ui.global::<AppState>().set_warn_countdown(ss(&left)));
@@ -671,6 +682,7 @@ impl Ctrl {
             // activity
             "track-toggle" => self.toggle_tracking(),
             "diag-refresh" => self.refresh_diagnostics(),
+            "gps-walk" => self.toggle_gps_walk(),
             "diag-save" => {
                 let text = self.diagnostics_text();
                 let msg = if self.plat.save_report(&text) { "Saved sensor_diagnostics.txt to Downloads" } else { "Could not save the file: use Share" };
@@ -894,11 +906,13 @@ impl Ctrl {
             self.plat.notify("Lazboring", msg);
             self.toast(msg);
         }
+        let gps = gps || self.eng.s.gps_walk;
         // Never prompts: without location permission detection stays off.
         if gps && !self.vehicle_gps && self.plat.has_location() {
             let sh = self.shared.clone();
             let sink: platform::GpsSink = Arc::new(move |lat, lon, acc, _| {
                 sh.vehicle.lock().unwrap().on_fix(lat, lon, acc, millis());
+                sh.walk.lock().unwrap().on_fix(lat, lon, acc, millis());
             });
             self.vehicle_gps = self.plat.start_gps(sink).is_ok();
         } else if !gps && self.vehicle_gps {
@@ -1000,14 +1014,38 @@ impl Ctrl {
         }
     }
 
+    fn toggle_gps_walk(&mut self) {
+        let on = !self.eng.s.gps_walk;
+        if on && !self.plat.has_location() {
+            // Starting GPS asks for the permission.
+            let _ = self.plat.start_gps(Arc::new(|_, _, _, _| {}));
+            self.toast("Allow precise location, then tap again");
+            return;
+        }
+        self.eng.s.gps_walk = on;
+        self.save();
+        *self.shared.walk.lock().unwrap() = Default::default();
+        if self.tracking && !self.riding {
+            // Restart so that the fixes reach both users, and the service gains the location type.
+            self.stop_vehicle_gps();
+            if on {
+                self.plat.keep_alive(true);
+            }
+        }
+        self.refresh_steps();
+        self.toast(if on { "GPS walk check on" } else { "GPS walk check off" });
+    }
+
     fn diagnostics_text(&self) -> String {
         let fusion = self.shared.fusion.lock().unwrap();
         let state = if self.tracking { "on" } else { "off" };
         let pause = if fusion.held { "vehicle" } else if fusion.riding { "bike ride" } else { "none" };
         let error = if self.step_error.is_empty() { "none" } else { &self.step_error };
         format!(
-            "{}Counting: {state}, paused by: {pause}\nLast error: {error}\n{}",
+            "{}Counting: {state}, paused by: {pause}\nLast error: {error}\nGPS walk check: {}, pace: {}\n{}",
             self.plat.device_report(),
+            if self.eng.s.gps_walk { "on" } else { "off" },
+            self.shared.walk.lock().unwrap().pace(millis()).unwrap_or_else(|| "no fresh GPS".into()),
             fusion.report(millis())
         )
     }
@@ -1176,12 +1214,14 @@ impl Ctrl {
         let left = if to_go == 0 { "Goal reached 🎉".to_string() } else { format!("{} to go", thousands(to_go as i64)) };
         let prog = (a.steps as f32 / goal as f32).min(1.0);
         let (tracking, riding) = (self.tracking, self.riding);
+        let gps_walk = e.s.gps_walk;
         self.with_ui(|ui| {
             let st = ui.global::<AppState>();
             st.set_steps_text(ss(&steps));
             st.set_steps_goal(ss(&goal_s));
             st.set_steps_progress(prog);
             st.set_tracking(tracking);
+            st.set_gps_walk(gps_walk);
             st.set_riding(riding);
             st.set_walk_km(ss(&walk));
             st.set_bike_km(ss(&bike));

@@ -112,3 +112,5 @@ Hardware step counter first; step detector or accelerometer only when it is miss
 
 ## Sensor diagnostics
 Profile > Sensor diagnostics shows device, sensors, permissions, event counts and the algorithm in use; export or share it.
+
+Optional GPS walk check (Home) counts outdoor steps only while the phone changes place.

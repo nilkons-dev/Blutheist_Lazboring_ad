@@ -189,6 +189,33 @@ impl Fusion {
         self.seen_at[(kind.trailing_zeros() as usize).min(3)] = wall_ms;
     }
 
+    /// Clear hand-shaking in the two seconds up to `at`; `None` without data.
+    /// Only strong signs, so that gentle walking is never thrown away.
+    fn shaking(&self, at: i64) -> Option<bool> {
+        let inside = |t: i64| t <= at && at - t <= WINDOW_MS;
+        let a: Vec<(i64, f64)> = self.accel.iter().copied().filter(|a| inside(a.0)).collect();
+        if a.len() < 10 {
+            return None;
+        }
+        let n = a.len() as f64;
+        let mean = a.iter().map(|a| a.1).sum::<f64>() / n;
+        let std = (a.iter().map(|a| (a.1 - mean).powi(2)).sum::<f64>() / n).sqrt();
+        let lifts = a.iter().filter(|a| a.1 < self.gravity() - 0.5).count() as f64 / n;
+        let turns: Vec<f64> = self.gyro.iter().filter(|g| inside(g.0)).map(|g| g.1 * g.1).collect();
+        let spin = (turns.iter().sum::<f64>() / turns.len().max(1) as f64).sqrt();
+        let crossings = a.windows(2)
+            .filter(|w| (w[0].1 - mean) * (w[1].1 - mean) < 0.0 && (w[0].1 - w[1].1).abs() > 0.3)
+            .count() as f64;
+        let hz = crossings / 2.0 / ((a[a.len() - 1].0 - a[0].0).max(1) as f64 / 1000.0);
+        Some(spin > 7.0 || (std > 0.7 && lifts < 0.08) || (std > 2.0 && hz > 4.5))
+    }
+
+    /// Was the phone being shaken for most of the last few seconds?
+    fn mostly_shaking(&self, t: i64) -> bool {
+        let seen: Vec<bool> = (0..4).filter_map(|i| self.shaking(t - i * WINDOW_MS)).collect();
+        seen.iter().filter(|s| **s).count() * 2 > seen.len()
+    }
+
     /// 0..=1: how much the two seconds up to `at` look like walking or running.
     pub fn confidence(&self, at: i64) -> f64 {
         let inside = |t: i64| t <= at && at - t <= WINDOW_MS;
@@ -293,7 +320,9 @@ impl Fusion {
                 }
                 if self.recovered {
                     // Live readings count in full; a long gap across midnight does not.
-                    if same_day || since <= 60_000 {
+                    if self.mostly_shaking(t_ms) {
+                        self.rejected += fresh as u32;
+                    } else if same_day || since <= 60_000 {
                         self.add(fresh as u32);
                     }
                 } else if same_day {
@@ -573,6 +602,31 @@ mod tests {
             f.feed(ACCEL, t, [0.0, 0.0, z as f32], 1);
         }
         assert!(f.pending >= 55, "biased {}", f.pending);
+    }
+
+    /// Ten seconds of motion with the hardware counter rising twice a second.
+    fn counted_with(amp: f64, hz: f64, spin: f32, sideways: bool) -> u32 {
+        let mut f = new(ALL | COUNTER);
+        count(&mut f, 1, 100.0, 1);
+        for t in (20..=10_000).step_by(20) {
+            let a = amp * (t as f64 / 1000.0 * hz * TAU).sin();
+            let v = if sideways { [a as f32, 0.0, 9.8] } else { [0.0, 0.0, (9.8 + a) as f32] };
+            f.feed(ACCEL, t, v, 1);
+            f.feed(GYRO, t, [spin, 0.0, 0.0], 1);
+            if t % 500 == 0 {
+                count(&mut f, t + 1, 100.0 + (t / 500) as f32, 1);
+            }
+        }
+        f.pending
+    }
+
+    #[test]
+    fn counter_ignores_clear_shaking_but_not_walking() {
+        assert!(counted_with(8.0, 3.0, 9.0, false) <= 2);
+        assert!(counted_with(8.0, 1.5, 2.0, true) <= 4);
+        assert_eq!(counted_with(0.8, 1.5, 0.8, false), 20);
+        assert_eq!(counted_with(2.5, 1.8, 2.0, false), 20);
+        assert_eq!(counted_with(9.0, 2.8, 5.0, false), 20);
     }
 
     #[test]

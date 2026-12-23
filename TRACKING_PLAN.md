@@ -32,3 +32,12 @@ Verified: 125 core tests (simulated), desktop cargo check, android.rs type-check
 slint::android, javac against android-34. Not verified: APK build, anything on a phone, accuracy.
 Not done: saved calibration, Stage 3B. Latest source: `Lazboring-Stage3A-adaptive.zip`.
 Next: get sensor_diagnostics.txt after a counted 100-step walk and tune from it.
+
+## Shake rejection and GPS walk check (2026-12-23)
+Phone result: counting works, but hand shaking also counted.
+Added: counter readings are dropped when the last few seconds look like clear shaking; optional "GPS walk check"
+(Home, off by default): with a fresh accurate fix, steps are held until 12 m+ of movement and dropped after 45 s,
+with a pace label. Indoors / poor GPS passes steps through, so indoor shaking that looks like walking can still
+count. Backlog after a stalled timer (screen off) is not judged. Held steps are lost if the app is closed.
+Verified: 129 simulated core tests, desktop cargo check. Not verified: APK build, phone behaviour.
+Latest source: `Lazboring-Stage3A-walkcheck.zip`. Then Stage 3B.

@@ -19,3 +19,4 @@ pub use model::State;
 pub mod step_counter;
 pub mod fusion;
 pub mod vehicle;
+pub mod walk;
