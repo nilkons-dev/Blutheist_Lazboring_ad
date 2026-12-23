@@ -106,3 +106,6 @@ Use the existing `lazboring-release.keystore`; never make a new one. Back it up 
 private places, never in Git. Add the four secrets under Settings -> Secrets and variables -> Actions.
 `LAZBORING_KEYSTORE_BASE64` is the output of `base64 -w0 lazboring-release.keystore`.
 Check the APK's certificate SHA-256 in the workflow log starts with `345369E8`.
+
+## Step source
+Hardware step counter first; step detector or accelerometer only when it is missing or silent.

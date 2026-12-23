@@ -4,7 +4,7 @@ You are the senior Android/Rust engineer taking over my app. Write to me in Beng
 
 ## Files attached
 1. `Lazboring-00-original.zip`: my oldest main source, before any tracking work. Reference only.
-2. `Lazboring-Stage3A-buildfix.zip`: the latest source. All work happens on this one.
+2. `Lazboring-Stage3A-stepfix.zip`: the latest source. All work happens on this one.
 I may also attach a GitHub Actions log and phone test results.
 
 ## The app
@@ -25,7 +25,7 @@ Accurate step counting that rejects fake movement; vehicle detection with auto p
 - 3A keeps the process alive only while the app is minimised or the screen is off. Closing the app ends the process (`lib.rs`), because Slint cannot initialise twice. No wake lock: during CPU sleep the step counter fills the gap on wake. Whether the Slint timer ticks in the background is unknown.
 
 ## Rules that must hold
-- Source order: step detector, accelerometer, counter. Never add counter values on top of detector steps.
+- Source order: hardware counter, step detector, accelerometer. Never count the same steps twice.
 - Checkpoint is saved with the totals; recovery is same day, capped at 3.5 steps/s, ignored below 10.
 - `flush_old_steps` runs before the day rollover and never writes to an older day than `State.act`.
 - GPS speed alone never means vehicle below human limits; walking and running must not pause.
@@ -57,3 +57,14 @@ Label simulated, compiled and real-device results separately. Never call somethi
 - Updated `HANDOFF.md`, `TRACKING_PLAN.md`, `README.md`.
 - An updated copy of this brief for the following session, named `NEXT_CLAUDE_PROMPT_Stage<next part>.txt`, naming the original ZIP and the new ZIP, inside the ZIP and also as a separate file.
 - A short Bengali report: done, tested, not tested, what I must do.
+
+
+## Step fix after the first phone test (2026-12-22)
+Phone result: one hour of walking/running/riding showed 0 steps. Cause NOT confirmed (no sensor data).
+Change: the hardware step counter is now the first source (supersedes the old order "detector, accelerometer,
+counter"). Its live readings are added in full and are not motion-gated, so hard shaking may count.
+Detector/accelerometer stand in if 40 of their steps pass with no counter movement; `ahead` prevents double
+counting. Home shows a live sensor line while counting (source and event counts).
+Verified: 121 core tests, desktop `cargo check` of the app. Not verified: Android build, device accuracy.
+Next: get a screenshot of the sensor line after a 100-step walk before Stage 3B.
+Latest source: `Lazboring-Stage3A-stepfix.zip`.

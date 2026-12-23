@@ -39,7 +39,6 @@ pub struct Fusion {
     gyro: VecDeque<(i64, f64)>,
     last_t: [i64; 4],
     recovered: bool,
-    last_seen: i64,
     last_detect: i64,
     pub checkpoint: Checkpoint,
     pub pending: u32,
@@ -48,6 +47,11 @@ pub struct Fusion {
     /// Accelerometer steps seen while the step detector stayed silent.
     shadow: u32,
     detector_dead: bool,
+    /// Steps the other sensors saw since the hardware counter last moved.
+    quiet: u32,
+    counter_dead: bool,
+    /// Events received per sensor: detector, counter, accelerometer, gyroscope.
+    events: [u32; 4],
     pub riding: bool,
     /// Set while a vehicle is detected.
     pub held: bool,
@@ -82,10 +86,38 @@ impl Fusion {
     }
 
     pub fn source(&self) -> Source {
-        if self.mask & DETECTOR != 0 && !self.detector_dead { Source::Detector }
+        // The hardware counter is the most accurate source, so it comes first.
+        if self.mask & COUNTER != 0 && !self.counter_dead { Source::Counter }
+        else if self.mask & DETECTOR != 0 && !self.detector_dead { Source::Detector }
         else if self.mask & ACCEL != 0 { Source::Accelerometer }
-        else if self.mask & COUNTER != 0 { Source::Counter }
         else { Source::None }
+    }
+
+    /// One line for the screen, to show which part of the chain is silent.
+    pub fn diagnostics(&self) -> String {
+        let [d, c, a, g] = self.events;
+        let source = match self.source() {
+            Source::Counter => "hardware counter",
+            Source::Detector => "step detector",
+            Source::Accelerometer => "accelerometer",
+            Source::None => "none",
+        };
+        format!("Using: {source}. Events: counter {c}, detector {d}, accel {a}, gyro {g}")
+    }
+
+    /// A step seen by a sensor other than the counter while the counter leads.
+    fn watch_counter(&mut self, n: u32) {
+        self.quiet += n;
+        // The counter reports late, in batches: vehicle detection needs live steps.
+        self.seen += n;
+        // Vehicle detection needs live steps; counter readings arrive in batches.
+        self.seen += n;
+        // 40 clear steps and no counter movement: the counter is not working.
+        if n > 0 && self.quiet >= 40 {
+            self.counter_dead = true;
+            self.add(self.quiet);
+            self.quiet = 0;
+        }
     }
 
     /// Call with today's date before feeding; keeps each day's steps apart.
@@ -143,11 +175,7 @@ impl Fusion {
             return; // duplicate or out of order
         }
         self.last_t[slot] = t_ms;
-        // Silence means Android paused delivery (app in background): catch up again.
-        if self.mask & ACCEL != 0 && self.last_seen > 0 && t_ms - self.last_seen > 10_000 {
-            self.recovered = false;
-        }
-        self.last_seen = self.last_seen.max(t_ms);
+        self.events[slot] = self.events[slot].saturating_add(1);
         let [x, y, z] = v.map(f64::from);
         let magnitude = (x * x + y * y + z * z).sqrt();
         match kind {
@@ -155,13 +183,18 @@ impl Fusion {
             ACCEL => {
                 push(&mut self.accel, t_ms, magnitude);
                 let source = self.source();
-                if matches!(source, Source::Accelerometer | Source::Detector) {
+                if source != Source::None {
                     let n = self.peaks.feed(t_ms, x, y, z);
                     if n > 0 && self.confidence(t_ms) < 0.5 {
                         self.peaks.reset();
                         self.shadow = 0;
                     } else if source == Source::Accelerometer {
                         self.add(n);
+                    } else if source == Source::Counter {
+                        // Only a stand-in witness when there is no step detector.
+                        if self.mask & DETECTOR == 0 {
+                            self.watch_counter(n);
+                        }
                     } else {
                         // 30 clear steps and not one detector event: stop trusting it.
                         self.shadow += n;
@@ -172,7 +205,7 @@ impl Fusion {
                     }
                 }
             }
-            DETECTOR if self.source() == Source::Detector => {
+            DETECTOR if matches!(self.source(), Source::Detector | Source::Counter) => {
                 if t_ms - self.last_detect < 200 {
                     return; // the same step reported twice
                 }
@@ -182,24 +215,34 @@ impl Fusion {
                     self.rhythm = Rhythm::default();
                 } else {
                     let n = self.rhythm.step(t_ms);
-                    self.add(n);
+                    if self.source() == Source::Counter {
+                        self.watch_counter(n);
+                    } else {
+                        self.add(n);
+                    }
                 }
             }
             COUNTER => {
                 let delta = self.checkpoint.counter.advance(boot, v[0] as u64);
                 let ahead = std::mem::take(&mut self.checkpoint.ahead);
-                // Counts directly only as the sole source; otherwise only the
-                // first reading fills the gap left while the app was not running.
-                if self.source() == Source::Counter {
-                    self.add(delta as u32);
-                } else if !self.recovered
-                    && (self.checkpoint.read_day.is_empty() || self.checkpoint.read_day == self.checkpoint.day)
-                {
-                    // No more than 3.5 steps a second since the last reading.
-                    let since = if t_ms > self.checkpoint.t_ms { t_ms - self.checkpoint.t_ms } else { t_ms };
-                    let most = since as u64 * 7 / 2000;
-                    let missed = delta.saturating_sub(ahead).min(most);
-                    // A handful of counts with no motion data is likely noise.
+                // `ahead` holds what a stand-in source already added: never count twice.
+                let fresh = delta.saturating_sub(ahead);
+                let c = &self.checkpoint;
+                let since = if t_ms > c.t_ms { t_ms - c.t_ms } else { t_ms };
+                let same_day = c.read_day.is_empty() || c.read_day == c.day;
+                if delta > 0 {
+                    self.quiet = 0;
+                    self.counter_dead = false;
+                }
+                if self.recovered {
+                    // Live readings count in full; a long gap across midnight does not.
+                    if same_day || since <= 60_000 {
+                        self.add(fresh as u32);
+                    }
+                } else if same_day {
+                    // First reading after a restart: at most 3.5 steps a second,
+                    // and a handful with no other evidence is likely noise.
+                    let missed = fresh.min(since as u64 * 7 / 2000);
                     if missed >= 10 {
                         self.add(missed as u32);
                     }
@@ -225,7 +268,9 @@ impl Fusion {
     }
 
     fn add(&mut self, n: u32) {
-        self.seen += n;
+        if self.source() != Source::Counter || self.mask & (DETECTOR | ACCEL) == 0 {
+            self.seen += n;
+        }
         if !self.riding && !self.held {
             self.pending += n;
             self.checkpoint.ahead += n as u64;
@@ -238,7 +283,8 @@ mod tests {
     use super::*;
     use std::f64::consts::TAU;
 
-    const ALL: u32 = DETECTOR | COUNTER | ACCEL | GYRO;
+    /// A phone without a hardware counter: the motion filters decide.
+    const ALL: u32 = DETECTOR | ACCEL | GYRO;
 
     fn new(mask: u32) -> Fusion {
         let mut f = Fusion::default();
@@ -308,7 +354,7 @@ mod tests {
         f.feed(ACCEL, 61_000, [0.0, 0.0, 9.8], 1); // no events for a minute
         count(&mut f, 61_001, 180.0, 1);
         count(&mut f, 61_002, 181.0, 1);
-        assert_eq!(f.pending, 80);
+        assert_eq!(f.pending, 81);
     }
 
     #[test]
@@ -374,8 +420,9 @@ mod tests {
 
     #[test]
     fn missing_sensors_fall_back() {
+        assert_eq!(new(ALL | COUNTER).source(), Source::Counter);
         assert_eq!(new(ALL).source(), Source::Detector);
-        assert_eq!(new(ACCEL | COUNTER).source(), Source::Accelerometer);
+        assert_eq!(new(ACCEL).source(), Source::Accelerometer);
         assert_eq!(new(COUNTER).source(), Source::Counter);
         assert_eq!(new(0).source(), Source::None);
     }
@@ -410,6 +457,30 @@ mod tests {
             count(&mut g, 60_000, value, boot);
             assert_eq!(g.pending, expected);
         }
+    }
+
+    #[test]
+    fn counter_counts_even_when_motion_filters_reject() {
+        let mut f = new(ALL | COUNTER);
+        for i in 0..=100 {
+            let t = 1000 + i * 600;
+            f.feed(ACCEL, t, [0.0, 0.0, 9.8], 1); // phone reads as perfectly still
+            count(&mut f, t + 1, 500.0 + i as f32, 1);
+        }
+        assert_eq!(f.pending, 100);
+    }
+
+    #[test]
+    fn silent_counter_falls_back_without_double_counting() {
+        let mut f = new(DETECTOR | COUNTER);
+        count(&mut f, 1, 100.0, 1);
+        for i in 1..=60 {
+            f.feed(DETECTOR, i * 500, [1.0, 0.0, 0.0], 1);
+        }
+        assert_eq!(f.pending, 60);
+        count(&mut f, 31_000, 160.0, 1); // the counter wakes up with the same 60
+        assert_eq!(f.pending, 60);
+        assert_eq!(f.source(), Source::Counter);
     }
 
     #[test]

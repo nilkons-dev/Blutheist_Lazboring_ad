@@ -128,3 +128,13 @@ Label simulated, compiled and real-device results separately. Never call somethi
 - ধাপ ০: দুই প্রজেক্ট পড়া, OpenGym পুনর্গঠন, পরিকল্পনা। ধাপ ১: core — ক্যাটালগ (৫৩), workout মডেল, 1RM, প্লেট, প্রোগ্রেশন, PR, `State.train`। ধাপ ২: Train ট্যাব (hub, লাইব্রেরি, ডিটেইল, রুটিন এডিটর, স্টার্টার প্ল্যান, সাপ্তাহিক সূচি); icons.slint/জেনারেটর অমিল ঠিক।
 - ধাপ ৩: অ্যাক্টিভ ওয়ার্কআউট (সেট লগ, রেস্ট টাইমার, লাইভ PR, সামারি, ডিসকার্ড, রিজিউম)। ধাপ ৪: History (হিটম্যাপ, সেশন এডিটর, পুরনো ওয়ার্কআউট লগ), Body, প্লেট ও 1RM ক্যালকুলেটর, ইউনিট ও প্লেট সেটআপ।
 - ধাপ ৫: Training stats, Stats ও Home কার্ড, Modules সুইচ, রুল অটো-টিক, ওয়ার্কআউট রিমাইন্ডার, export-এ train ডেটা ও CSV। ধাপ ৬: কোড পরিষ্কার (clippy সংশোধন, Slint deprecated সতর্কতা), README/HANDOFF সংক্ষিপ্ত, চূড়ান্ত যাচাই। HANDOFF সংশোধন (সময়ের সাথে): পারমিশন/লগইন-আচরণ স্পষ্ট, `cargo check` অযাচাইকৃত দাবি ভুল ছিল, README `welcome` → `login`।
+
+## Step fix after the first phone test (2026-12-22)
+Phone result: one hour of walking/running/riding showed 0 steps. Cause NOT confirmed (no sensor data).
+Change: the hardware step counter is now the first source (supersedes the old order "detector, accelerometer,
+counter"). Its live readings are added in full and are not motion-gated, so hard shaking may count.
+Detector/accelerometer stand in if 40 of their steps pass with no counter movement; `ahead` prevents double
+counting. Home shows a live sensor line while counting (source and event counts).
+Verified: 121 core tests, desktop `cargo check` of the app. Not verified: Android build, device accuracy.
+Next: get a screenshot of the sensor line after a 100-step walk before Stage 3B.
+Latest source: `Lazboring-Stage3A-stepfix.zip`.

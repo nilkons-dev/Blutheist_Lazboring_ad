@@ -11,3 +11,13 @@
 | 6 Final testing and release | Not started | Device matrix, field tests, versionCode, release notes |
 
 Vehicle detection is only fully useful after Stage 3, because sensors pause in the background.
+
+## Step fix after the first phone test (2026-12-22)
+Phone result: one hour of walking/running/riding showed 0 steps. Cause NOT confirmed (no sensor data).
+Change: the hardware step counter is now the first source (supersedes the old order "detector, accelerometer,
+counter"). Its live readings are added in full and are not motion-gated, so hard shaking may count.
+Detector/accelerometer stand in if 40 of their steps pass with no counter movement; `ahead` prevents double
+counting. Home shows a live sensor line while counting (source and event counts).
+Verified: 121 core tests, desktop `cargo check` of the app. Not verified: Android build, device accuracy.
+Next: get a screenshot of the sensor line after a 100-step walk before Stage 3B.
+Latest source: `Lazboring-Stage3A-stepfix.zip`.

@@ -110,6 +110,12 @@ component StepCard inherits Card {
         text: AppState.tracking ? "Pause counting" : "Start counting steps";
         clicked => { AppState.act("track-toggle", 0); }
     }
+    if AppState.tracking: Text {
+        wrap: word-wrap;
+        font-size: 12px;
+        color: Theme.muted;
+        text: AppState.sensor-info;
+    }
     HorizontalLayout {
         spacing: 8px;
         Chip {

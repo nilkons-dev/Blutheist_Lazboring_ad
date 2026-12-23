@@ -390,6 +390,8 @@ impl Ctrl {
             self.save();
             self.refresh_steps();
         }
+        let info = if self.tracking { self.shared.fusion.lock().unwrap().diagnostics() } else { String::new() };
+        self.with_ui(|ui| ui.global::<AppState>().set_sensor_info(ss(&info)));
         let left = now.countdown_to_midnight();
         self.with_ui(|ui| ui.global::<AppState>().set_warn_countdown(ss(&left)));
         self.check_reminders(&now);
