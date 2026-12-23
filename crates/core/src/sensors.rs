@@ -118,40 +118,6 @@ pub fn haversine_m(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {
     2.0 * r * h.sqrt().asin()
 }
 
-/// Accumulates bike distance from GPS fixes, filtering noise and teleports.
-#[derive(Debug, Clone, Default)]
-pub struct RideTracker {
-    last: Option<(f64, f64, i64)>,
-}
-
-impl RideTracker {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub fn reset(&mut self) {
-        self.last = None;
-    }
-
-    /// Returns the distance in kilometres to add for this fix (0 when ignored).
-    pub fn on_fix(&mut self, lat: f64, lon: f64, accuracy_m: f64, t_ms: i64) -> f64 {
-        if accuracy_m > 25.0 {
-            return 0.0;
-        }
-        let Some((plat, plon, pt)) = self.last else {
-            self.last = Some((lat, lon, t_ms));
-            return 0.0;
-        };
-        let d = haversine_m(plat, plon, lat, lon);
-        let dt = (t_ms - pt) as f64 / 1000.0;
-        if d < 4.0 {
-            return 0.0;
-        }
-        self.last = Some((lat, lon, t_ms));
-        if dt > 0.0 && d / dt < 22.0 { d / 1000.0 } else { 0.0 }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -238,16 +204,5 @@ mod tests {
         // ~111.2 km per degree of latitude
         let d = haversine_m(0.0, 0.0, 1.0, 0.0);
         assert!((d - 111_195.0).abs() < 200.0);
-    }
-
-    #[test]
-    fn ride_filters_noise_and_jumps() {
-        let mut r = RideTracker::new();
-        assert_eq!(r.on_fix(23.8, 90.4, 5.0, 0), 0.0); // first fix
-        assert_eq!(r.on_fix(23.8, 90.4, 80.0, 1000), 0.0); // poor accuracy
-        assert_eq!(r.on_fix(23.800005, 90.4, 5.0, 2000), 0.0); // < 4 m jitter
-        let km = r.on_fix(23.8002, 90.4, 5.0, 5000); // ~22 m in 5 s
-        assert!((km - 0.0222).abs() < 0.002, "{km}");
-        assert_eq!(r.on_fix(23.9, 90.4, 5.0, 6000), 0.0); // teleport > 22 m/s
     }
 }

@@ -23,7 +23,6 @@ use lazboring_core::{auth,
     model::*,
     fusion::Fusion,
     vehicle::Vehicle,
-    sensors::RideTracker,
     storage,
 };
 
@@ -38,7 +37,7 @@ const EXPLORE_DESC: [&str; 5] = [
     "At least 20 pages, no skips",
 ];
 
-const PRIVACY: &str = "Lazboring keeps everything on this device. There are no accounts, no servers and no analytics. Step and GPS data is only used to fill today's activity card and is never uploaded.";
+const PRIVACY: &str = "Lazboring keeps everything on this device. There are no accounts, no servers and no analytics. Step and GPS data fills your activity card and your daily route map. Both stay on this phone and are never uploaded; you can delete a day's route from the route card.";
 const TERMS: &str = "Lazboring is a personal habit tracker provided as is. It is not medical advice. Keep moving at a pace that is safe for you.";
 
 /// Monotonic milliseconds for vehicle timing.
@@ -58,7 +57,7 @@ struct Shared {
     /// Set when the notification paused or resumed; the timer redraws the screen.
     control_changed: std::sync::atomic::AtomicBool,
     resumed: std::sync::atomic::AtomicBool,
-    ride: Mutex<RideTracker>,
+    track: Mutex<lazboring_core::route::Track>,
     vehicle: Mutex<Vehicle>,
     /// Bike distance waiting to be added, in millionths of a kilometre.
     micro_km: AtomicU64,
@@ -90,6 +89,8 @@ pub struct Ctrl {
     /// GPS running for vehicle detection (not a bike ride).
     vehicle_gps: bool,
     riding: bool,
+    /// How many saved days before the newest one the route card shows.
+    route_back: usize,
     period: usize,
     bar_sel: Option<usize>,
     trend_sel: usize,
@@ -138,6 +139,12 @@ fn set_error(st: &AppState, k: usize, e: &str) {
         1 => st.set_e_user(ss(e)),
         2 => st.set_e_email(ss(e)),
         _ => st.set_e_pw(ss(e)),
+    }
+}
+
+fn add_vehicle_metres(sh: &Shared, metres: f64) {
+    if metres > 0.0 {
+        sh.micro_km.fetch_add((metres * 1000.0) as u64, Relaxed);
     }
 }
 
@@ -195,6 +202,7 @@ pub fn start(ui: &MainWindow) {
         longest_gap: 0,
         vehicle_gps: false,
         riding: false,
+        route_back: 0,
         period: 2,
         bar_sel: None,
         trend_sel: 13,
@@ -421,6 +429,9 @@ impl Ctrl {
         self.diag_age += 1;
         if self.diag_age >= 5 {
             self.refresh_diagnostics();
+            if self.screen == "home" {
+                self.refresh_route();
+            }
         }
         let (steps, checkpoint) = self.take_steps(&now.date.iso());
         // None means counting is off: a failed resume must not erase the saved one.
@@ -734,6 +745,15 @@ impl Ctrl {
                 }
             }
             "ride-toggle" => self.toggle_ride(),
+            "route-older" => {
+                self.route_back += 1;
+                self.refresh_route();
+            }
+            "route-newer" => {
+                self.route_back = self.route_back.saturating_sub(1);
+                self.refresh_route();
+            }
+            "route-delete" => self.delete_route(),
             "floor" => {
                 let a = self.eng.activity(&today);
                 a.floors = (a.floors as i32 + i).max(0) as u32;
@@ -940,22 +960,39 @@ impl Ctrl {
             self.toast(msg);
             self.plat.refresh_notification();
         }
-        let gps = true; // GPS stays on: it also verifies walking
         // Never prompts: without location permission detection stays off.
-        if gps && !self.vehicle_gps && self.plat.has_location() {
-            let sh = self.shared.clone();
-            let sink: platform::GpsSink = Arc::new(move |lat, lon, acc, _| {
-                sh.vehicle.lock().unwrap().on_fix(lat, lon, acc, millis());
-                sh.walk.lock().unwrap().on_fix(lat, lon, acc, millis());
-            });
-            self.vehicle_gps = self.plat.start_gps(sink).is_ok();
+        if !self.vehicle_gps && self.plat.has_location() {
+            self.vehicle_gps = self.plat.start_gps(self.gps_sink()).is_ok();
             // Location may have been granted after the service started: add that type.
             if self.vehicle_gps {
                 self.plat.keep_alive(true);
             }
-        } else if !gps && self.vehicle_gps {
-            self.stop_vehicle_gps();
         }
+    }
+
+    /// Vehicle detection, the walk check and the day's route all read the same fixes.
+    fn gps_sink(&self) -> platform::GpsSink {
+        let sh = self.shared.clone();
+        let dir = self.routes_dir();
+        Arc::new(move |lat, lon, acc, t| {
+            sh.vehicle.lock().unwrap().on_fix(lat, lon, acc, millis());
+            sh.walk.lock().unwrap().on_fix(lat, lon, acc, millis());
+            let (vehicle, recording) = {
+                let f = sh.fusion.lock().unwrap();
+                (f.held || f.riding, f.riding || !f.checkpoint.paused)
+            };
+            let mut track = sh.track.lock().unwrap();
+            track.open(&dir, &clock::now().date.iso());
+            if !recording {
+                track.interrupt();
+                return;
+            }
+            add_vehicle_metres(&sh, track.on_fix(lat, lon, acc, t, vehicle));
+            // Written from the GPS callback, which runs even while the screen timer does not.
+            if track.due(millis()) {
+                track.flush(&dir);
+            }
+        })
     }
 
     fn stop_vehicle_gps(&mut self) {
@@ -963,10 +1000,17 @@ impl Ctrl {
             self.plat.stop_gps();
             self.vehicle_gps = false;
         }
+        let dir = self.routes_dir();
+        let mut track = self.shared.track.lock().unwrap();
+        track.flush(&dir);
+        track.interrupt();
     }
 
     fn reset_vehicle(&mut self) {
-        self.stop_vehicle_gps();
+        // A vehicle ride started by hand keeps GPS and its route going.
+        if !self.riding {
+            self.stop_vehicle_gps();
+        }
         *self.shared.walk.lock().unwrap() = Default::default();
         *self.shared.vehicle.lock().unwrap() = Vehicle::default();
         *self.shared.vehicle_change.lock().unwrap() = None;
@@ -1031,7 +1075,10 @@ impl Ctrl {
         if self.tracking {
             self.reset_vehicle();
             self.plat.stop_steps();
-            self.plat.keep_alive(false);
+            // A ride being recorded still needs the service.
+            if !self.riding {
+                self.plat.keep_alive(false);
+            }
             self.flush_old_steps(&today);
             self.tracking = false;
             let (steps, _) = self.take_steps(&day);
@@ -1073,6 +1120,8 @@ impl Ctrl {
                 let change = sh.vehicle.lock().unwrap().update(now, motion);
                 if let Some(inside) = change {
                     sh.fusion.lock().unwrap().held = inside;
+                    let metres = sh.track.lock().unwrap().repaint(inside);
+                    add_vehicle_metres(&sh, metres);
                     *sh.vehicle_change.lock().unwrap() = Some(inside);
                 }
             }
@@ -1101,21 +1150,33 @@ impl Ctrl {
 
     fn diagnostics_text(&self) -> String {
         // One lock each, taken once: locking a mutex twice in one statement never returns.
-        let (pace, dropped) = {
-            let mut walk = self.shared.walk.lock().unwrap();
-            (walk.pace(millis()).unwrap_or_else(|| "no fresh GPS".into()), walk.dropped)
+        let shown = self.eng.s.act.steps;
+        let (pace, dropped, waiting) = {
+            let walk = self.shared.walk.lock().unwrap();
+            (walk.pace(millis()).unwrap_or_else(|| "no fresh GPS".into()), walk.dropped, walk.waiting())
         };
         let device = self.plat.device_report();
+        let saved = lazboring_core::route::days(&self.routes_dir()).len();
+        let routes = {
+            let track = self.shared.track.lock().unwrap();
+            let (walk, ride) = track.route.metres();
+            format!(
+                "Saved route days: {saved}. Current: walking {walk:.0} m, vehicle {ride:.0} m, {} points, {} gaps",
+                track.route.points.len(), track.route.gaps()
+            )
+        };
         let fusion = self.shared.fusion.lock().unwrap();
         let state = if self.tracking { "on" } else { "off" };
-        let pause = if fusion.checkpoint.paused { "you" } else if fusion.held { "vehicle" } else if fusion.riding { "bike ride" } else { "none" };
+        let pause = if fusion.checkpoint.paused { "you" } else if fusion.held { "vehicle" } else if fusion.riding { "vehicle ride" } else { "none" };
         let error = if self.step_error.is_empty() { "none" } else { &self.step_error };
         format!(
-            "{}Counting: {state}, paused by: {pause}\nLast error: {error}\nGPS walk check: {}, pace: {}, steps dropped by it: {}\nLongest timer gap while counting: {} s\n{}",
+            "{}Counting: {state}, paused by: {pause}\nLast error: {error}\nGPS walk check: {}, pace: {}, steps dropped by it: {}, waiting: {}\nSteps shown on Home today: {}\n{routes}\nLongest timer gap while counting: {} s\n{}",
             device,
             if self.vehicle_gps { "on" } else { "off" },
             pace,
             dropped,
+            waiting,
+            shown,
             self.longest_gap / 1000,
             fusion.report(millis())
         )
@@ -1127,35 +1188,98 @@ impl Ctrl {
         self.with_ui(|ui| ui.global::<AppState>().set_diag_text(ss(&text)));
     }
 
+    fn routes_dir(&self) -> std::path::PathBuf {
+        self.path.with_file_name("routes")
+    }
+
     fn toggle_ride(&mut self) {
         if self.riding {
-            self.plat.stop_gps();
             self.riding = false;
             self.shared.fusion.lock().unwrap().riding = false;
-            self.toast("Ride stopped");
-            return;
+            if !self.tracking {
+                self.stop_vehicle_gps();
+                // The service may have been kept only for this ride.
+                self.plat.keep_alive(false);
+            }
+            let dir = self.routes_dir();
+            self.shared.track.lock().unwrap().flush(&dir);
+            self.toast("Vehicle ride stopped");
+        } else {
+            self.reset_vehicle();
+            match self.plat.start_gps(self.gps_sink()) {
+                Ok(()) => {
+                    self.vehicle_gps = true;
+                    self.riding = true;
+                    self.shared.fusion.lock().unwrap().riding = true;
+                    // Location may have been granted after the service started: add that type to it.
+                    if self.tracking {
+                        self.plat.keep_alive(true);
+                    }
+                    self.toast(if self.tracking {
+                        "Vehicle ride started"
+                    } else {
+                        "Vehicle ride started. Turn on step counting to record with the screen off"
+                    });
+                }
+                Err(e) => self.toast(&e),
+            }
         }
-        self.reset_vehicle();
-        self.shared.ride.lock().unwrap().reset();
-        let sh = self.shared.clone();
-        let sink: platform::GpsSink = Arc::new(move |lat, lon, acc, t| {
-            let km = sh.ride.lock().unwrap().on_fix(lat, lon, acc, t);
-            if km > 0.0 {
-                sh.micro_km.fetch_add((km * 1_000_000.0) as u64, Relaxed);
+        self.refresh_steps();
+        self.refresh_route();
+    }
+
+    /// Saved days, plus today once it has a line of its own.
+    fn route_days(&self) -> Vec<String> {
+        let mut days = lazboring_core::route::days(&self.routes_dir());
+        let track = self.shared.track.lock().unwrap();
+        if track.route.worth_keeping() && !days.contains(&track.day) {
+            days.push(track.day.clone());
+        }
+        days
+    }
+
+    fn refresh_route(&mut self) {
+        let days = self.route_days();
+        self.route_back = self.route_back.min(days.len().saturating_sub(1));
+        let day = days.len().checked_sub(1 + self.route_back).map(|i| days[i].clone());
+        let route = day.as_ref().map(|day| {
+            let track = self.shared.track.lock().unwrap();
+            if track.day == *day {
+                track.route.clone()
+            } else {
+                lazboring_core::route::load(&lazboring_core::route::file(&self.routes_dir(), day)).unwrap_or_default()
             }
         });
-        match self.plat.start_gps(sink) {
-            Ok(()) => {
-                self.riding = true;
-                self.shared.fusion.lock().unwrap().riding = true;
-                // Location may have been granted after the service started: add that type to it.
-                if self.tracking {
-                    self.plat.keep_alive(true);
-                }
-                self.toast("Ride started — GPS tracking");
+        let route = route.unwrap_or_default();
+        let (walk, ride) = route.paths(1000.0, 620.0);
+        let (walk_m, ride_m) = route.metres();
+        let older = self.route_back + 1 < days.len();
+        let newer = self.route_back > 0;
+        self.with_ui(|ui| {
+            let st = ui.global::<AppState>();
+            st.set_route_day(ss(day.as_deref().unwrap_or("")));
+            st.set_route_walk(ss(&walk));
+            st.set_route_vehicle(ss(&ride));
+            st.set_route_walk_km(ss(format!("Walking {:.2} km", walk_m / 1000.0)));
+            st.set_route_vehicle_km(ss(format!("Vehicle {:.2} km", ride_m / 1000.0)));
+            st.set_route_older(older);
+            st.set_route_newer(newer);
+        });
+    }
+
+    fn delete_route(&mut self) {
+        let days = self.route_days();
+        let Some(i) = days.len().checked_sub(1 + self.route_back) else { return };
+        let dir = self.routes_dir();
+        let _ = std::fs::remove_file(lazboring_core::route::file(&dir, &days[i]));
+        {
+            let mut track = self.shared.track.lock().unwrap();
+            if track.day == days[i] {
+                *track = Default::default();
             }
-            Err(e) => self.toast(&e),
         }
+        self.refresh_route();
+        self.toast("Route deleted");
     }
 
     // ------------------------------------------------------------------ refresh

@@ -1,4 +1,40 @@
-# Lazboring handoff (updated 2026-12-23, app freeze fix)
+# Lazboring handoff (updated 2026-12-23, Stage 4B)
+
+## Stage 4B: day route with walking (green) and vehicle (red) (2026-12-23)
+User's decision: no bike-specific feature. The button is "Start/Stop vehicle ride" (manual override), "Bike km" is
+"Vehicle km" (saved field is still `bike`). The route records by itself while counting is on (also during a manual
+ride), one file per day `routes/<date>.json`; not while counting is paused by the user. Auto vehicle detection
+colours red and repaints up to 120 s back when the decision arrives. Home has a Route card: older/newer day, delete.
+`route.rs` replaces `RideTracker`; one GPS sink feeds vehicle detection, walk check and route. versionCode 16842760.
+Known: slower than about 22 km/h is not auto-detected (stays green); indoor GPS drift can draw small squiggles;
+distance in vehicle is GPS-based; no map background; notification text unchanged during a manual ride.
+Verified: 140 core tests (simulated), freeze test with a simulated ride and delete, desktop check, card rendered on
+desktop. Not verified: APK build, any real journey, phone rendering. 3B-a, b, c phone checks still open.
+
+Latest source: `Lazboring-Stage4B-route-map.zip`.
+
+## Stage 4A: ride route recording and storage (2026-12-23)
+Bike rides record a route (`crates/core/src/route.rs`), one file per ride in `routes/` beside state.json, written
+every 10 s from the GPS callback and on stop; same filter as ride distance; jumps and signal holes break the line;
+under 20 m is not kept. Turning step counting off during a ride keeps the service. Diagnostics shows saved routes
+(no coordinates). versionCode 16842759. No walk routes, no drawing (4B). Coordinates are not exported.
+Known: background recording needs step counting on; if counting is turned off mid-ride the notification still says
+"Step counting is on".
+Verified: 141 core tests (simulated), freeze test now also records and saves a simulated ride, desktop check.
+Not verified: APK build, a real ride, screen-off GPS. 3B-a, b, c phone checks are still not done.
+
+Latest source: `Lazboring-Stage4A-routes.zip`.
+
+## First phone result of Stage 3B + diagnostics (2026-12-23)
+Phone (OPPO CPH2669, Android 14): no freeze. 100 counted steps, Home showed 95; diagnostics about 30 s later:
+session 105, counter rise 105, nothing dropped by shake, motion or GPS filters, longest timer gap 1 s.
+Home value at report time was not recorded, so the cause of 95 is NOT known. Candidates: first counter reading is
+only a baseline, late counter batches, GPS hold. Sensors are all non-wakeup; the gyroscope is a virtual
+"pseudo-gyro" (weaker shake evidence). No counting change.
+Added: diagnostics lines "Steps shown on Home today" and "waiting" (GPS hold). Fixed a missing-glyph box beside
+the step goal. versionCode 16842758. Verified: 137 core tests, freeze test, desktop check. Not verified: APK, phone.
+
+Latest source: `Lazboring-Stage3B-diagnostics.zip`.
 
 ## App freeze fix (2026-12-23)
 Phone report: "Lazboring isn't responding" after allowing permissions and starting counting.

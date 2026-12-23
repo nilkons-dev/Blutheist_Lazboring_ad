@@ -38,6 +38,11 @@ impl WalkCheck {
         })
     }
 
+    /// Steps still waiting for GPS to show movement.
+    pub fn waiting(&self) -> u32 {
+        self.held.iter().map(|h| h.1).sum()
+    }
+
     /// Call about once a second with the new steps; returns the steps to count now.
     pub fn filter(&mut self, now: i64, steps: u32) -> u32 {
         // After a pause in calls (screen off) the backlog cannot be judged.
@@ -97,6 +102,7 @@ mod tests {
             w.filter(s * 1000, 1);
         }
         assert!(w.dropped >= 10);
+        assert_eq!(w.dropped + w.waiting(), 60, "every step is either dropped or still waiting");
     }
 
     #[test]

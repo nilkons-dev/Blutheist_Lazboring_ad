@@ -248,7 +248,7 @@ impl Platform for AndroidPlatform {
         if !has_permission(FINE) {
             // Android 12+ ignores a request for precise location without the approximate one.
             request_permissions(&[FINE, "android.permission.ACCESS_COARSE_LOCATION"]);
-            return Err("Allow precise location, then tap Start bike ride again".into());
+            return Err("Allow precise location, then tap Start vehicle ride again".into());
         }
         if DEX.is_empty() {
             return Err("GPS bridge was not built into this APK".into());

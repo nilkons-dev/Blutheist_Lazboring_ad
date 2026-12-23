@@ -6,7 +6,7 @@
 | 3A Keep-alive foreground service | Code written; Android target type-check and javac pass; APK not built | CI build, screen-off phone test |
 | 3A location fix | COARSE + FINE requested together; ride adds location type to the service | CI build, grant location on Android 12+, screen-off ride |
 | 3B Background state, notification actions, recovery | Items a, b, c written, not run on a phone | Phone check of a, b, c; item d needs measured gaps |
-| 4 GPS route tracking | Not started (only bike distance exists) | Filtering, route storage, local polyline, history |
+| 4 GPS route tracking | 4A and 4B written, not run on a phone | Real walk + vehicle journey |
 | 5 Integration and optimization | Not started | Diagnostics, sensor sampling, battery measurement |
 | 6 Final testing and release | Not started | Device matrix, field tests, versionCode, release notes |
 
@@ -89,3 +89,33 @@ before taking the fusion lock. The screen now redraws as soon as counting starts
 Verified: `cargo test -p lazboring --test freeze` (new; froze before the fix, passes after; not part of CI),
 137 core tests, desktop `cargo check`. Not verified: APK build of this change, phone. Java and `android.rs` unchanged.
 Lesson: `cargo check` cannot find this; run the freeze test after any controller change.
+
+## First phone result of Stage 3B + diagnostics (2026-12-23)
+Phone (OPPO CPH2669, Android 14): no freeze. 100 counted steps, Home showed 95; diagnostics about 30 s later:
+session 105, counter rise 105, nothing dropped by shake, motion or GPS filters, longest timer gap 1 s.
+Home value at report time was not recorded, so the cause of 95 is NOT known. Candidates: first counter reading is
+only a baseline, late counter batches, GPS hold. Sensors are all non-wakeup; the gyroscope is a virtual
+"pseudo-gyro" (weaker shake evidence). No counting change.
+Added: diagnostics lines "Steps shown on Home today" and "waiting" (GPS hold). Fixed a missing-glyph box beside
+the step goal. versionCode 16842758. Verified: 137 core tests, freeze test, desktop check. Not verified: APK, phone.
+
+## Stage 4A: ride route recording and storage (2026-12-23)
+Bike rides record a route (`crates/core/src/route.rs`), one file per ride in `routes/` beside state.json, written
+every 10 s from the GPS callback and on stop; same filter as ride distance; jumps and signal holes break the line;
+under 20 m is not kept. Turning step counting off during a ride keeps the service. Diagnostics shows saved routes
+(no coordinates). versionCode 16842759. No walk routes, no drawing (4B). Coordinates are not exported.
+Known: background recording needs step counting on; if counting is turned off mid-ride the notification still says
+"Step counting is on".
+Verified: 141 core tests (simulated), freeze test now also records and saves a simulated ride, desktop check.
+Not verified: APK build, a real ride, screen-off GPS. 3B-a, b, c phone checks are still not done.
+
+## Stage 4B: day route with walking (green) and vehicle (red) (2026-12-23)
+User's decision: no bike-specific feature. The button is "Start/Stop vehicle ride" (manual override), "Bike km" is
+"Vehicle km" (saved field is still `bike`). The route records by itself while counting is on (also during a manual
+ride), one file per day `routes/<date>.json`; not while counting is paused by the user. Auto vehicle detection
+colours red and repaints up to 120 s back when the decision arrives. Home has a Route card: older/newer day, delete.
+`route.rs` replaces `RideTracker`; one GPS sink feeds vehicle detection, walk check and route. versionCode 16842760.
+Known: slower than about 22 km/h is not auto-detected (stays green); indoor GPS drift can draw small squiggles;
+distance in vehicle is GPS-based; no map background; notification text unchanged during a manual ride.
+Verified: 140 core tests (simulated), freeze test with a simulated ride and delete, desktop check, card rendered on
+desktop. Not verified: APK build, any real journey, phone rendering. 3B-a, b, c phone checks still open.

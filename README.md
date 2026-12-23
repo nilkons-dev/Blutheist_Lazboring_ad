@@ -120,3 +120,7 @@ With precise location, the GPS walk check counts outdoor steps only while the ph
 ## Freeze regression test
 
 `cargo test -p lazboring --locked --test freeze` drives the app headless and fails if the screen thread stops responding.
+
+Sensor diagnostics also shows the steps on Home and steps waiting for the GPS walk check.
+
+The day's route is stored in `routes/` and drawn on Home: walking green, vehicle red.

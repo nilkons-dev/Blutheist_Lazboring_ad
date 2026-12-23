@@ -12,6 +12,7 @@ use std::{
 #[derive(Default)]
 pub struct DesktopPlatform {
     running: Arc<AtomicBool>,
+    gps: Arc<AtomicBool>,
 }
 
 impl Platform for DesktopPlatform {
@@ -58,11 +59,27 @@ impl Platform for DesktopPlatform {
     fn set_control(&self, _sink: super::ControlSink) {}
     fn refresh_notification(&self) {}
 
-    fn start_gps(&self, _sink: GpsSink) -> Result<(), String> {
-        Err("GPS not available on desktop".into())
+    /// With LAZBORING_SIMULATE_GPS set, "rides" north at 5 m/s.
+    fn start_gps(&self, sink: GpsSink) -> Result<(), String> {
+        if std::env::var_os("LAZBORING_SIMULATE_GPS").is_none() {
+            return Err("GPS not available on desktop".into());
+        }
+        self.gps.store(true, Ordering::SeqCst);
+        let on = self.gps.clone();
+        std::thread::spawn(move || {
+            let mut i = 0;
+            while on.load(Ordering::SeqCst) {
+                sink(23.0 + i as f64 * 5.0 / 111_195.0, 90.0, 5.0, 1_000_000 + i * 1000);
+                i += 1;
+                std::thread::sleep(Duration::from_secs(1));
+            }
+        });
+        Ok(())
     }
 
-    fn stop_gps(&self) {}
+    fn stop_gps(&self) {
+        self.gps.store(false, Ordering::SeqCst);
+    }
     fn request_notification_permission(&self) {}
 
     fn notify(&self, title: &str, body: &str) {

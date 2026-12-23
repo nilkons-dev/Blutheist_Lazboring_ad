@@ -4,7 +4,7 @@ You are the senior Android/Rust engineer taking over my app from another session
 
 ## Attached
 1. `Lazboring-00-original.zip`: my oldest main source. Reference only, never edit.
-2. `Lazboring-Stage3B-freezefix.zip`: the latest source. All work happens on this.
+2. `Lazboring-Stage4B-route-map.zip`: the latest source. All work happens on this.
 If I attach a newer ZIP, use that one. Read its `HANDOFF.md` and `TRACKING_PLAN.md` to find the real current stage; the newest dated section wins over older notes. I may also attach a CI log, `sensor_diagnostics.txt` or phone results.
 
 ## The app
@@ -13,7 +13,7 @@ Offline habit and fitness tracker (challenges, targets, streaks, workouts, body,
 Goal: accurate step counting that rejects fake movement; vehicle detection with auto pause/resume and manual control; background tracking; offline GPS routes drawn locally; local storage and diagnostics.
 
 ## Map
-- `crates/core/src`: `fusion.rs` (which steps count), `walk.rs` (GPS walk check), `journal.rs` (uncollected steps survive a kill), `sensors.rs`, `step_counter.rs`, `vehicle.rs`, `engine.rs`, `model.rs`, `storage.rs`.
+- `crates/core/src`: `fusion.rs` (which steps count), `walk.rs` (GPS walk check), `journal.rs` (uncollected steps survive a kill), `sensors.rs`, `step_counter.rs`, `vehicle.rs`, `route.rs` (day route recording and drawing paths), `engine.rs`, `model.rs`, `storage.rs`.
 - `crates/app/src/controller.rs` (1 s tick; the sensor sink also runs journal and vehicle update), `platform/{mod,android,desktop}.rs`.
 - `crates/app/android/java` (SensorBridge, GpsBridge), `android-gradle/app/src/main` (manifest, TrackingService, RecoveryReceiver; both read `step_checkpoint` and `paused` from state.json).
 
@@ -21,8 +21,10 @@ Goal: accurate step counting that rejects fake movement; vehicle detection with 
 - On my phone it counts and rejects hand shaking. Before the last fix it was 2-6 steps over, sometimes 10-12+ off.
 - Last session fixed two over-count bugs found in simulation (silent detector added steps on top of the counter; lagging counter counted steps twice). Not confirmed as the cause on my phone.
 - Stage 3B item a (journal + vehicle update on the sensor thread) and item b (notification Pause/Resume, `Checkpoint.paused`, `step_control` in controller.rs) are written. Item c (restart/reboot recovery: `RecoveryReceiver`, sticky service reminder, reboot cap fix) is written. versionCode 16842756.
-- CI built an APK of `Stage3B-recovery` with no errors. On the phone it froze (app not responding) after permissions: a double mutex lock in `diagnostics_text`. Fixed and reproduced by `crates/app/tests/freeze.rs`; the fix is not yet seen on the phone. versionCode 16842757.
-- Verified: freeze test, 137 simulated core tests, javac; desktop and aarch64 Android `cargo check` as of item b. NOT verified: APK build of the freeze fix, or that it runs on the phone.
+- CI built an APK of `Stage3B-recovery` with no errors. On the phone it froze (app not responding) after permissions: a double mutex lock in `diagnostics_text`. Fixed and reproduced by `crates/app/tests/freeze.rs`; confirmed gone on the phone (OPPO CPH2669, Android 14).
+- Phone walk: 100 counted, Home 95, diagnostics 30 s later counter rise 105, nothing filtered. Cause unknown; diagnostics now shows the Home value. versionCode 16842758.
+- Stage 4A/4B written: day route auto-recorded while counting, walking green, vehicle red, Home route card, button "Start vehicle ride" (no bike feature, user decision). versionCode 16842760. 140 core tests, freeze test. Not built as APK, no real journey.
+- Verified: freeze test, 137 simulated core tests, javac; desktop and aarch64 Android `cargo check` as of item b. NOT verified: APK build or phone run of the diagnostics change; 3B-a, b, c.
 
 ## Rules that must hold
 - Hardware step counter first; detector/accelerometer stand in only if it is silent. Never count a step twice.
@@ -52,12 +54,12 @@ For every change:
 - Do not guess about my phone. Ask for diagnostics or a screenshot when the cause is unknown.
 
 ## Roadmap (in order)
-First: confirm the freeze is gone (open, start counting, wait 1 minute, open Profile > Sensor diagnostics). If not, ask for a screenshot and the Android bug report.
+First: get a repeat walk (start counting, walk about 20 steps, note the number, walk 100 counted, open diagnostics at once).
 0. Ask for the CI log and, after a counted 100-step straight outdoor walk, `sensor_diagnostics.txt` (Profile > Sensor diagnostics) and the number the app showed. Tune counting from its "Counter rise / dropped as shaking / added by other sensors / dropped by GPS check / Longest timer gap" lines.
 1. Phone check of 3B-a, b, c: (i) screen off, Pause, walk, Resume, walk: only the second walk counts; (ii) reboot while counting: the reminder appears, tapping it resumes and same-day steps are added; (iii) screen off 30 minutes with a known walk.
 2. Fix whatever these show before new features.
 3. 3B-d: decide on a wake lock from "Longest timer gap", missed steps and battery use. Do not add one without that data.
-4. 4A: GPS route recording and storage. 4B: local route drawing and history.
+4. 4A/4B: written; check with a real walk + vehicle journey.
 5. Stage 5: diagnostics, anti-fake tuning from recorded data, battery.
 6. Stage 6: field tests and release.
 If I ask to jump ahead, do it, but say what is still unverified.

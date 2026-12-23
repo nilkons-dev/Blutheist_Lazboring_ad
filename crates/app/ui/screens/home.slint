@@ -74,7 +74,7 @@ component StepCard inherits Card {
                 Text { text: AppState.steps-text; font-size: 28px; font-weight: 600; color: Theme.text; horizontal-alignment: center; }
                 Rectangle {
                     height: 22px;
-                    Text { text: "of " + AppState.steps-goal + " ✎"; font-size: 12px; color: Theme.accent; horizontal-alignment: center; vertical-alignment: center; }
+                    Text { text: "of " + AppState.steps-goal + " · edit"; font-size: 12px; color: Theme.accent; horizontal-alignment: center; vertical-alignment: center; }
                     TouchArea { clicked => { AppState.act("sheet-goal", 0); } }
                 }
             }
@@ -84,7 +84,7 @@ component StepCard inherits Card {
             spacing: 12px;
             for row in [
                 { icon: Icons.walk, tint: #52b78e, label: "Walk", value: AppState.walk-km },
-                { icon: Icons.cyc, tint: #ff9f43, label: "Bike", value: AppState.bike-km },
+                { icon: Icons.cyc, tint: #ff9f43, label: "Vehicle", value: AppState.bike-km },
                 { icon: Icons.stairs, tint: #9cc7ff, label: "Stairs", value: AppState.stairs-text },
             ] : HorizontalLayout {
                 spacing: 10px;
@@ -121,7 +121,7 @@ component StepCard inherits Card {
         Chip {
             horizontal-stretch: 1;
             on: AppState.riding;
-            text: AppState.riding ? "■ Stop ride (GPS)" : "Start bike ride";
+            text: AppState.riding ? "Stop vehicle ride" : "Start vehicle ride";
             clicked => { AppState.act("ride-toggle", 0); }
         }
         Chip { width: 46px; text: "−"; clicked => { AppState.act("floor", -1); } }
@@ -131,9 +131,46 @@ component StepCard inherits Card {
         wrap: word-wrap;
         font-size: 12px;
         color: Theme.muted;
-        text: "Steps come from your phone's motion sensor and count while the app is open. Walk km = steps × " + AppState.stride-text + " stride. Bike km is GPS-measured. Stairs are logged manually.";
+        text: "Steps come from your phone's motion sensor and count while the app is open. Walk km = steps × " + AppState.stride-text + " stride. Vehicle km is GPS-measured. Stairs are logged manually.";
     }
     LinkBtn { text: "Set height (" + AppState.height-text + ")"; clicked => { AppState.act("sheet-height", 0); } }
+}
+
+component RouteCard inherits Card {
+    Text { text: "Route" + (AppState.route-day == "" ? "" : " · " + AppState.route-day); font-size: 16px; font-weight: 600; color: Theme.text; }
+    if AppState.route-day == "": Text {
+        text: "No route yet. Turn on step counting with location allowed, then walk or ride outdoors.";
+        font-size: 12px; color: Theme.muted; wrap: word-wrap;
+    }
+    if AppState.route-day != "": Rectangle {
+        height: self.width * 0.62;
+        border-radius: 12px;
+        background: #ffffff0a;
+        Path {
+            width: parent.width; height: parent.height;
+            viewbox-width: 1000; viewbox-height: 620;
+            commands: AppState.route-walk;
+            stroke: #52b78e; stroke-width: 3px; stroke-line-cap: round; stroke-line-join: round; fill: transparent;
+        }
+        Path {
+            width: parent.width; height: parent.height;
+            viewbox-width: 1000; viewbox-height: 620;
+            commands: AppState.route-vehicle;
+            stroke: #ff5a5a; stroke-width: 3px; stroke-line-cap: round; stroke-line-join: round; fill: transparent;
+        }
+    }
+    if AppState.route-day != "": HorizontalLayout {
+        spacing: 8px;
+        Text { text: AppState.route-walk-km; font-size: 13px; color: #52b78e; }
+        Rectangle { horizontal-stretch: 1; }
+        Text { text: AppState.route-vehicle-km; font-size: 13px; color: #ff5a5a; }
+    }
+    if AppState.route-day != "": HorizontalLayout {
+        spacing: 8px;
+        Chip { horizontal-stretch: 1; text: "Older"; on: AppState.route-older; clicked => { AppState.act("route-older", 0); } }
+        Chip { horizontal-stretch: 1; text: "Newer"; on: AppState.route-newer; clicked => { AppState.act("route-newer", 0); } }
+        Chip { horizontal-stretch: 1; text: "Delete"; clicked => { AppState.act("route-delete", 0); } }
+    }
 }
 
 export component HomeScreen inherits Rectangle {
@@ -168,6 +205,7 @@ export component HomeScreen inherits Rectangle {
                 spacing: 10px;
                 HeroCard { }
                 StepCard { }
+                RouteCard { }
                 Card {
                     gap: 12px;
                     Text { text: "Next milestones"; font-size: 16px; font-weight: 600; color: Theme.text; }
