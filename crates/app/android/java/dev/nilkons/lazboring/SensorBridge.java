@@ -87,6 +87,8 @@ public class SensorBridge implements SensorEventListener {
                 + sensorLine(m, "Gyroscope", Sensor.TYPE_GYROSCOPE);
         if (Build.VERSION.SDK_INT >= 29) out += permissionLine(c, "ACTIVITY_RECOGNITION");
         if (Build.VERSION.SDK_INT >= 33) out += permissionLine(c, "POST_NOTIFICATIONS");
+        android.location.LocationManager l = (android.location.LocationManager) c.getSystemService(Context.LOCATION_SERVICE);
+        out += "Phone GPS switch: " + (l.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) ? "on" : "off") + "\n";
         return out + permissionLine(c, "ACCESS_FINE_LOCATION");
     }
 

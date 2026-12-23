@@ -124,3 +124,5 @@ With precise location, the GPS walk check counts outdoor steps only while the ph
 Sensor diagnostics also shows the steps on Home and steps waiting for the GPS walk check.
 
 The day's route is stored in `routes/` and drawn on Home: walking green, vehicle red.
+
+The Route card shows the GPS state (waiting, weak, ready, lost). Profile > Sensor diagnostics lists the GPS fixes received.

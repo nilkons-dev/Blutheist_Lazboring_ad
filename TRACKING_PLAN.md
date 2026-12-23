@@ -119,3 +119,14 @@ Known: slower than about 22 km/h is not auto-detected (stays green); indoor GPS 
 distance in vehicle is GPS-based; no map background; notification text unchanged during a manual ride.
 Verified: 140 core tests (simulated), freeze test with a simulated ride and delete, desktop check, card rendered on
 desktop. Not verified: APK build, any real journey, phone rendering. 3B-a, b, c phone checks still open.
+
+## Phone walk on Stage 4B + GPS and step diagnostics (2026-12-23)
+Phone: 100 counted steps, Home 103. No route line. Diagnostics: GPS walk check on, "no fresh GPS", 0 route points,
+0 saved days, so no fix of 25 m or better reached the route. Whether any fix arrived is NOT known.
+Same report: session and counter rise 114, Home 103, nothing dropped or waiting in the GPS check. The gap of 11 is
+NOT explained by the code read so far (last time 105 vs 95).
+Added (no counting or route rule changed): diagnostics lines "Phone GPS switch", "GPS fixes received", "added since
+start", "Taken by the app / not yet taken / largest single counter jump"; GPS status line on the Route card.
+versionCode 16842761. Verified: 141 core tests (simulated), freeze test, javac, aarch64 Android `cargo check`
+(stand-in C compiler and d8). Not verified: APK build, phone, how the status line looks.
+Next: outdoors, wait for "GPS: ready", walk 200 m with one turn, send diagnostics and a Home screenshot.

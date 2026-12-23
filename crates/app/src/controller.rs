@@ -58,6 +58,7 @@ struct Shared {
     control_changed: std::sync::atomic::AtomicBool,
     resumed: std::sync::atomic::AtomicBool,
     track: Mutex<lazboring_core::route::Track>,
+    gps: Mutex<lazboring_core::route::GpsStats>,
     vehicle: Mutex<Vehicle>,
     /// Bike distance waiting to be added, in millionths of a kilometre.
     micro_km: AtomicU64,
@@ -88,6 +89,8 @@ pub struct Ctrl {
     diag_age: u32,
     /// GPS running for vehicle detection (not a bike ride).
     vehicle_gps: bool,
+    /// Steps added to the day total since counting started (for diagnostics).
+    added: u32,
     riding: bool,
     /// How many saved days before the newest one the route card shows.
     route_back: usize,
@@ -201,6 +204,7 @@ pub fn start(ui: &MainWindow) {
         last_tick: 0,
         longest_gap: 0,
         vehicle_gps: false,
+        added: 0,
         riding: false,
         route_back: 0,
         period: 2,
@@ -450,6 +454,7 @@ impl Ctrl {
             let mut reached = false;
             if steps > 0 {
                 reached = self.eng.add_steps(&today, steps);
+                self.added += steps;
             }
             if micro > 0 {
                 self.eng.activity(&today).bike += micro as f64 / 1_000_000.0;
@@ -974,7 +979,9 @@ impl Ctrl {
     fn gps_sink(&self) -> platform::GpsSink {
         let sh = self.shared.clone();
         let dir = self.routes_dir();
+        *sh.gps.lock().unwrap() = Default::default();
         Arc::new(move |lat, lon, acc, t| {
+            sh.gps.lock().unwrap().note(acc, millis());
             sh.vehicle.lock().unwrap().on_fix(lat, lon, acc, millis());
             sh.walk.lock().unwrap().on_fix(lat, lon, acc, millis());
             let (vehicle, recording) = {
@@ -1095,6 +1102,7 @@ impl Ctrl {
         let _ = std::fs::remove_file(self.journal_path());
         self.last_tick = 0;
         self.longest_gap = 0;
+        self.added = 0;
         let journal = self.journal_path();
         let sh = self.shared.clone();
         let sink: platform::SensorSink = Arc::new(move |kind, t, v, boot| {
@@ -1156,6 +1164,7 @@ impl Ctrl {
             (walk.pace(millis()).unwrap_or_else(|| "no fresh GPS".into()), walk.dropped, walk.waiting())
         };
         let device = self.plat.device_report();
+        let gps = self.shared.gps.lock().unwrap().report(millis());
         let saved = lazboring_core::route::days(&self.routes_dir()).len();
         let routes = {
             let track = self.shared.track.lock().unwrap();
@@ -1170,13 +1179,14 @@ impl Ctrl {
         let pause = if fusion.checkpoint.paused { "you" } else if fusion.held { "vehicle" } else if fusion.riding { "vehicle ride" } else { "none" };
         let error = if self.step_error.is_empty() { "none" } else { &self.step_error };
         format!(
-            "{}Counting: {state}, paused by: {pause}\nLast error: {error}\nGPS walk check: {}, pace: {}, steps dropped by it: {}, waiting: {}\nSteps shown on Home today: {}\n{routes}\nLongest timer gap while counting: {} s\n{}",
+            "{}Counting: {state}, paused by: {pause}\nLast error: {error}\nGPS walk check: {}, pace: {}, steps dropped by it: {}, waiting: {}\nSteps shown on Home today: {}, added since start: {}\n{gps}\n{routes}\nLongest timer gap while counting: {} s\n{}",
             device,
             if self.vehicle_gps { "on" } else { "off" },
             pace,
             dropped,
             waiting,
             shown,
+            self.added,
             self.longest_gap / 1000,
             fusion.report(millis())
         )
@@ -1251,6 +1261,11 @@ impl Ctrl {
             }
         });
         let route = route.unwrap_or_default();
+        let status = if self.vehicle_gps {
+            self.shared.gps.lock().unwrap().status(millis())
+        } else {
+            String::new()
+        };
         let (walk, ride) = route.paths(1000.0, 620.0);
         let (walk_m, ride_m) = route.metres();
         let older = self.route_back + 1 < days.len();
@@ -1264,6 +1279,7 @@ impl Ctrl {
             st.set_route_vehicle_km(ss(format!("Vehicle {:.2} km", ride_m / 1000.0)));
             st.set_route_older(older);
             st.set_route_newer(newer);
+            st.set_route_status(ss(&status));
         });
     }
 

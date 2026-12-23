@@ -109,6 +109,48 @@ impl Route {
     }
 }
 
+/// What the GPS has delivered since it was started, so that a missing line can be explained.
+#[derive(Debug, Default, Clone)]
+pub struct GpsStats {
+    pub fixes: u32,
+    /// Fixes accurate enough to be drawn.
+    pub usable: u32,
+    best: f64,
+    last: f64,
+    last_ms: i64,
+}
+
+impl GpsStats {
+    pub fn note(&mut self, accuracy_m: f64, now_ms: i64) {
+        self.best = if self.fixes == 0 { accuracy_m } else { self.best.min(accuracy_m) };
+        self.fixes += 1;
+        self.usable += (accuracy_m <= MAX_ACCURACY) as u32;
+        self.last = accuracy_m;
+        self.last_ms = now_ms;
+    }
+
+    /// One line for the route card.
+    pub fn status(&self, now_ms: i64) -> String {
+        if self.fixes == 0 {
+            "GPS: waiting for the first signal. Stay under open sky.".into()
+        } else if now_ms - self.last_ms > 10_000 {
+            "GPS: signal lost".into()
+        } else if self.last > MAX_ACCURACY {
+            format!("GPS: weak signal (±{:.0} m), not drawn yet", self.last)
+        } else {
+            format!("GPS: ready (±{:.0} m). The line appears after 20 m.", self.last)
+        }
+    }
+
+    pub fn report(&self, now_ms: i64) -> String {
+        if self.fixes == 0 {
+            return "GPS fixes received: 0".into();
+        }
+        format!("GPS fixes received: {}, usable: {}, best ±{:.0} m, last ±{:.0} m, {} s ago",
+            self.fixes, self.usable, self.best, self.last, (now_ms - self.last_ms).max(0) / 1000)
+    }
+}
+
 /// Records the route of the current day from GPS fixes.
 #[derive(Debug, Default)]
 pub struct Track {
@@ -253,6 +295,18 @@ pub fn load(path: &Path) -> Option<Route> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gps_stats_explain_a_missing_line() {
+        let mut g = GpsStats::default();
+        assert!(g.status(0).contains("waiting"));
+        g.note(48.0, 1000);
+        assert!(g.status(2000).contains("weak signal (±48 m)"));
+        g.note(9.0, 3000);
+        assert!(g.status(4000).contains("ready"));
+        assert!(g.status(20_000).contains("lost"));
+        assert_eq!(g.report(5000), "GPS fixes received: 2, usable: 1, best ±9 m, last ±9 m, 2 s ago");
+    }
 
     const M: f64 = 1.0 / 111_195.0; // one metre of latitude
 

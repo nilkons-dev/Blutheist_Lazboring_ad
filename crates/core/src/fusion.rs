@@ -64,6 +64,9 @@ pub struct Fusion {
     /// Wall clock ms of the last event per sensor, set by `note`.
     seen_at: [i64; 4],
     counted: u32,
+    /// Counted steps already taken by the app.
+    handed: u32,
+    largest_jump: u64,
     rejected: u32,
     counter_value: u64,
     /// Where this session's steps came from or went, for the diagnostics report.
@@ -148,6 +151,7 @@ impl Fusion {
         out += &format!("Hardware counter value: {}\n", self.counter_value);
         out += &format!("Steps this session: {}, events rejected by motion filter: {}\n", self.counted, self.rejected);
         out += &format!("Counter rise this session: {}, dropped as shaking: {}, added by other sensors: {}\n", self.raw, self.shake_dropped, self.stand_in);
+        out += &format!("Taken by the app: {}, not yet taken: {}, largest single counter jump: {}\n", self.handed, self.pending, self.largest_jump);
         out += &format!("Still-phone gravity: {:.2} m/s2 ({})\n", self.gravity(), if self.rest > 0.0 { "measured" } else { "default" });
         out
     }
@@ -187,6 +191,7 @@ impl Fusion {
 
     /// Collect the steps waiting to be added.
     pub fn take(&mut self) -> u32 {
+        self.handed += self.pending;
         if self.pending > 0 {
             self.checkpoint.seq += 1;
         }
@@ -368,6 +373,7 @@ impl Fusion {
                 }
                 if self.recovered {
                     self.raw += delta;
+                    self.largest_jump = self.largest_jump.max(delta);
                     // Live readings count in full; a long gap across midnight does not.
                     if self.mostly_shaking(t_ms) {
                         self.shake_dropped += fresh;
