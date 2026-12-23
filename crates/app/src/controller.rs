@@ -74,6 +74,10 @@ pub struct Ctrl {
     screen: String,
     shared: Arc<Shared>,
     tracking: bool,
+    /// Start counting as soon as the activity permission is granted.
+    awaiting_permission: bool,
+    step_error: String,
+    diag_age: u32,
     /// GPS running for vehicle detection (not a bike ride).
     vehicle_gps: bool,
     riding: bool,
@@ -157,6 +161,9 @@ pub fn start(ui: &MainWindow) {
         screen: screen.into(),
         shared: Arc::new(Shared::default()),
         tracking: false,
+        awaiting_permission: false,
+        step_error: String::new(),
+        diag_age: 0,
         vehicle_gps: false,
         riding: false,
         period: 2,
@@ -365,6 +372,14 @@ impl Ctrl {
         // Resume counting if the app was closed while it was on.
         if !self.shared.resumed.swap(true, Relaxed) && self.eng.s.step_checkpoint.is_some() {
             self.toggle_tracking();
+        }
+        if self.awaiting_permission && !self.tracking && self.plat.activity_allowed() {
+            self.awaiting_permission = false;
+            self.toggle_tracking();
+        }
+        self.diag_age += 1;
+        if self.diag_age >= 5 {
+            self.refresh_diagnostics();
         }
         let (steps, checkpoint) = self.take_steps(&now.date.iso());
         // None means counting is off: a failed resume must not erase the saved one.
@@ -655,6 +670,18 @@ impl Ctrl {
 
             // activity
             "track-toggle" => self.toggle_tracking(),
+            "diag-refresh" => self.refresh_diagnostics(),
+            "diag-save" => {
+                let text = self.diagnostics_text();
+                let msg = if self.plat.save_report(&text) { "Saved sensor_diagnostics.txt to Downloads" } else { "Could not save the file: use Share" };
+                self.toast(msg);
+            }
+            "diag-share" => {
+                let text = self.diagnostics_text();
+                if !self.plat.share_text(&text) {
+                    self.toast("Sharing is not available");
+                }
+            }
             "ride-toggle" => self.toggle_ride(),
             "floor" => {
                 let a = self.eng.activity(&today);
@@ -952,18 +979,43 @@ impl Ctrl {
             let day = clock::now().date.iso();
             let mut f = sh.fusion.lock().unwrap();
             f.set_day(&day);
+            f.note(kind, millis());
             f.feed(kind, t, v, boot);
         });
         match self.plat.start_steps(sink) {
             Ok(m) => {
                 self.shared.fusion.lock().unwrap().set_mask(m);
                 self.tracking = true;
+                self.awaiting_permission = false;
+                self.step_error.clear();
                 self.plat.request_notification_permission();
                 self.plat.keep_alive(true);
                 self.toast("Counting steps");
             }
-            Err(e) => self.toast(&e),
+            Err(e) => {
+                self.awaiting_permission = !self.plat.activity_allowed();
+                self.step_error = e.clone();
+                self.toast(&e);
+            }
         }
+    }
+
+    fn diagnostics_text(&self) -> String {
+        let fusion = self.shared.fusion.lock().unwrap();
+        let state = if self.tracking { "on" } else { "off" };
+        let pause = if fusion.held { "vehicle" } else if fusion.riding { "bike ride" } else { "none" };
+        let error = if self.step_error.is_empty() { "none" } else { &self.step_error };
+        format!(
+            "{}Counting: {state}, paused by: {pause}\nLast error: {error}\n{}",
+            self.plat.device_report(),
+            fusion.report(millis())
+        )
+    }
+
+    fn refresh_diagnostics(&mut self) {
+        self.diag_age = 0;
+        let text = self.diagnostics_text();
+        self.with_ui(|ui| ui.global::<AppState>().set_diag_text(ss(&text)));
     }
 
     fn toggle_ride(&mut self) {

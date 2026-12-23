@@ -109,3 +109,6 @@ Check the APK's certificate SHA-256 in the workflow log starts with `345369E8`.
 
 ## Step source
 Hardware step counter first; step detector or accelerometer only when it is missing or silent.
+
+## Sensor diagnostics
+Profile > Sensor diagnostics shows device, sensors, permissions, event counts and the algorithm in use; export or share it.

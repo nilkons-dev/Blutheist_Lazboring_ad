@@ -52,6 +52,14 @@ pub struct Fusion {
     counter_dead: bool,
     /// Events received per sensor: detector, counter, accelerometer, gyroscope.
     events: [u32; 4],
+    /// What this phone's accelerometer reads when still (0 until measured).
+    rest: f64,
+    rest_block: Vec<f64>,
+    /// Wall clock ms of the last event per sensor, set by `note`.
+    seen_at: [i64; 4],
+    counted: u32,
+    rejected: u32,
+    counter_value: u64,
     pub riding: bool,
     /// Set while a vehicle is detected.
     pub held: bool,
@@ -96,13 +104,36 @@ impl Fusion {
     /// One line for the screen, to show which part of the chain is silent.
     pub fn diagnostics(&self) -> String {
         let [d, c, a, g] = self.events;
-        let source = match self.source() {
-            Source::Counter => "hardware counter",
-            Source::Detector => "step detector",
-            Source::Accelerometer => "accelerometer",
+        format!("Using: {}. Events: counter {c}, detector {d}, accel {a}, gyro {g}", self.algorithm())
+    }
+
+    fn algorithm(&self) -> &'static str {
+        match self.source() {
+            Source::Counter => "hardware step counter",
+            Source::Detector => "step detector + motion filter",
+            Source::Accelerometer if self.mask & GYRO != 0 => "accelerometer + gyroscope",
+            Source::Accelerometer => "accelerometer only (lower accuracy)",
             Source::None => "none",
-        };
-        format!("Using: {source}. Events: counter {c}, detector {d}, accel {a}, gyro {g}")
+        }
+    }
+
+    /// Full session report; `now_ms` is the same clock as `note`.
+    pub fn report(&self, now_ms: i64) -> String {
+        let mut out = String::new();
+        for (name, bit, i) in [("Step counter", COUNTER, 1), ("Step detector", DETECTOR, 0), ("Accelerometer", ACCEL, 2), ("Gyroscope", GYRO, 3)] {
+            let registered = if self.mask & bit != 0 { "registered" } else { "not registered" };
+            let last = if self.seen_at[i] == 0 { "never".to_string() } else { format!("{} s ago", (now_ms - self.seen_at[i]).max(0) / 1000) };
+            out += &format!("{name}: {registered}, {} events, last {last}\n", self.events[i]);
+        }
+        let fallback = self.counter_dead || self.detector_dead;
+        out += &format!("Algorithm: {}\n", self.algorithm());
+        out += &format!("Fallback active: {}{}{}\n", if fallback { "yes" } else { "no" },
+            if self.counter_dead { " (counter silent)" } else { "" },
+            if self.detector_dead { " (detector silent)" } else { "" });
+        out += &format!("Hardware counter value: {}\n", self.counter_value);
+        out += &format!("Steps this session: {}, events rejected by motion filter: {}\n", self.counted, self.rejected);
+        out += &format!("Still-phone gravity: {:.2} m/s2 ({})\n", self.gravity(), if self.rest > 0.0 { "measured" } else { "default" });
+        out
     }
 
     /// A step seen by a sensor other than the counter while the counter leads.
@@ -135,6 +166,29 @@ impl Fusion {
         self.closed.take()
     }
 
+    fn gravity(&self) -> f64 {
+        if self.rest > 0.0 { self.rest } else { 9.8 }
+    }
+
+    /// Per-phone calibration: a quiet second shows what "still" reads here.
+    fn calibrate(&mut self, magnitude: f64) {
+        self.rest_block.push(magnitude);
+        if self.rest_block.len() < 50 {
+            return;
+        }
+        let mean = self.rest_block.iter().sum::<f64>() / 50.0;
+        let var = self.rest_block.iter().map(|a| (a - mean).powi(2)).sum::<f64>() / 50.0;
+        if var < 0.15 * 0.15 && (8.8..=11.0).contains(&mean) {
+            self.rest = mean;
+        }
+        self.rest_block.clear();
+    }
+
+    /// Remember when a sensor last delivered, by the wall clock.
+    pub fn note(&mut self, kind: u32, wall_ms: i64) {
+        self.seen_at[(kind.trailing_zeros() as usize).min(3)] = wall_ms;
+    }
+
     /// 0..=1: how much the two seconds up to `at` look like walking or running.
     pub fn confidence(&self, at: i64) -> f64 {
         let inside = |t: i64| t <= at && at - t <= WINDOW_MS;
@@ -147,7 +201,7 @@ impl Fusion {
         let std = (accel.iter().map(|a| (a.1 - mean).powi(2)).sum::<f64>() / n).sqrt();
         // A stride lifts and drops the body, so the reading falls below gravity.
         // Sideways shaking only ever adds to gravity.
-        if (accel.iter().filter(|a| a.1 < 9.3).count() as f64) < n * 0.08 {
+        if (accel.iter().filter(|a| a.1 < self.gravity() - 0.5).count() as f64) < n * 0.08 {
             return 0.0;
         }
         let turns: Vec<f64> = self.gyro.iter().filter(|g| inside(g.0)).map(|g| g.1 * g.1).collect();
@@ -164,7 +218,7 @@ impl Fusion {
         if gyro > 2.5 && std < 1.0 {
             return 0.0; // wrist turning with no body movement
         }
-        let strength = fade(std, 11.0, 16.0) * fade(-std, -1.0, -0.4);
+        let strength = fade(std, 11.0, 16.0) * fade(-std, -0.7, -0.3);
         strength * fade(gyro, 6.0, 9.0) * fade(crossings / secs / 2.0, 6.0, 10.0)
     }
 
@@ -182,19 +236,20 @@ impl Fusion {
             GYRO => push(&mut self.gyro, t_ms, magnitude),
             ACCEL => {
                 push(&mut self.accel, t_ms, magnitude);
+                self.calibrate(magnitude);
                 let source = self.source();
                 if source != Source::None {
                     let n = self.peaks.feed(t_ms, x, y, z);
                     if n > 0 && self.confidence(t_ms) < 0.5 {
                         self.peaks.reset();
                         self.shadow = 0;
+                        self.rejected += 1;
                     } else if source == Source::Accelerometer {
                         self.add(n);
-                    } else if source == Source::Counter {
-                        // Only a stand-in witness when there is no step detector.
-                        if self.mask & DETECTOR == 0 {
-                            self.watch_counter(n);
-                        }
+                    } else if source == Source::Counter && self.mask & DETECTOR == 0 {
+                        self.watch_counter(n);
+                    } else if source == Source::Counter && self.detector_dead {
+                        self.watch_counter(n);
                     } else {
                         // 30 clear steps and not one detector event: stop trusting it.
                         self.shadow += n;
@@ -212,6 +267,7 @@ impl Fusion {
                 self.last_detect = t_ms;
                 self.shadow = 0;
                 if self.confidence(t_ms) < 0.5 {
+                    self.rejected += 1;
                     self.rhythm = Rhythm::default();
                 } else {
                     let n = self.rhythm.step(t_ms);
@@ -223,6 +279,7 @@ impl Fusion {
                 }
             }
             COUNTER => {
+                self.counter_value = v[0] as u64;
                 let delta = self.checkpoint.counter.advance(boot, v[0] as u64);
                 let ahead = std::mem::take(&mut self.checkpoint.ahead);
                 // `ahead` holds what a stand-in source already added: never count twice.
@@ -272,6 +329,7 @@ impl Fusion {
             self.seen += n;
         }
         if !self.riding && !self.held {
+            self.counted += n;
             self.pending += n;
             self.checkpoint.ahead += n as u64;
         }
@@ -481,6 +539,40 @@ mod tests {
         count(&mut f, 31_000, 160.0, 1); // the counter wakes up with the same 60
         assert_eq!(f.pending, 60);
         assert_eq!(f.source(), Source::Counter);
+    }
+
+    #[test]
+    fn gentle_walking_counts() {
+        let n = motion(ALL, 1.5, 0.8, 0.8);
+        assert!(n >= 25, "gentle {n}");
+    }
+
+    #[test]
+    fn silent_counter_and_detector_fall_back_to_accelerometer() {
+        let mut f = new(ALL | COUNTER);
+        for t in (20..60_000).step_by(20) {
+            let z = 9.8 + 3.0 * (t as f64 / 1000.0 * 1.8 * TAU).sin();
+            f.feed(ACCEL, t, [0.0, 0.0, z as f32], 1);
+        }
+        assert!(f.pending >= 100, "accel only {}", f.pending);
+    }
+
+    #[test]
+    fn sprinting_counts_without_hardware_sensors() {
+        let n = motion(ACCEL | GYRO, 3.8, 8.0, 2.0);
+        assert!(n >= 65, "sprint {n}");
+    }
+
+    #[test]
+    fn biased_accelerometer_still_counts() {
+        // Reads 10.7 at rest: a light stride never drops below 9.3.
+        let mut f = new(ACCEL);
+        for t in (20..40_000).step_by(20) {
+            let still = t < 4000;
+            let z = 10.7 + if still { 0.0 } else { 1.3 * (t as f64 / 1000.0 * 1.8 * TAU).sin() };
+            f.feed(ACCEL, t, [0.0, 0.0, z as f32], 1);
+        }
+        assert!(f.pending >= 55, "biased {}", f.pending);
     }
 
     #[test]

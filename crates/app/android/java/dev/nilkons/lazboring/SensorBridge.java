@@ -1,13 +1,19 @@
 package dev.nilkons.lazboring;
 
+import android.content.ContentValues;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.os.Handler;
+import android.net.Uri;
+import android.os.Build;
 import android.os.HandlerThread;
+import android.provider.MediaStore;
 import android.provider.Settings;
+import java.io.OutputStream;
 
 /** Collects motion sensors off the UI thread and forwards them to Rust. */
 public class SensorBridge implements SensorEventListener {
@@ -52,6 +58,54 @@ public class SensorBridge implements SensorEventListener {
         float y = e.values.length > 1 ? e.values[1] : 0;
         float z = e.values.length > 2 ? e.values[2] : 0;
         onSensor(kind, e.timestamp, e.values[0], y, z, boot);
+    }
+
+    private static String sensorLine(SensorManager m, String label, int type) {
+        Sensor s = m.getDefaultSensor(type);
+        return label + ": " + (s == null ? "NOT AVAILABLE" : s.getName() + " (" + s.getVendor() + ")") + "\n";
+    }
+
+    private static String permissionLine(Context c, String name) {
+        boolean ok = c.checkSelfPermission("android.permission." + name) == PackageManager.PERMISSION_GRANTED;
+        return name + ": " + (ok ? "granted" : "not granted") + "\n";
+    }
+
+    /** True when this phone has a hardware step sensor, the only reason to ask for activity access. */
+    public boolean hasStepHardware(Context c) {
+        SensorManager m = (SensorManager) c.getSystemService(Context.SENSOR_SERVICE);
+        return m.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) != null || m.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR) != null;
+    }
+
+    /** Device, sensor availability and permissions, as plain text. */
+    public String report(Context c) {
+        SensorManager m = (SensorManager) c.getSystemService(Context.SENSOR_SERVICE);
+        String out = "Device: " + Build.MANUFACTURER + " " + Build.MODEL + "\nAndroid: " + Build.VERSION.RELEASE
+                + " (API " + Build.VERSION.SDK_INT + ")\n"
+                + sensorLine(m, "Step counter", Sensor.TYPE_STEP_COUNTER)
+                + sensorLine(m, "Step detector", Sensor.TYPE_STEP_DETECTOR)
+                + sensorLine(m, "Accelerometer", Sensor.TYPE_ACCELEROMETER)
+                + sensorLine(m, "Gyroscope", Sensor.TYPE_GYROSCOPE);
+        if (Build.VERSION.SDK_INT >= 29) out += permissionLine(c, "ACTIVITY_RECOGNITION");
+        if (Build.VERSION.SDK_INT >= 33) out += permissionLine(c, "POST_NOTIFICATIONS");
+        return out + permissionLine(c, "ACCESS_FINE_LOCATION");
+    }
+
+    /** Writes sensor_diagnostics.txt to Downloads. No storage permission; Android 10+ only. */
+    public boolean save(Context c, String text) {
+        if (Build.VERSION.SDK_INT < 29) return false;
+        try {
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, "sensor_diagnostics.txt");
+            v.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain");
+            Uri uri = c.getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            if (uri == null) return false;
+            try (OutputStream o = c.getContentResolver().openOutputStream(uri)) {
+                o.write(text.getBytes("UTF-8"));
+            }
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}

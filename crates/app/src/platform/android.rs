@@ -40,7 +40,7 @@ fn with_env<R>(f: impl FnOnce(&mut JNIEnv, &JObject) -> jni::errors::Result<R>) 
     let vm = unsafe { JavaVM::from_raw(app.vm_as_ptr() as *mut jni::sys::JavaVM) }.ok()?;
     let mut env = vm.attach_current_thread().ok()?;
     let activity = unsafe { JObject::from_raw(app.activity_as_ptr() as jni::sys::jobject) };
-    let result = f(&mut env, &activity);
+    let result = env.with_local_frame(64, |env| f(env, &activity));
     if env.exception_check().unwrap_or(false) {
         let _ = env.exception_clear();
     }
@@ -133,8 +133,7 @@ impl Platform for AndroidPlatform {
 
     fn start_steps(&self, sink: SensorSink) -> Result<u32, String> {
         const ACTIVITY: &str = "android.permission.ACTIVITY_RECOGNITION";
-        let needed = with_env(|env, _| Ok(sdk_int(env) >= 29)).unwrap_or(false);
-        let hardware = !needed || has_permission(ACTIVITY);
+        let hardware = self.activity_allowed();
         // Ask once; if refused, the next tap counts with the accelerometer.
         if !hardware && !ASKED_ACTIVITY.swap(true, Ordering::SeqCst) {
             request_permissions(&[ACTIVITY]);
@@ -142,16 +141,8 @@ impl Platform for AndroidPlatform {
         }
         *STEP_SINK.lock().unwrap() = Some(sink);
         let mask = with_env(|env, activity| {
-            if STEP_OBJ.lock().unwrap().is_none() {
-                let native = NativeMethod { name: "onSensor".into(), sig: "(IJFFFI)V".into(), fn_ptr: on_sensor as *mut c_void };
-                let obj = load_bridge(env, activity, "dev.nilkons.lazboring.SensorBridge", native)?;
-                *STEP_OBJ.lock().unwrap() = Some(obj);
-            }
-            let obj = STEP_OBJ.lock().unwrap().clone();
-            match obj {
-                Some(o) => env.call_method(o.as_obj(), "start", "(Landroid/content/Context;Z)I", &[JValue::Object(activity), JValue::Bool(hardware as u8)])?.i(),
-                None => Ok(0),
-            }
+            let o = step_bridge(env, activity)?;
+            env.call_method(o.as_obj(), "start", "(Landroid/content/Context;Z)I", &[JValue::Object(activity), JValue::Bool(hardware as u8)])?.i()
         })
         .unwrap_or(0);
         if mask == 0 { Err("No step sensor is available".into()) } else { Ok(mask as u32) }
@@ -163,6 +154,36 @@ impl Platform for AndroidPlatform {
             with_env(|env, _| env.call_method(obj.as_obj(), "stop", "()V", &[]).map(|_| ()));
         }
         *STEP_SINK.lock().unwrap() = None;
+    }
+
+    fn activity_allowed(&self) -> bool {
+        let needed = with_env(|env, _| Ok(sdk_int(env) >= 29)).unwrap_or(false);
+        let has_hardware = with_env(|env, activity| {
+            let o = step_bridge(env, activity)?;
+            env.call_method(o.as_obj(), "hasStepHardware", "(Landroid/content/Context;)Z", &[JValue::Object(activity)])?.z()
+        })
+        .unwrap_or(true);
+        // Without hardware step sensors the permission would unlock nothing.
+        !needed || !has_hardware || has_permission("android.permission.ACTIVITY_RECOGNITION")
+    }
+
+    fn device_report(&self) -> String {
+        with_env(|env, activity| {
+            let o = step_bridge(env, activity)?;
+            let s = env.call_method(o.as_obj(), "report", "(Landroid/content/Context;)Ljava/lang/String;", &[JValue::Object(activity)])?.l()?;
+            let s: String = env.get_string(&JString::from(s))?.into();
+            Ok(s)
+        })
+        .unwrap_or_else(|| "Sensor bridge failed to load\n".into())
+    }
+
+    fn save_report(&self, text: &str) -> bool {
+        with_env(|env, activity| {
+            let o = step_bridge(env, activity)?;
+            let t = env.new_string(text)?;
+            env.call_method(o.as_obj(), "save", "(Landroid/content/Context;Ljava/lang/String;)Z", &[JValue::Object(activity), JValue::Object(&t)])?.z()
+        })
+        .unwrap_or(false)
     }
 
     fn has_location(&self) -> bool {
@@ -327,6 +348,17 @@ fn load_bridge(env: &mut JNIEnv, activity: &JObject, name: &str, native: NativeM
     env.register_native_methods(&class, &[native])?;
     let obj = env.new_object(&class, "()V", &[])?;
     env.new_global_ref(obj)
+}
+
+/// The sensor bridge object, loaded on first use.
+fn step_bridge(env: &mut JNIEnv, activity: &JObject) -> jni::errors::Result<GlobalRef> {
+    if let Some(o) = STEP_OBJ.lock().unwrap().clone() {
+        return Ok(o);
+    }
+    let native = NativeMethod { name: "onSensor".into(), sig: "(IJFFFI)V".into(), fn_ptr: on_sensor as *mut c_void };
+    let obj = load_bridge(env, activity, "dev.nilkons.lazboring.SensorBridge", native)?;
+    *STEP_OBJ.lock().unwrap() = Some(obj.clone());
+    Ok(obj)
 }
 
 fn load_gps_class(env: &mut JNIEnv, activity: &JObject) -> jni::errors::Result<()> {

@@ -21,6 +21,18 @@ pub trait Platform {
     fn start_steps(&self, sink: SensorSink) -> Result<u32, String>;
     fn stop_steps(&self);
     fn has_location(&self) -> bool;
+    /// False while a hardware step sensor exists but activity access is missing.
+    fn activity_allowed(&self) -> bool {
+        true
+    }
+    /// Device, sensors and permissions as text.
+    fn device_report(&self) -> String {
+        "No phone sensors on this platform\n".into()
+    }
+    /// Save the diagnostics file to Downloads.
+    fn save_report(&self, _text: &str) -> bool {
+        false
+    }
     /// Keep counting while the app is minimised or the screen is off.
     fn keep_alive(&self, on: bool);
     fn start_gps(&self, sink: GpsSink) -> Result<(), String>;
