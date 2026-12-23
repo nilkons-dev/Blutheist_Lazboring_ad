@@ -1,5 +1,16 @@
 # Lazboring handoff (updated 2026-12-23, Stage 4B + diagnostics)
 
+## Phone report on diagnostics build + Location-off notice (2026-12-23)
+User: a counted 100-step walk was counted correctly. Diagnostics: all four sensors registered and delivering,
+no fallback, counter rise 147 = taken 144 + pending 3, largest counter jump 15. "Phone GPS switch: off" and
+0 GPS fixes: that is why no route was drawn in this run. Route, vehicle detection and GPS walk check are untested.
+The older 114 vs 103 gap did not show this time; its cause was never confirmed.
+Added: Route card and start toast say when Location is off, with a "Turn on Location" button. versionCode 16842762.
+Verified: freeze test, aarch64 Android `cargo check` (stand-in C compiler and d8). Not verified: APK, phone.
+Next: Location on, outdoor 200 m with a turn (4A/4B); then 3B-a (screen off, notification Pause/Resume) and 3B-b (reboot).
+
+Latest source: `Lazboring-Stage4B-location.zip`.
+
 ## Phone walk on Stage 4B + GPS and step diagnostics (2026-12-23)
 Phone: 100 counted steps, Home 103. No route line. Diagnostics: GPS walk check on, "no fresh GPS", 0 route points,
 0 saved days, so no fix of 25 m or better reached the route. Whether any fix arrived is NOT known.
@@ -11,7 +22,7 @@ versionCode 16842761. Verified: 141 core tests (simulated), freeze test, javac, 
 (stand-in C compiler and d8). Not verified: APK build, phone, how the status line looks.
 Next: outdoors, wait for "GPS: ready", walk 200 m with one turn, send diagnostics and a Home screenshot.
 
-Latest source: `Lazboring-Stage4B-gps-diag.zip`.
+Latest source: `Lazboring-Stage4B-location.zip`.
 
 ## Stage 4B: day route with walking (green) and vehicle (red) (2026-12-23)
 User's decision: no bike-specific feature. The button is "Start/Stop vehicle ride" (manual override), "Bike km" is

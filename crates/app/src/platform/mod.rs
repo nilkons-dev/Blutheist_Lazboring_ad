@@ -44,6 +44,11 @@ pub trait Platform {
     fn refresh_notification(&self);
     fn start_gps(&self, sink: GpsSink) -> Result<(), String>;
     fn stop_gps(&self);
+    /// False when Location is switched off in the phone's settings.
+    fn gps_enabled(&self) -> bool {
+        true
+    }
+    fn open_location_settings(&self) {}
     fn request_notification_permission(&self);
     fn notify(&self, title: &str, body: &str);
     fn copy_text(&self, text: &str) -> bool;

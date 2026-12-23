@@ -142,6 +142,7 @@ component RouteCard inherits Card {
         text: AppState.route-status;
         font-size: 12px; color: Theme.muted; wrap: word-wrap;
     }
+    if AppState.route-gps-off: Chip { text: "Turn on Location"; on: true; clicked => { AppState.act("location-settings", 0); } }
     if AppState.route-day == "": Text {
         text: "No route yet. Turn on step counting with location allowed, then walk or ride outdoors.";
         font-size: 12px; color: Theme.muted; wrap: word-wrap;

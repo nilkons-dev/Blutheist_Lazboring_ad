@@ -267,6 +267,25 @@ impl Platform for AndroidPlatform {
         if ok.is_some() && GPS_READY.load(Ordering::SeqCst) { Ok(()) } else { Err("Could not start GPS".into()) }
     }
 
+    fn gps_enabled(&self) -> bool {
+        with_env(|env, activity| {
+            let manager = system_service(env, activity, "location")?;
+            let name = env.new_string("gps")?;
+            env.call_method(&manager, "isProviderEnabled", "(Ljava/lang/String;)Z", &[JValue::Object(&name)])?.z()
+        })
+        // Unknown is not reported as off.
+        .unwrap_or(true)
+    }
+
+    fn open_location_settings(&self) {
+        with_env(|env, activity| {
+            let action = env.new_string("android.settings.LOCATION_SOURCE_SETTINGS")?;
+            let intent = env.new_object("android/content/Intent", "(Ljava/lang/String;)V", &[JValue::Object(&action)])?;
+            env.call_method(activity, "startActivity", "(Landroid/content/Intent;)V", &[JValue::Object(&intent)])?;
+            Ok(())
+        });
+    }
+
     fn stop_gps(&self) {
         let obj = GPS_OBJ.lock().unwrap().clone();
         if let Some(obj) = obj {

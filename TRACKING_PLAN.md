@@ -130,3 +130,12 @@ start", "Taken by the app / not yet taken / largest single counter jump"; GPS st
 versionCode 16842761. Verified: 141 core tests (simulated), freeze test, javac, aarch64 Android `cargo check`
 (stand-in C compiler and d8). Not verified: APK build, phone, how the status line looks.
 Next: outdoors, wait for "GPS: ready", walk 200 m with one turn, send diagnostics and a Home screenshot.
+
+## Phone report on diagnostics build + Location-off notice (2026-12-23)
+User: a counted 100-step walk was counted correctly. Diagnostics: all four sensors registered and delivering,
+no fallback, counter rise 147 = taken 144 + pending 3, largest counter jump 15. "Phone GPS switch: off" and
+0 GPS fixes: that is why no route was drawn in this run. Route, vehicle detection and GPS walk check are untested.
+The older 114 vs 103 gap did not show this time; its cause was never confirmed.
+Added: Route card and start toast say when Location is off, with a "Turn on Location" button. versionCode 16842762.
+Verified: freeze test, aarch64 Android `cargo check` (stand-in C compiler and d8). Not verified: APK, phone.
+Next: Location on, outdoor 200 m with a turn (4A/4B); then 3B-a (screen off, notification Pause/Resume) and 3B-b (reboot).

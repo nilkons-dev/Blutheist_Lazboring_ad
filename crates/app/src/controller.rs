@@ -750,6 +750,7 @@ impl Ctrl {
                 }
             }
             "ride-toggle" => self.toggle_ride(),
+            "location-settings" => self.plat.open_location_settings(),
             "route-older" => {
                 self.route_back += 1;
                 self.refresh_route();
@@ -1144,7 +1145,8 @@ impl Ctrl {
                 self.step_error.clear();
                 self.plat.request_notification_permission();
                 self.plat.keep_alive(true);
-                self.toast("Counting steps");
+                let gps_off = self.plat.has_location() && !self.plat.gps_enabled();
+                self.toast(if gps_off { "Counting steps. Turn on Location to draw the route" } else { "Counting steps" });
             }
             Err(e) => {
                 self.awaiting_permission = !self.plat.activity_allowed();
@@ -1261,7 +1263,10 @@ impl Ctrl {
             }
         });
         let route = route.unwrap_or_default();
-        let status = if self.vehicle_gps {
+        let gps_off = self.vehicle_gps && !self.plat.gps_enabled();
+        let status = if gps_off {
+            "Phone Location is off: no route and no vehicle detection.".into()
+        } else if self.vehicle_gps {
             self.shared.gps.lock().unwrap().status(millis())
         } else {
             String::new()
@@ -1280,6 +1285,7 @@ impl Ctrl {
             st.set_route_older(older);
             st.set_route_newer(newer);
             st.set_route_status(ss(&status));
+            st.set_route_gps_off(gps_off);
         });
     }
 
