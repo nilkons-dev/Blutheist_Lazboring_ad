@@ -13,6 +13,9 @@ pub type SensorSink = Arc<dyn Fn(u32, i64, [f32; 3], u64) + Send + Sync>;
 /// Receives GPS fixes `(lat, lon, accuracy_m, timestamp_ms)`.
 pub type GpsSink = Arc<dyn Fn(f64, f64, f64, i64) + Send + Sync>;
 
+/// Notification command (0 ask, 1 pause, 2 resume); returns true while paused.
+pub type ControlSink = Arc<dyn Fn(i32) -> bool + Send + Sync>;
+
 pub trait Platform {
     /// Folder where the save file lives.
     fn data_dir(&self) -> PathBuf;
@@ -35,6 +38,10 @@ pub trait Platform {
     }
     /// Keep counting while the app is minimised or the screen is off.
     fn keep_alive(&self, on: bool);
+    /// Connect the notification buttons.
+    fn set_control(&self, sink: ControlSink);
+    /// Redraw the tracking notification after a change made inside the app.
+    fn refresh_notification(&self);
     fn start_gps(&self, sink: GpsSink) -> Result<(), String>;
     fn stop_gps(&self);
     fn request_notification_permission(&self);

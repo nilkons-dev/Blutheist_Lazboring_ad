@@ -55,6 +55,8 @@ impl Platform for DesktopPlatform {
     }
 
     fn keep_alive(&self, _on: bool) {}
+    fn set_control(&self, _sink: super::ControlSink) {}
+    fn refresh_notification(&self) {}
 
     fn start_gps(&self, _sink: GpsSink) -> Result<(), String> {
         Err("GPS not available on desktop".into())

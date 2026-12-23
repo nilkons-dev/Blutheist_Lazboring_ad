@@ -8,6 +8,11 @@ pub struct StepCounter {
 }
 
 impl StepCounter {
+    /// Boot id of the last reading.
+    pub fn boot(&self) -> Option<u64> {
+        self.last.map(|l| l.0)
+    }
+
     /// New steps since the previous reading. The first reading is only a
     /// baseline; after a reboot the counter restarts from zero.
     pub fn advance(&mut self, boot_id: u64, value: u64) -> u64 {

@@ -110,11 +110,6 @@ component StepCard inherits Card {
         text: AppState.tracking ? "Pause counting" : "Start counting steps";
         clicked => { AppState.act("track-toggle", 0); }
     }
-    Chip {
-        on: AppState.gps-walk;
-        text: AppState.gps-walk ? "GPS walk check: on" : "GPS walk check: off";
-        clicked => { AppState.act("gps-walk", 0); }
-    }
     if AppState.tracking: Text {
         wrap: word-wrap;
         font-size: 12px;

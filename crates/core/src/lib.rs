@@ -18,5 +18,6 @@ pub use engine::{DayOutcome, Engine, Period};
 pub use model::State;
 pub mod step_counter;
 pub mod fusion;
+pub mod journal;
 pub mod vehicle;
 pub mod walk;

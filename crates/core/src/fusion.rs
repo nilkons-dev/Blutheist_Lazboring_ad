@@ -25,6 +25,12 @@ pub struct Checkpoint {
     /// Calendar day of the last counter reading.
     #[serde(default)]
     read_day: String,
+    /// Grows each time steps are collected, so a journal is applied only once.
+    #[serde(default)]
+    pub seq: u64,
+    /// Paused by the user from the notification; steps meanwhile are never counted.
+    #[serde(default)]
+    pub paused: bool,
     /// Sensor time (ms since boot) of the last counter reading.
     #[serde(default)]
     t_ms: i64,
@@ -60,6 +66,12 @@ pub struct Fusion {
     counted: u32,
     rejected: u32,
     counter_value: u64,
+    /// Where this session's steps came from or went, for the diagnostics report.
+    raw: u64,
+    stand_in: u32,
+    shake_dropped: u64,
+    /// Wall clock of the last journal snapshot.
+    journal_at: i64,
     pub riding: bool,
     /// Set while a vehicle is detected.
     pub held: bool,
@@ -84,7 +96,10 @@ impl Fusion {
         let riding = self.riding;
         *self = Fusion { mask, riding, ..Default::default() };
         // Steps from an earlier day are never recovered into today.
+        // A pause outlives midnight and restarts.
+        let paused = saved.as_ref().is_some_and(|c| c.paused);
         self.checkpoint = saved.filter(|c| c.day == day).unwrap_or_default();
+        self.checkpoint.paused = paused;
         self.checkpoint.day = day.into();
     }
 
@@ -132,6 +147,7 @@ impl Fusion {
             if self.detector_dead { " (detector silent)" } else { "" });
         out += &format!("Hardware counter value: {}\n", self.counter_value);
         out += &format!("Steps this session: {}, events rejected by motion filter: {}\n", self.counted, self.rejected);
+        out += &format!("Counter rise this session: {}, dropped as shaking: {}, added by other sensors: {}\n", self.raw, self.shake_dropped, self.stand_in);
         out += &format!("Still-phone gravity: {:.2} m/s2 ({})\n", self.gravity(), if self.rest > 0.0 { "measured" } else { "default" });
         out
     }
@@ -139,13 +155,12 @@ impl Fusion {
     /// A step seen by a sensor other than the counter while the counter leads.
     fn watch_counter(&mut self, n: u32) {
         self.quiet += n;
-        // The counter reports late, in batches: vehicle detection needs live steps.
-        self.seen += n;
         // Vehicle detection needs live steps; counter readings arrive in batches.
         self.seen += n;
         // 40 clear steps and no counter movement: the counter is not working.
         if n > 0 && self.quiet >= 40 {
             self.counter_dead = true;
+            self.stand_in += self.quiet;
             self.add(self.quiet);
             self.quiet = 0;
         }
@@ -163,7 +178,33 @@ impl Fusion {
     }
 
     pub fn take_closed(&mut self) -> Option<(String, u32)> {
-        self.closed.take()
+        let c = self.closed.take();
+        if c.is_some() {
+            self.checkpoint.seq += 1;
+        }
+        c
+    }
+
+    /// Collect the steps waiting to be added.
+    pub fn take(&mut self) -> u32 {
+        if self.pending > 0 {
+            self.checkpoint.seq += 1;
+        }
+        std::mem::take(&mut self.pending)
+    }
+
+    /// Uncollected steps to write to disk, at most once in 5 s. They pile up
+    /// only while the screen timer is not running.
+    pub fn journal(&mut self, wall_ms: i64) -> Option<crate::journal::Journal> {
+        if (self.pending == 0 && self.closed.is_none()) || wall_ms - self.journal_at < 5_000 {
+            return None;
+        }
+        self.journal_at = wall_ms;
+        Some(self.snapshot())
+    }
+
+    pub fn snapshot(&self) -> crate::journal::Journal {
+        crate::journal::Journal { checkpoint: self.checkpoint.clone(), pending: self.pending, closed: self.closed.clone() }
     }
 
     fn gravity(&self) -> f64 {
@@ -282,7 +323,9 @@ impl Fusion {
                         self.shadow += n;
                         if self.shadow >= 30 {
                             self.detector_dead = true;
-                            self.add(self.shadow);
+                            let n = std::mem::take(&mut self.shadow);
+                            // A leading counter already has these steps.
+                            if source == Source::Counter { self.watch_counter(n) } else { self.add(n) }
                         }
                     }
                 }
@@ -307,21 +350,27 @@ impl Fusion {
             }
             COUNTER => {
                 self.counter_value = v[0] as u64;
+                // After a reboot the counter and the uptime both start again.
+                let rebooted = self.checkpoint.counter.boot().is_some_and(|b| b != boot);
                 let delta = self.checkpoint.counter.advance(boot, v[0] as u64);
-                let ahead = std::mem::take(&mut self.checkpoint.ahead);
+                let ahead = if rebooted { 0 } else { self.checkpoint.ahead };
+                // A lagging counter may cover only part of `ahead`: keep the rest.
+                // Capped, so a counter that restarts late is not muted for long.
+                let rest = if delta == 0 { 0 } else { ahead.saturating_sub(delta).min(60) };
                 // `ahead` holds what a stand-in source already added: never count twice.
                 let fresh = delta.saturating_sub(ahead);
                 let c = &self.checkpoint;
-                let since = if t_ms > c.t_ms { t_ms - c.t_ms } else { t_ms };
+                let since = if !rebooted && t_ms > c.t_ms { t_ms - c.t_ms } else { t_ms };
                 let same_day = c.read_day.is_empty() || c.read_day == c.day;
                 if delta > 0 {
                     self.quiet = 0;
                     self.counter_dead = false;
                 }
                 if self.recovered {
+                    self.raw += delta;
                     // Live readings count in full; a long gap across midnight does not.
                     if self.mostly_shaking(t_ms) {
-                        self.rejected += fresh as u32;
+                        self.shake_dropped += fresh;
                     } else if same_day || since <= 60_000 {
                         self.add(fresh as u32);
                     }
@@ -334,7 +383,7 @@ impl Fusion {
                     }
                 }
                 self.recovered = true;
-                self.checkpoint.ahead = 0;
+                self.checkpoint.ahead = rest;
                 self.checkpoint.t_ms = t_ms;
                 self.checkpoint.read_day = self.checkpoint.day.clone();
             }
@@ -357,7 +406,7 @@ impl Fusion {
         if self.source() != Source::Counter || self.mask & (DETECTOR | ACCEL) == 0 {
             self.seen += n;
         }
-        if !self.riding && !self.held {
+        if !self.riding && !self.held && !self.checkpoint.paused {
             self.counted += n;
             self.pending += n;
             self.checkpoint.ahead += n as u64;
@@ -627,6 +676,65 @@ mod tests {
         assert_eq!(counted_with(0.8, 1.5, 0.8, false), 20);
         assert_eq!(counted_with(2.5, 1.8, 2.0, false), 20);
         assert_eq!(counted_with(9.0, 2.8, 5.0, false), 20);
+    }
+
+    #[test]
+    fn silent_detector_never_adds_on_top_of_counter() {
+        let mut f = new(ALL | COUNTER);
+        count(&mut f, 1, 100.0, 1);
+        for t in (20..60_000).step_by(20) {
+            let z = 9.8 + 3.0 * (t as f64 / 1000.0 * 1.8 * TAU).sin();
+            f.feed(ACCEL, t, [0.0, 0.0, z as f32], 1);
+            if t % 5000 == 0 {
+                count(&mut f, t + 1, 100.0 + (t as f32 * 0.0018).floor(), 1);
+            }
+        }
+        count(&mut f, 60_001, 208.0, 1);
+        assert_eq!(f.pending, 108);
+    }
+
+    #[test]
+    fn lagging_counter_does_not_repeat_stand_in_steps() {
+        let mut f = new(DETECTOR | COUNTER);
+        count(&mut f, 1, 100.0, 1);
+        for i in 1..=60 {
+            f.feed(DETECTOR, i * 500, [1.0, 0.0, 0.0], 1);
+        }
+        count(&mut f, 31_000, 130.0, 1); // the counter catches up in two parts
+        count(&mut f, 32_000, 160.0, 1);
+        assert_eq!(f.pending, 60);
+    }
+
+    #[test]
+    fn paused_steps_are_never_counted_even_after_a_restart() {
+        let mut f = new(COUNTER);
+        count(&mut f, 1, 100.0, 1);
+        count(&mut f, 20_000, 120.0, 1);
+        f.checkpoint.paused = true;
+        count(&mut f, 40_000, 150.0, 1);
+        assert_eq!(f.pending, 20);
+        let mut g = Fusion::default();
+        g.start(COUNTER, Some(f.checkpoint.clone()), "d");
+        count(&mut g, 60_000, 190.0, 1);
+        assert!(g.checkpoint.paused && g.pending == 0);
+        g.checkpoint.paused = false;
+        count(&mut g, 70_000, 195.0, 1);
+        assert_eq!(g.pending, 5);
+        let mut next = Fusion::default();
+        next.start(COUNTER, Some(f.checkpoint), "e");
+        assert!(next.checkpoint.paused);
+    }
+
+    /// The new uptime is larger than the old one, so it looks like a short gap.
+    #[test]
+    fn steps_since_a_reboot_are_capped_by_uptime_not_by_the_old_clock() {
+        let mut f = new(COUNTER);
+        count(&mut f, 3_600_000, 900.0, 1);
+        f.checkpoint.ahead = 30; // added by a stand-in before the reboot
+        let mut g = Fusion::default();
+        g.start(COUNTER, Some(f.checkpoint), "d");
+        count(&mut g, 3_610_000, 2000.0, 2);
+        assert_eq!(g.pending, 2000);
     }
 
     #[test]

@@ -12,6 +12,8 @@ pub struct WalkCheck {
     fixes: VecDeque<(f64, f64, f64, i64)>,
     held: VecDeque<(i64, u32)>,
     last_call: i64,
+    /// Steps thrown away because GPS showed no movement.
+    pub dropped: u32,
 }
 
 impl WalkCheck {
@@ -49,7 +51,7 @@ impl WalkCheck {
             self.held.push_back((now, steps));
         }
         while self.held.front().is_some_and(|h| now - h.0 > HOLD_MS) {
-            self.held.pop_front();
+            self.dropped += self.held.pop_front().map_or(0, |h| h.1);
         }
         0
     }
@@ -89,6 +91,12 @@ mod tests {
     fn walking_is_counted_and_standing_shake_is_not() {
         assert!(run(1.2, 8.0, 60) >= 110);
         assert_eq!(run(0.0, 8.0, 60), 0);
+        let mut w = WalkCheck::default();
+        for s in 1..=60 {
+            w.on_fix(22.0, 89.0, 8.0, s * 1000);
+            w.filter(s * 1000, 1);
+        }
+        assert!(w.dropped >= 10);
     }
 
     #[test]

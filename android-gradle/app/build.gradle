@@ -12,7 +12,7 @@ android {
         minSdk 26
         targetSdk 34
         // cargo-apk used 16842752 for 1.0.0; this must only ever go up.
-        versionCode 16842753
+        versionCode 16842756
         versionName "1.0.0"
         // CI test builds (no permanent key) get their own package, so the real app and its data stay.
         if (System.getenv("LAZBORING_TEST_BUILD")) applicationIdSuffix ".test"

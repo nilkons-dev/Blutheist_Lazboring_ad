@@ -5,12 +5,11 @@
 | 2 Vehicle detection | Code written, simulated only | Road tests, tuning, slow traffic, event history, notification buttons (needs Stage 3) |
 | 3A Keep-alive foreground service | Code written; Android target type-check and javac pass; APK not built | CI build, screen-off phone test |
 | 3A location fix | COARSE + FINE requested together; ride adds location type to the service | CI build, grant location on Android 12+, screen-off ride |
-| 3B Background state, notification actions, recovery | Not started | See brief |
+| 3B Background state, notification actions, recovery | Items a, b, c written, not run on a phone | Phone check of a, b, c; item d needs measured gaps |
 | 4 GPS route tracking | Not started (only bike distance exists) | Filtering, route storage, local polyline, history |
 | 5 Integration and optimization | Not started | Diagnostics, sensor sampling, battery measurement |
 | 6 Final testing and release | Not started | Device matrix, field tests, versionCode, release notes |
 
-Vehicle detection is only fully useful after Stage 3, because sensors pause in the background.
 
 ## Step fix after the first phone test (2026-12-22)
 Phone result: one hour of walking/running/riding showed 0 steps. Cause NOT confirmed (no sensor data).
@@ -41,3 +40,43 @@ with a pace label. Indoors / poor GPS passes steps through, so indoor shaking th
 count. Backlog after a stalled timer (screen off) is not judged. Held steps are lost if the app is closed.
 Verified: 129 simulated core tests, desktop cargo check. Not verified: APK build, phone behaviour.
 Latest source: `Lazboring-Stage3A-walkcheck.zip`. Then Stage 3B.
+
+## Latest: location asked with the other permissions (2026-12-23)
+Phone results for the previous build: hand shaking no longer counts; 93 of 100 walked steps with GPS on.
+Change: the GPS walk check button is gone. The first "Start counting steps" asks activity, location and
+notifications together; with precise location the GPS check runs automatically while counting (more battery).
+Not verified: APK build and phone behaviour of this change. Stage 3B not started.
+Latest source: `Lazboring-Stage3A-autogps.zip`. Next: check battery and the 93/100 gap (export diagnostics),
+then Stage 3B item a.
+
+## Step over-count fix + Stage 3B item a (2026-12-23)
+Phone report: 2-6 extra steps per walk, sometimes 10-12+ too many or too few. Device cause NOT confirmed.
+Reproduced in simulation and fixed (both over-counts):
+- silent step detector: accelerometer steps were added on top of the leading counter (108 walked, 129 counted);
+- lagging counter: the unmatched part of stand-in steps was forgotten and counted again (60 walked, 90 counted).
+Also fixed: vehicle detection saw each live step twice.
+3B item a: `journal.rs` (sensor thread writes uncollected steps every 5 s; applied once after a restart) and
+vehicle detection updated on the sensor thread; the timer only shows the message. versionCode 16842754.
+Diagnostics now shows: counter rise, dropped as shaking, added by other sensors, dropped by GPS check, longest timer gap.
+Verified: 134 core tests (simulated), desktop `cargo check`. Not run: Android target check, javac (android.rs
+and Java unchanged), APK build, phone.
+Possible under-count left by design: with a good GPS fix, walking within about 12 m drops steps after 45 s.
+
+## Stage 3B item b: notification Pause/Resume (2026-12-23)
+The tracking notification has one button (Pause or Resume). It calls Rust directly (`TrackingService.control`),
+so it works while the screen timer is stopped. Pause is saved (`Checkpoint.paused`), survives restart and
+midnight; steps taken while paused are never counted. The in-app step button resumes a paused count.
+A redraw uses `notify`, not `startForeground`. versionCode 16842755.
+Verified: 135 core tests (simulated), desktop and aarch64-linux-android `cargo check` (C compiler and d8 were
+stand-ins; nothing linked or dexed, GPS bridge not built), javac of all Java against android-34.
+Not verified: APK build, the buttons on a phone. Events the phone delays until after Resume may be counted.
+
+## Stage 3B item c: restart and reboot recovery (2026-12-23)
+Fixed (reproduced in a test): after a reboot, recovery was capped by the difference of the two uptimes (2000 steps
+became 35) and subtracted stand-in steps of the old boot.
+Added: `RecoveryReceiver` reminds "Step counting stopped. Tap to continue." after reboot or app update, and the
+sticky service does the same when Android restarts it after a kill, only if counting was on and not paused.
+Counting itself cannot restart without opening the app (Rust lives in the activity); opening it resumes and
+recovers same-day steps from the hardware counter. One service instance, no duplicates. Force stop blocks all
+of this. versionCode 16842756.
+Verified: 137 core tests (simulated), javac, manifest parses. Not verified: APK build, anything on a phone.

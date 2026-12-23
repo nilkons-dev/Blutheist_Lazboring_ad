@@ -66,8 +66,6 @@ pub struct State {
     /// Challenge length in days; 0 means lifetime.
     pub plan: u32,
     pub strict: bool,
-    /// Count outdoor steps only while GPS shows movement.
-    pub gps_walk: bool,
     pub name: String,
     pub streak: u32,
     pub best: u32,
@@ -112,7 +110,6 @@ impl Default for State {
             rem: true,
             hap: true,
             step_checkpoint: None,
-            gps_walk: false,
             sync: true,
             acc: 0,
             rules: vec![

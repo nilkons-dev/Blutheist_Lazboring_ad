@@ -52,6 +52,11 @@ fn millis() -> i64 {
 struct Shared {
     fusion: Mutex<Fusion>,
     walk: Mutex<lazboring_core::walk::WalkCheck>,
+    /// Vehicle change made on the sensor thread, waiting to be shown.
+    vehicle_change: Mutex<Option<bool>>,
+    vehicle_at: std::sync::atomic::AtomicI64,
+    /// Set when the notification paused or resumed; the timer redraws the screen.
+    control_changed: std::sync::atomic::AtomicBool,
     resumed: std::sync::atomic::AtomicBool,
     ride: Mutex<RideTracker>,
     vehicle: Mutex<Vehicle>,
@@ -78,6 +83,9 @@ pub struct Ctrl {
     /// Start counting as soon as the activity permission is granted.
     awaiting_permission: bool,
     step_error: String,
+    /// Longest wait between two timer ticks while counting (diagnostics).
+    last_tick: i64,
+    longest_gap: i64,
     diag_age: u32,
     /// GPS running for vehicle detection (not a bike ride).
     vehicle_gps: bool,
@@ -133,6 +141,24 @@ fn set_error(st: &AppState, k: usize, e: &str) {
     }
 }
 
+/// 0 asks, 1 pauses, 2 resumes. Returns true while counting is paused.
+/// Runs on any thread, so it works while the screen timer is stopped.
+fn step_control(sh: &Shared, journal: &std::path::Path, command: i32) -> bool {
+    if command == 2 && sh.fusion.lock().unwrap().held {
+        sh.vehicle.lock().unwrap().resume();
+        sh.fusion.lock().unwrap().held = false;
+        *sh.vehicle_change.lock().unwrap() = None;
+    }
+    let mut f = sh.fusion.lock().unwrap();
+    if command != 0 {
+        f.checkpoint.paused = command == 1;
+        // Written at once, so the choice survives the process being killed.
+        let _ = lazboring_core::journal::write(journal, &f.snapshot());
+        sh.control_changed.store(true, Relaxed);
+    }
+    f.checkpoint.paused || f.held
+}
+
 pub fn start(ui: &MainWindow) {
     let plat = platform::current();
     let dir = plat.data_dir();
@@ -165,6 +191,8 @@ pub fn start(ui: &MainWindow) {
         awaiting_permission: false,
         step_error: String::new(),
         diag_age: 0,
+        last_tick: 0,
+        longest_gap: 0,
         vehicle_gps: false,
         riding: false,
         period: 2,
@@ -362,8 +390,20 @@ impl Ctrl {
 
     fn tick(&mut self) {
         let now = clock::now();
+        let ms = millis();
+        if self.tracking && self.last_tick > 0 {
+            self.longest_gap = self.longest_gap.max(ms - self.last_tick);
+        }
+        self.last_tick = ms;
+        // Before anything resumes: steps a killed process had not yet saved.
+        if !self.shared.resumed.load(Relaxed) {
+            self.recover_journal();
+        }
         self.flush_old_steps(&now.date);
         self.watch_vehicle();
+        if self.shared.control_changed.swap(false, Relaxed) {
+            self.refresh_steps();
+        }
         self.tick_workout();
         if let Some(out) = self.eng.rollover(&now) {
             self.after_day(out);
@@ -388,7 +428,7 @@ impl Ctrl {
         if moved {
             self.eng.s.step_checkpoint = checkpoint;
         }
-        let steps = if self.tracking && !self.riding && self.eng.s.gps_walk {
+        let steps = if self.tracking && !self.riding && self.vehicle_gps {
             self.shared.walk.lock().unwrap().filter(millis(), steps)
         } else {
             steps
@@ -682,7 +722,6 @@ impl Ctrl {
             // activity
             "track-toggle" => self.toggle_tracking(),
             "diag-refresh" => self.refresh_diagnostics(),
-            "gps-walk" => self.toggle_gps_walk(),
             "diag-save" => {
                 let text = self.diagnostics_text();
                 let msg = if self.plat.save_report(&text) { "Saved sensor_diagnostics.txt to Downloads" } else { "Could not save the file: use Share" };
@@ -894,19 +933,14 @@ impl Ctrl {
         if !self.tracking || self.riding {
             return;
         }
-        let now = millis();
-        let motion = self.shared.fusion.lock().unwrap().motion();
-        let (change, gps) = {
-            let mut v = self.shared.vehicle.lock().unwrap();
-            (v.update(now, motion), v.wants_gps(now, motion))
-        };
-        if let Some(inside) = change {
-            self.shared.fusion.lock().unwrap().held = inside;
+        // The sensor thread pauses and resumes; this only tells the user.
+        if let Some(inside) = self.shared.vehicle_change.lock().unwrap().take() {
             let msg = if inside { "Vehicle detected: steps paused. Tap the step button to resume." } else { "Walking again: steps resumed" };
             self.plat.notify("Lazboring", msg);
             self.toast(msg);
+            self.plat.refresh_notification();
         }
-        let gps = gps || self.eng.s.gps_walk;
+        let gps = true; // GPS stays on: it also verifies walking
         // Never prompts: without location permission detection stays off.
         if gps && !self.vehicle_gps && self.plat.has_location() {
             let sh = self.shared.clone();
@@ -915,6 +949,10 @@ impl Ctrl {
                 sh.walk.lock().unwrap().on_fix(lat, lon, acc, millis());
             });
             self.vehicle_gps = self.plat.start_gps(sink).is_ok();
+            // Location may have been granted after the service started: add that type.
+            if self.vehicle_gps {
+                self.plat.keep_alive(true);
+            }
         } else if !gps && self.vehicle_gps {
             self.stop_vehicle_gps();
         }
@@ -929,7 +967,9 @@ impl Ctrl {
 
     fn reset_vehicle(&mut self) {
         self.stop_vehicle_gps();
+        *self.shared.walk.lock().unwrap() = Default::default();
         *self.shared.vehicle.lock().unwrap() = Vehicle::default();
+        *self.shared.vehicle_change.lock().unwrap() = None;
         self.shared.fusion.lock().unwrap().held = false;
     }
 
@@ -956,19 +996,35 @@ impl Ctrl {
     fn take_steps(&self, day: &str) -> (u32, Option<lazboring_core::fusion::Checkpoint>) {
         let mut f = self.shared.fusion.lock().unwrap();
         if !self.tracking {
-            return (std::mem::take(&mut f.pending), None);
+            return (f.take(), None);
         }
         f.set_day(day);
-        (std::mem::take(&mut f.pending), Some(f.checkpoint.clone()))
+        (f.take(), Some(f.checkpoint.clone()))
+    }
+
+    fn journal_path(&self) -> std::path::PathBuf {
+        self.path.with_file_name("steps.journal")
+    }
+
+    fn recover_journal(&mut self) {
+        let path = self.journal_path();
+        if let Some(j) = lazboring_core::journal::read(&path) {
+            if lazboring_core::journal::apply(&mut self.eng, j) {
+                self.save();
+                self.refresh_steps();
+            }
+        }
+        let _ = std::fs::remove_file(path);
     }
 
     fn toggle_tracking(&mut self) {
         let today = clock::now().date;
         let day = today.iso();
         // While auto-paused, the button means "resume".
-        if self.tracking && self.shared.fusion.lock().unwrap().held {
-            self.shared.vehicle.lock().unwrap().resume();
-            self.shared.fusion.lock().unwrap().held = false;
+        if self.tracking && step_control(&self.shared, &self.journal_path(), 0) {
+            step_control(&self.shared, &self.journal_path(), 2);
+            self.plat.refresh_notification();
+            self.refresh_steps();
             self.toast("Step counting resumed");
             return;
         }
@@ -982,20 +1038,47 @@ impl Ctrl {
             self.eng.add_steps(&today, steps);
             self.eng.s.step_checkpoint = None;
             self.save();
+            let _ = std::fs::remove_file(self.journal_path());
             self.refresh_steps();
             self.toast("Step counting paused");
             return;
         }
         // The mask is set after registration; early events are still kept.
         self.shared.fusion.lock().unwrap().start(0, self.eng.s.step_checkpoint.clone(), &day);
+        let _ = std::fs::remove_file(self.journal_path());
+        self.last_tick = 0;
+        self.longest_gap = 0;
+        let journal = self.journal_path();
         let sh = self.shared.clone();
         let sink: platform::SensorSink = Arc::new(move |kind, t, v, boot| {
             let day = clock::now().date.iso();
             let mut f = sh.fusion.lock().unwrap();
             f.set_day(&day);
-            f.note(kind, millis());
+            let now = millis();
+            f.note(kind, now);
             f.feed(kind, t, v, boot);
+            let snapshot = f.journal(now);
+            // Vehicle detection once a second, without waiting for the screen timer.
+            let motion = (!f.riding && now - sh.vehicle_at.load(Relaxed) >= 1000).then(|| f.motion());
+            // Written under the lock: the notification button writes the same file.
+            if let Some(j) = snapshot {
+                let _ = lazboring_core::journal::write(&journal, &j);
+            }
+            let paused = f.checkpoint.paused;
+            drop(f);
+            if motion.is_some() {
+                sh.vehicle_at.store(now, Relaxed);
+            }
+            if let Some(motion) = motion.filter(|_| !paused) {
+                let change = sh.vehicle.lock().unwrap().update(now, motion);
+                if let Some(inside) = change {
+                    sh.fusion.lock().unwrap().held = inside;
+                    *sh.vehicle_change.lock().unwrap() = Some(inside);
+                }
+            }
         });
+        let (sh, path) = (self.shared.clone(), self.journal_path());
+        self.plat.set_control(Arc::new(move |command| step_control(&sh, &path, command)));
         match self.plat.start_steps(sink) {
             Ok(m) => {
                 self.shared.fusion.lock().unwrap().set_mask(m);
@@ -1014,38 +1097,18 @@ impl Ctrl {
         }
     }
 
-    fn toggle_gps_walk(&mut self) {
-        let on = !self.eng.s.gps_walk;
-        if on && !self.plat.has_location() {
-            // Starting GPS asks for the permission.
-            let _ = self.plat.start_gps(Arc::new(|_, _, _, _| {}));
-            self.toast("Allow precise location, then tap again");
-            return;
-        }
-        self.eng.s.gps_walk = on;
-        self.save();
-        *self.shared.walk.lock().unwrap() = Default::default();
-        if self.tracking && !self.riding {
-            // Restart so that the fixes reach both users, and the service gains the location type.
-            self.stop_vehicle_gps();
-            if on {
-                self.plat.keep_alive(true);
-            }
-        }
-        self.refresh_steps();
-        self.toast(if on { "GPS walk check on" } else { "GPS walk check off" });
-    }
-
     fn diagnostics_text(&self) -> String {
         let fusion = self.shared.fusion.lock().unwrap();
         let state = if self.tracking { "on" } else { "off" };
-        let pause = if fusion.held { "vehicle" } else if fusion.riding { "bike ride" } else { "none" };
+        let pause = if fusion.checkpoint.paused { "you" } else if fusion.held { "vehicle" } else if fusion.riding { "bike ride" } else { "none" };
         let error = if self.step_error.is_empty() { "none" } else { &self.step_error };
         format!(
-            "{}Counting: {state}, paused by: {pause}\nLast error: {error}\nGPS walk check: {}, pace: {}\n{}",
+            "{}Counting: {state}, paused by: {pause}\nLast error: {error}\nGPS walk check: {}, pace: {}, steps dropped by it: {}\nLongest timer gap while counting: {} s\n{}",
             self.plat.device_report(),
-            if self.eng.s.gps_walk { "on" } else { "off" },
+            if self.vehicle_gps { "on" } else { "off" },
             self.shared.walk.lock().unwrap().pace(millis()).unwrap_or_else(|| "no fresh GPS".into()),
+            self.shared.walk.lock().unwrap().dropped,
+            self.longest_gap / 1000,
             fusion.report(millis())
         )
     }
@@ -1214,14 +1277,13 @@ impl Ctrl {
         let left = if to_go == 0 { "Goal reached 🎉".to_string() } else { format!("{} to go", thousands(to_go as i64)) };
         let prog = (a.steps as f32 / goal as f32).min(1.0);
         let (tracking, riding) = (self.tracking, self.riding);
-        let gps_walk = e.s.gps_walk;
+        let paused = self.shared.fusion.lock().unwrap().checkpoint.paused;
         self.with_ui(|ui| {
             let st = ui.global::<AppState>();
             st.set_steps_text(ss(&steps));
             st.set_steps_goal(ss(&goal_s));
             st.set_steps_progress(prog);
-            st.set_tracking(tracking);
-            st.set_gps_walk(gps_walk);
+            st.set_tracking(tracking && !paused);
             st.set_riding(riding);
             st.set_walk_km(ss(&walk));
             st.set_bike_km(ss(&bike));

@@ -3,7 +3,7 @@
 //!
 //! NOTE: this file only compiles for `target_os = "android"` (built in CI).
 
-use super::{SensorSink, GpsSink, Platform};
+use super::{ControlSink, SensorSink, GpsSink, Platform};
 use jni::{
     objects::{GlobalRef, JClass, JObject, JString, JValue},
     sys::{jdouble, jfloat, jint, jlong},
@@ -22,6 +22,7 @@ use std::{
 static APP: OnceLock<AndroidApp> = OnceLock::new();
 static STEP_SINK: Mutex<Option<SensorSink>> = Mutex::new(None);
 static STEP_OBJ: Mutex<Option<GlobalRef>> = Mutex::new(None);
+static CONTROL: Mutex<Option<ControlSink>> = Mutex::new(None);
 static ASKED_ACTIVITY: AtomicBool = AtomicBool::new(false);
 static GPS_SINK: Mutex<Option<GpsSink>> = Mutex::new(None);
 static GPS_OBJ: Mutex<Option<GlobalRef>> = Mutex::new(None);
@@ -135,9 +136,16 @@ impl Platform for AndroidPlatform {
         const ACTIVITY: &str = "android.permission.ACTIVITY_RECOGNITION";
         let hardware = self.activity_allowed();
         // Ask once; if refused, the next tap counts with the accelerometer.
-        if !hardware && !ASKED_ACTIVITY.swap(true, Ordering::SeqCst) {
-            request_permissions(&[ACTIVITY]);
-            return Err("Allow physical activity, then tap again".into());
+        // One prompt for everything counting needs: activity, location, notifications.
+        if (!hardware || !self.has_location()) && !ASKED_ACTIVITY.swap(true, Ordering::SeqCst) {
+            let mut wanted = vec![ACTIVITY, "android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"];
+            if with_env(|env, _| Ok(sdk_int(env) >= 33)).unwrap_or(false) {
+                wanted.push("android.permission.POST_NOTIFICATIONS");
+            }
+            request_permissions(&wanted);
+            if !hardware {
+                return Err("Allow the permissions; counting starts by itself".into());
+            }
         }
         *STEP_SINK.lock().unwrap() = Some(sink);
         let mask = with_env(|env, activity| {
@@ -207,6 +215,30 @@ impl Platform for AndroidPlatform {
                 ("stopService", "(Landroid/content/Intent;)Z")
             };
             env.call_method(activity, method, sig, &[JValue::Object(&intent)])?;
+            Ok(())
+        });
+    }
+
+    fn set_control(&self, sink: ControlSink) {
+        *CONTROL.lock().unwrap() = Some(sink);
+        // The service is part of the APK, so the activity's own loader finds it.
+        with_env(|env, activity| {
+            let loader = env.call_method(activity, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])?.l()?;
+            let name = env.new_string(format!("{PACKAGE}.TrackingService"))?;
+            let class = env.call_method(&loader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;", &[JValue::Object(&name)])?.l()?;
+            let native = NativeMethod { name: "control".into(), sig: "(I)Z".into(), fn_ptr: on_control as *mut c_void };
+            env.register_native_methods(&JClass::from(class), &[native])
+        });
+    }
+
+    fn refresh_notification(&self) {
+        with_env(|env, activity| {
+            let intent = env.new_object("android/content/Intent", "()V", &[])?;
+            let class = env.new_string(format!("{PACKAGE}.TrackingService"))?;
+            env.call_method(&intent, "setClassName", "(Landroid/content/Context;Ljava/lang/String;)Landroid/content/Intent;", &[JValue::Object(activity), JValue::Object(&class)])?;
+            let action = env.new_string("refresh")?;
+            env.call_method(&intent, "setAction", "(Ljava/lang/String;)Landroid/content/Intent;", &[JValue::Object(&action)])?;
+            env.call_method(activity, "startService", "(Landroid/content/Intent;)Landroid/content/ComponentName;", &[JValue::Object(&intent)])?;
             Ok(())
         });
     }
@@ -373,6 +405,11 @@ extern "system" fn on_fix(_env: JNIEnv, _class: JClass, lat: jdouble, lon: jdoub
     if let Some(sink) = GPS_SINK.lock().unwrap().as_ref() {
         sink(lat, lon, acc, t);
     }
+}
+
+extern "system" fn on_control(_env: JNIEnv, _class: JClass, command: jint) -> jni::sys::jboolean {
+    let sink = CONTROL.lock().unwrap().clone();
+    sink.is_some_and(|s| s(command)) as jni::sys::jboolean
 }
 
 // ---------------------------------------------------------------- step sensors

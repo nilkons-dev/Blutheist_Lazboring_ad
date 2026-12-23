@@ -14,6 +14,8 @@ crates/
     src/clock.rs         dates, countdown, local time
     src/format.rs        number / time text helpers
     src/storage.rs       atomic JSON persistence
+    src/journal.rs       steps written by the sensor thread, applied once after a restart
+  app/src/controller.rs  step_control: pause/resume shared by the step button and the notification
     src/catalog.rs       exercise catalogue (data/exercises.tsv)
     src/workout.rs       routines, sessions, body log, PR detection
     src/{onerm,plates,progression}.rs  1RM formulas, plate calculator, overload suggestions
@@ -113,4 +115,4 @@ Hardware step counter first; step detector or accelerometer only when it is miss
 ## Sensor diagnostics
 Profile > Sensor diagnostics shows device, sensors, permissions, event counts and the algorithm in use; export or share it.
 
-Optional GPS walk check (Home) counts outdoor steps only while the phone changes place.
+With precise location, the GPS walk check counts outdoor steps only while the phone changes place.

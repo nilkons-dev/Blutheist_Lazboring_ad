@@ -4,7 +4,7 @@ You are the senior Android/Rust engineer taking over my app. Write to me in Beng
 
 ## Files attached
 1. `Lazboring-00-original.zip`: my oldest main source, before any tracking work. Reference only.
-2. `Lazboring-Stage3A-walkcheck.zip`: the latest source. All work happens on this one.
+2. `Lazboring-Stage3A-autogps.zip`: the latest source. All work happens on this one.
 I may also attach a GitHub Actions log and phone test results.
 
 ## The app
@@ -67,7 +67,7 @@ Detector/accelerometer stand in if 40 of their steps pass with no counter moveme
 counting. Home shows a live sensor line while counting (source and event counts).
 Verified: 121 core tests, desktop `cargo check` of the app. Not verified: Android build, device accuracy.
 Next: get a screenshot of the sensor line after a 100-step walk before Stage 3B.
-Latest source: `Lazboring-Stage3A-walkcheck.zip`.
+Latest source: `Lazboring-Stage3A-autogps.zip`.
 
 ## Adaptive detection and diagnostics (2026-12-23)
 Zero-step report: root cause NOT confirmed (no device data). Reproduced in simulation and fixed:
@@ -77,7 +77,7 @@ Added: per-phone still-gravity calibration (learned each session, not saved), no
 without step sensors, Profile > Sensor diagnostics with refresh, Downloads export (Android 10+) and share.
 Verified: 125 core tests (simulated), desktop cargo check, android.rs type-check with a stubbed
 slint::android, javac against android-34. Not verified: APK build, anything on a phone, accuracy.
-Not done: saved calibration, Stage 3B. Latest source: `Lazboring-Stage3A-walkcheck.zip`.
+Not done: saved calibration, Stage 3B. Latest source: `Lazboring-Stage3A-autogps.zip`.
 Next: get sensor_diagnostics.txt after a counted 100-step walk and tune from it.
 
 ## Shake rejection and GPS walk check (2026-12-23)
@@ -87,4 +87,12 @@ Added: counter readings are dropped when the last few seconds look like clear sh
 with a pace label. Indoors / poor GPS passes steps through, so indoor shaking that looks like walking can still
 count. Backlog after a stalled timer (screen off) is not judged. Held steps are lost if the app is closed.
 Verified: 129 simulated core tests, desktop cargo check. Not verified: APK build, phone behaviour.
-Latest source: `Lazboring-Stage3A-walkcheck.zip`. Then Stage 3B.
+Latest source: `Lazboring-Stage3A-autogps.zip`. Then Stage 3B.
+
+## Latest: location asked with the other permissions (2026-12-23)
+Phone results for the previous build: hand shaking no longer counts; 93 of 100 walked steps with GPS on.
+Change: the GPS walk check button is gone. The first "Start counting steps" asks activity, location and
+notifications together; with precise location the GPS check runs automatically while counting (more battery).
+Not verified: APK build and phone behaviour of this change. Stage 3B not started.
+Latest source: `Lazboring-Stage3A-autogps.zip`. Next: check battery and the 93/100 gap (export diagnostics),
+then Stage 3B item a.
