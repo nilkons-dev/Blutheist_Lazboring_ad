@@ -66,6 +66,8 @@ pub struct Fusion {
     counted: u32,
     /// Counted steps already taken by the app.
     handed: u32,
+    /// Steps taken while the app was not running, added at the next start.
+    recovered_steps: u32,
     largest_jump: u64,
     rejected: u32,
     counter_value: u64,
@@ -151,6 +153,7 @@ impl Fusion {
         out += &format!("Hardware counter value: {}\n", self.counter_value);
         out += &format!("Steps this session: {}, events rejected by motion filter: {}\n", self.counted, self.rejected);
         out += &format!("Counter rise this session: {}, dropped as shaking: {}, added by other sensors: {}\n", self.raw, self.shake_dropped, self.stand_in);
+        out += &format!("Recovered after a restart: {}\n", self.recovered_steps);
         out += &format!("Taken by the app: {}, not yet taken: {}, largest single counter jump: {}\n", self.handed, self.pending, self.largest_jump);
         out += &format!("Still-phone gravity: {:.2} m/s2 ({})\n", self.gravity(), if self.rest > 0.0 { "measured" } else { "default" });
         out
@@ -190,6 +193,11 @@ impl Fusion {
     }
 
     /// Collect the steps waiting to be added.
+    /// Steps counted since counting started, and how many of them were recovered.
+    pub fn totals(&self) -> (u32, u32) {
+        (self.counted, self.recovered_steps)
+    }
+
     pub fn take(&mut self) -> u32 {
         self.handed += self.pending;
         if self.pending > 0 {
@@ -386,6 +394,7 @@ impl Fusion {
                     let missed = fresh.min(since as u64 * 7 / 2000);
                     if missed >= 10 {
                         self.add(missed as u32);
+                        self.recovered_steps += missed as u32;
                     }
                 }
                 self.recovered = true;

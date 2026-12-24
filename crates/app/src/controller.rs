@@ -59,6 +59,8 @@ struct Shared {
     resumed: std::sync::atomic::AtomicBool,
     track: Mutex<lazboring_core::route::Track>,
     gps: Mutex<lazboring_core::route::GpsStats>,
+    /// Events from other threads, saved by the next timer tick.
+    events: Mutex<Vec<String>>,
     vehicle: Mutex<Vehicle>,
     /// Bike distance waiting to be added, in millionths of a kilometre.
     micro_km: AtomicU64,
@@ -91,6 +93,8 @@ pub struct Ctrl {
     vehicle_gps: bool,
     /// Steps added to the day total since counting started (for diagnostics).
     added: u32,
+    watch: lazboring_core::events::Watch,
+    gps_off: bool,
     riding: bool,
     /// How many saved days before the newest one the route card shows.
     route_back: usize,
@@ -151,6 +155,12 @@ fn add_vehicle_metres(sh: &Shared, metres: f64) {
     }
 }
 
+/// A log line, stamped with the time and the steps counted so far.
+fn stamp(counted: u32, what: &str) -> String {
+    let now = clock::now();
+    format!("{} {:02}:{:02}:{:02} [{counted}] {what}", &now.date.iso()[5..], now.hour, now.minute, now.second)
+}
+
 /// 0 asks, 1 pauses, 2 resumes. Returns true while counting is paused.
 /// Runs on any thread, so it works while the screen timer is stopped.
 fn step_control(sh: &Shared, journal: &std::path::Path, command: i32) -> bool {
@@ -161,6 +171,10 @@ fn step_control(sh: &Shared, journal: &std::path::Path, command: i32) -> bool {
     }
     let mut f = sh.fusion.lock().unwrap();
     if command != 0 {
+        if f.checkpoint.paused != (command == 1) {
+            let what = if command == 1 { "Notification: Pause" } else { "Notification: Resume" };
+            sh.events.lock().unwrap().push(stamp(f.totals().0, what));
+        }
         f.checkpoint.paused = command == 1;
         // Written at once, so the choice survives the process being killed.
         let _ = lazboring_core::journal::write(journal, &f.snapshot());
@@ -205,6 +219,8 @@ pub fn start(ui: &MainWindow) {
         longest_gap: 0,
         vehicle_gps: false,
         added: 0,
+        watch: Default::default(),
+        gps_off: false,
         riding: false,
         route_back: 0,
         period: 2,
@@ -403,6 +419,7 @@ impl Ctrl {
     fn tick(&mut self) {
         let now = clock::now();
         let ms = millis();
+        let gap = if self.tracking && self.last_tick > 0 { (ms - self.last_tick) / 1000 } else { 0 };
         if self.tracking && self.last_tick > 0 {
             self.longest_gap = self.longest_gap.max(ms - self.last_tick);
         }
@@ -467,6 +484,7 @@ impl Ctrl {
             self.save();
             self.refresh_steps();
         }
+        self.record_events(gap);
         let info = if self.tracking {
             let pace = self.shared.walk.lock().unwrap().pace(millis()).map_or(String::new(), |p| format!("Pace: {p}. "));
             format!("{pace}{}", self.shared.fusion.lock().unwrap().diagnostics())
@@ -1132,6 +1150,9 @@ impl Ctrl {
                     let metres = sh.track.lock().unwrap().repaint(inside);
                     add_vehicle_metres(&sh, metres);
                     *sh.vehicle_change.lock().unwrap() = Some(inside);
+                    let counted = sh.fusion.lock().unwrap().totals().0;
+                    let what = if inside { "Vehicle detected" } else { "Walking again" };
+                    sh.events.lock().unwrap().push(stamp(counted, what));
                 }
             }
         });
@@ -1158,6 +1179,34 @@ impl Ctrl {
         self.refresh_steps();
     }
 
+    fn record_events(&mut self, gap_s: i64) {
+        // Asking the phone is slow, so only now and then.
+        if self.diag_age == 0 {
+            self.gps_off = self.vehicle_gps && !self.plat.gps_enabled();
+        }
+        let dropped = self.shared.walk.lock().unwrap().dropped;
+        let (counted, recovered, held) = {
+            let f = self.shared.fusion.lock().unwrap();
+            let (counted, recovered) = f.totals();
+            (counted, recovered, f.held)
+        };
+        let seen = lazboring_core::events::Seen {
+            counting: self.tracking,
+            held_by_vehicle: held,
+            gps_off: self.gps_off,
+            recovered,
+            dropped,
+        };
+        let mut lines = std::mem::take(&mut *self.shared.events.lock().unwrap());
+        lines.extend(self.watch.observe(seen, gap_s).iter().map(|m| stamp(counted, m)));
+        if !lines.is_empty() {
+            for line in lines {
+                lazboring_core::events::push(&mut self.eng.s.events, line);
+            }
+            self.save();
+        }
+    }
+
     fn diagnostics_text(&self) -> String {
         // One lock each, taken once: locking a mutex twice in one statement never returns.
         let shown = self.eng.s.act.steps;
@@ -1176,12 +1225,15 @@ impl Ctrl {
                 track.route.points.len(), track.route.gaps()
             )
         };
+        // Newest first, so the latest test is at the top.
+        let history: Vec<&str> = self.eng.s.events.iter().rev().take(60).map(String::as_str).collect();
+        let history = history.join("\n");
         let fusion = self.shared.fusion.lock().unwrap();
         let state = if self.tracking { "on" } else { "off" };
         let pause = if fusion.checkpoint.paused { "you" } else if fusion.held { "vehicle" } else if fusion.riding { "vehicle ride" } else { "none" };
         let error = if self.step_error.is_empty() { "none" } else { &self.step_error };
         format!(
-            "{}Counting: {state}, paused by: {pause}\nLast error: {error}\nGPS walk check: {}, pace: {}, steps dropped by it: {}, waiting: {}\nSteps shown on Home today: {}, added since start: {}\n{gps}\n{routes}\nLongest timer gap while counting: {} s\n{}",
+            "{}Counting: {state}, paused by: {pause}\nLast error: {error}\nGPS walk check: {}, pace: {}, steps dropped by it: {}, waiting: {}\nSteps shown on Home today: {}, added since start: {}\n{gps}\n{routes}\nLongest timer gap while counting: {} s\n{}\nEvent log [steps counted]:\n{history}",
             device,
             if self.vehicle_gps { "on" } else { "off" },
             pace,
@@ -1280,7 +1332,7 @@ impl Ctrl {
             st.set_route_day(ss(day.as_deref().unwrap_or("")));
             st.set_route_walk(ss(&walk));
             st.set_route_vehicle(ss(&ride));
-            st.set_route_walk_km(ss(format!("Walking {:.2} km", walk_m / 1000.0)));
+            st.set_route_walk_km(ss(format!("Walking (GPS) {:.2} km", walk_m / 1000.0)));
             st.set_route_vehicle_km(ss(format!("Vehicle {:.2} km", ride_m / 1000.0)));
             st.set_route_older(older);
             st.set_route_newer(newer);

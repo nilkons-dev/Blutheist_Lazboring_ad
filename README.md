@@ -126,3 +126,7 @@ Sensor diagnostics also shows the steps on Home and steps waiting for the GPS wa
 The day's route is stored in `routes/` and drawn on Home: walking green, vehicle red.
 
 The Route card shows the GPS state (waiting, weak, ready, lost). Profile > Sensor diagnostics lists the GPS fixes received.
+
+Sensor diagnostics ends with a timed event log for field tests.
+
+Android cloud backup is disabled (`allowBackup="false"`): uninstalling the app deletes its data.

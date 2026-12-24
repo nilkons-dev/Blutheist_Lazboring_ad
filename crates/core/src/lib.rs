@@ -4,6 +4,7 @@ pub mod auth;
 pub mod catalog;
 pub mod clock;
 pub mod engine;
+pub mod events;
 pub mod format;
 pub mod model;
 pub mod onerm;

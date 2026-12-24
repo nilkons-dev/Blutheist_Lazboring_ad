@@ -71,6 +71,8 @@ pub struct State {
     pub best: u32,
     /// One score (0–100) per finished day; 0 = missed.
     pub log: Vec<u32>,
+    /// Recent counting events for the diagnostics report.
+    pub events: Vec<String>,
     pub rem: bool,
     pub hap: bool,
     pub sync: bool,
@@ -147,6 +149,7 @@ impl Default for State {
             demo: true,
             h: 170,
             sg: 10000,
+            events: Vec::new(),
             dl: 30,
             act: Activity::default(),
             last: String::new(),

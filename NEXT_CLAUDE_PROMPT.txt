@@ -4,7 +4,7 @@ You are the senior Android/Rust engineer taking over my app from another session
 
 ## Attached
 1. `Lazboring-00-original.zip`: my oldest main source. Reference only, never edit.
-2. `Lazboring-Stage4B-location.zip`: the latest source. All work happens on this.
+2. `Lazboring-RC1.zip`: the latest source. All work happens on this.
 If I attach a newer ZIP, use that one. Read its `HANDOFF.md` and `TRACKING_PLAN.md` to find the real current stage; the newest dated section wins over older notes. I may also attach a CI log, `sensor_diagnostics.txt` or phone results.
 
 ## The app
@@ -23,7 +23,7 @@ Goal: accurate step counting that rejects fake movement; vehicle detection with 
 - Stage 3B item a (journal + vehicle update on the sensor thread) and item b (notification Pause/Resume, `Checkpoint.paused`, `step_control` in controller.rs) are written. Item c (restart/reboot recovery: `RecoveryReceiver`, sticky service reminder, reboot cap fix) is written. versionCode 16842756.
 - CI built an APK of `Stage3B-recovery` with no errors. On the phone it froze (app not responding) after permissions: a double mutex lock in `diagnostics_text`. Fixed and reproduced by `crates/app/tests/freeze.rs`; confirmed gone on the phone (OPPO CPH2669, Android 14).
 - Phone walk: 100 counted, Home 95, diagnostics 30 s later counter rise 105, nothing filtered. Cause unknown; diagnostics now shows the Home value. versionCode 16842758.
-- Stage 4A/4B written: day route auto-recorded while counting, walking green, vehicle red, Home route card, button "Start vehicle ride" (no bike feature, user decision). versionCode 16842762. 140 core tests, freeze test. Not built as APK, no real journey.
+- Stage 4A/4B written: day route auto-recorded while counting, walking green, vehicle red, Home route card, button "Start vehicle ride" (no bike feature, user decision). versionCode 16842765. 140 core tests, freeze test. Not built as APK, no real journey.
 - Verified: freeze test, 137 simulated core tests, javac; desktop and aarch64 Android `cargo check` as of item b. NOT verified: APK build or phone run of the diagnostics change; 3B-a, b, c.
 
 ## Latest: Phone walk on Stage 4B + GPS and step diagnostics (2026-12-23)
@@ -33,7 +33,7 @@ Same report: session and counter rise 114, Home 103, nothing dropped or waiting 
 NOT explained by the code read so far (last time 105 vs 95).
 Added (no counting or route rule changed): diagnostics lines "Phone GPS switch", "GPS fixes received", "added since
 start", "Taken by the app / not yet taken / largest single counter jump"; GPS status line on the Route card.
-versionCode 16842762. Verified: 141 core tests (simulated), freeze test, javac, aarch64 Android `cargo check`
+versionCode 16842765. Verified: 141 core tests (simulated), freeze test, javac, aarch64 Android `cargo check`
 (stand-in C compiler and d8). Not verified: APK build, phone, how the status line looks.
 Next: outdoors, wait for "GPS: ready", walk 200 m with one turn, send diagnostics and a Home screenshot.
 
@@ -42,9 +42,35 @@ User: a counted 100-step walk was counted correctly. Diagnostics: all four senso
 no fallback, counter rise 147 = taken 144 + pending 3, largest counter jump 15. "Phone GPS switch: off" and
 0 GPS fixes: that is why no route was drawn in this run. Route, vehicle detection and GPS walk check are untested.
 The older 114 vs 103 gap did not show this time; its cause was never confirmed.
-Added: Route card and start toast say when Location is off, with a "Turn on Location" button. versionCode 16842762.
+Added: Route card and start toast say when Location is off, with a "Turn on Location" button. versionCode 16842765.
 Verified: freeze test, aarch64 Android `cargo check` (stand-in C compiler and d8). Not verified: APK, phone.
 Next: Location on, outdoor 200 m with a turn (4A/4B); then 3B-a (screen off, notification Pause/Resume) and 3B-b (reboot).
+
+## Latest: Phone result: route works on the phone; clearer distance labels (2026-12-23)
+Real device (OPPO CPH2669): 1,423 steps on Home; route drawn, 0.88 km GPS against 1.00 km from steps (x 0.71 m);
+1,152 usable fixes, best +-4 m, 0 gaps, longest timer gap 1 s. Report adds up: rise 1458 + 20 recovered = 1478
+(the 20 is inferred from the code) = taken 1466 + pending 12; 1466 - 43 dropped by GPS check = 1423.
+Not known: whether the 43 dropped steps were real. Vehicle route untested (no ride yet).
+Changed: "Walk (from steps)" and "Walking (GPS)" labels, status line wording, diagnostics "Recovered after a
+restart". versionCode 16842765. Verified: 141 core tests, freeze test. Not verified: APK, phone.
+Next: user's Pause/Resume and reboot checks (3B), a real vehicle ride (4B), whether the 43 drops were real walking.
+
+## Latest: Event log for field tests (2026-12-23)
+`core/src/events.rs` + `State.events` (last 150 lines, saved): counting on/off, notification Pause/Resume,
+vehicle pause/end, Location off/on, recovered steps, GPS-check drops, screen-timer gaps of 60 s or more. Each line
+has the time and the steps counted so far. The newest 60 are in Sensor diagnostics. Lines from other threads are
+saved at the next timer tick, so they are lost if the process dies before it. versionCode 16842765.
+Verified: 143 core tests, freeze test. Not verified: aarch64 check (no platform code changed), APK, phone.
+Next: one field session (Pause/Resume with screen off, reboot, ride, 30 min screen off), then one report.
+
+## Latest: Release candidate 1 (2026-12-23)
+User decision: field tests happen after receiving the final version, so this is a release candidate, not a tested
+final. Changed: `android:allowBackup="false"` (Android could back the app data, including GPS routes, up to the
+cloud), corrected the step-counter help text. versionCode 16842765.
+Verified: 143 core tests, freeze test, javac, aarch64 Android `cargo check`. Not verified: APK build, phone.
+Never checked on a phone: notification Pause/Resume, reboot recovery, long screen-off counting, vehicle ride,
+event log, Location-off button. Unknown: whether the 43 steps dropped by the GPS check were real; battery use.
+No wake lock (needs phone data). Next: the user's field session, then fix what the report shows.
 
 ## Rules that must hold
 - Hardware step counter first; detector/accelerometer stand in only if it is silent. Never count a step twice.

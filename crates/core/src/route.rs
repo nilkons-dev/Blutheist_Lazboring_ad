@@ -138,7 +138,7 @@ impl GpsStats {
         } else if self.last > MAX_ACCURACY {
             format!("GPS: weak signal (±{:.0} m), not drawn yet", self.last)
         } else {
-            format!("GPS: ready (±{:.0} m). The line appears after 20 m.", self.last)
+            format!("GPS: ready (±{:.0} m)", self.last)
         }
     }
 

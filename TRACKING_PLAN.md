@@ -139,3 +139,29 @@ The older 114 vs 103 gap did not show this time; its cause was never confirmed.
 Added: Route card and start toast say when Location is off, with a "Turn on Location" button. versionCode 16842762.
 Verified: freeze test, aarch64 Android `cargo check` (stand-in C compiler and d8). Not verified: APK, phone.
 Next: Location on, outdoor 200 m with a turn (4A/4B); then 3B-a (screen off, notification Pause/Resume) and 3B-b (reboot).
+
+## Phone result: route works on the phone; clearer distance labels (2026-12-23)
+Real device (OPPO CPH2669): 1,423 steps on Home; route drawn, 0.88 km GPS against 1.00 km from steps (x 0.71 m);
+1,152 usable fixes, best +-4 m, 0 gaps, longest timer gap 1 s. Report adds up: rise 1458 + 20 recovered = 1478
+(the 20 is inferred from the code) = taken 1466 + pending 12; 1466 - 43 dropped by GPS check = 1423.
+Not known: whether the 43 dropped steps were real. Vehicle route untested (no ride yet).
+Changed: "Walk (from steps)" and "Walking (GPS)" labels, status line wording, diagnostics "Recovered after a
+restart". versionCode 16842763. Verified: 141 core tests, freeze test. Not verified: APK, phone.
+Next: user's Pause/Resume and reboot checks (3B), a real vehicle ride (4B), whether the 43 drops were real walking.
+
+## Event log for field tests (2026-12-23)
+`core/src/events.rs` + `State.events` (last 150 lines, saved): counting on/off, notification Pause/Resume,
+vehicle pause/end, Location off/on, recovered steps, GPS-check drops, screen-timer gaps of 60 s or more. Each line
+has the time and the steps counted so far. The newest 60 are in Sensor diagnostics. Lines from other threads are
+saved at the next timer tick, so they are lost if the process dies before it. versionCode 16842764.
+Verified: 143 core tests, freeze test. Not verified: aarch64 check (no platform code changed), APK, phone.
+Next: one field session (Pause/Resume with screen off, reboot, ride, 30 min screen off), then one report.
+
+## Release candidate 1 (2026-12-23)
+User decision: field tests happen after receiving the final version, so this is a release candidate, not a tested
+final. Changed: `android:allowBackup="false"` (Android could back the app data, including GPS routes, up to the
+cloud), corrected the step-counter help text. versionCode 16842765.
+Verified: 143 core tests, freeze test, javac, aarch64 Android `cargo check`. Not verified: APK build, phone.
+Never checked on a phone: notification Pause/Resume, reboot recovery, long screen-off counting, vehicle ride,
+event log, Location-off button. Unknown: whether the 43 steps dropped by the GPS check were real; battery use.
+No wake lock (needs phone data). Next: the user's field session, then fix what the report shows.
