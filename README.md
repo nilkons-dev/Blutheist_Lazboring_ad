@@ -130,3 +130,5 @@ The Route card shows the GPS state (waiting, weak, ready, lost). Profile > Senso
 Sensor diagnostics ends with a timed event log for field tests.
 
 Android cloud backup is disabled (`allowBackup="false"`): uninstalling the app deletes its data.
+
+GPS is used for pace and the route only; it never removes steps.

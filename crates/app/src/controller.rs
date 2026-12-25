@@ -460,11 +460,6 @@ impl Ctrl {
         if moved {
             self.eng.s.step_checkpoint = checkpoint;
         }
-        let steps = if self.tracking && !self.riding && self.vehicle_gps {
-            self.shared.walk.lock().unwrap().filter(millis(), steps)
-        } else {
-            steps
-        };
         let micro = self.shared.micro_km.swap(0, Relaxed);
         if steps > 0 || micro > 0 || moved {
             let today = now.date;
@@ -1184,7 +1179,6 @@ impl Ctrl {
         if self.diag_age == 0 {
             self.gps_off = self.vehicle_gps && !self.plat.gps_enabled();
         }
-        let dropped = self.shared.walk.lock().unwrap().dropped;
         let (counted, recovered, held) = {
             let f = self.shared.fusion.lock().unwrap();
             let (counted, recovered) = f.totals();
@@ -1195,7 +1189,6 @@ impl Ctrl {
             held_by_vehicle: held,
             gps_off: self.gps_off,
             recovered,
-            dropped,
         };
         let mut lines = std::mem::take(&mut *self.shared.events.lock().unwrap());
         lines.extend(self.watch.observe(seen, gap_s).iter().map(|m| stamp(counted, m)));
@@ -1210,10 +1203,7 @@ impl Ctrl {
     fn diagnostics_text(&self) -> String {
         // One lock each, taken once: locking a mutex twice in one statement never returns.
         let shown = self.eng.s.act.steps;
-        let (pace, dropped, waiting) = {
-            let walk = self.shared.walk.lock().unwrap();
-            (walk.pace(millis()).unwrap_or_else(|| "no fresh GPS".into()), walk.dropped, walk.waiting())
-        };
+        let pace = self.shared.walk.lock().unwrap().pace(millis()).unwrap_or_else(|| "no fresh GPS".into());
         let device = self.plat.device_report();
         let gps = self.shared.gps.lock().unwrap().report(millis());
         let saved = lazboring_core::route::days(&self.routes_dir()).len();
@@ -1233,12 +1223,10 @@ impl Ctrl {
         let pause = if fusion.checkpoint.paused { "you" } else if fusion.held { "vehicle" } else if fusion.riding { "vehicle ride" } else { "none" };
         let error = if self.step_error.is_empty() { "none" } else { &self.step_error };
         format!(
-            "{}Counting: {state}, paused by: {pause}\nLast error: {error}\nGPS walk check: {}, pace: {}, steps dropped by it: {}, waiting: {}\nSteps shown on Home today: {}, added since start: {}\n{gps}\n{routes}\nLongest timer gap while counting: {} s\n{}\nEvent log [steps counted]:\n{history}",
+            "{}Counting: {state}, paused by: {pause}\nLast error: {error}\nGPS pace check: {}, pace: {}\nSteps shown on Home today: {}, added since start: {}\n{gps}\n{routes}\nLongest timer gap while counting: {} s\n{}\nEvent log [steps counted]:\n{history}",
             device,
             if self.vehicle_gps { "on" } else { "off" },
             pace,
-            dropped,
-            waiting,
             shown,
             self.added,
             self.longest_gap / 1000,

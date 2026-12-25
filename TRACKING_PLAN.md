@@ -165,3 +165,14 @@ Verified: 143 core tests, freeze test, javac, aarch64 Android `cargo check`. Not
 Never checked on a phone: notification Pause/Resume, reboot recovery, long screen-off counting, vehicle ride,
 event log, Location-off button. Unknown: whether the 43 steps dropped by the GPS check were real; battery use.
 No wake lock (needs phone data). Next: the user's field session, then fix what the report shows.
+
+## RC1 phone report and RC2: GPS no longer drops steps (2026-12-24)
+Real device: a counted 100 steps gave 98. Later, light indoor walking did not show. Report: hardware counter rose
+66 after 454; 51 were recovered at a process restart, 15 were held by the GPS walk check (GPS said standing).
+Changed (user decision: every walk must count): the walk check no longer holds or drops steps; GPS is used only for
+pace and the route. Shaking is rejected by the motion filter only, so walk-like shaking outdoors may now count more.
+versionCode 16842766. Verified: 141 core tests, freeze test. Not verified: APK, phone, aarch64 check (no platform
+code changed).
+Still true: swiping the app away stops the process (`stopWithTask="true"`); the hardware counter's same-day rise is
+added when the app is opened again (10 steps or more), not across midnight. Indoor movement smaller than GPS accuracy draws no route.
+Next, if the user agrees: counting that keeps running after the app is swiped away (the service owns the sensors).

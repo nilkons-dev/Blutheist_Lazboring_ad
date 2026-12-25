@@ -17,7 +17,6 @@ pub struct Seen {
     pub held_by_vehicle: bool,
     pub gps_off: bool,
     pub recovered: u32,
-    pub dropped: u32,
 }
 
 #[derive(Default)]
@@ -48,12 +47,9 @@ impl Watch {
         if now.gps_off != old.gps_off {
             out.push(if now.gps_off { "Location off" } else { "Location on" }.into());
         }
-        // Both numbers restart from zero with a new session.
+        // Restarts from zero with a new session.
         if now.recovered > old.recovered {
             out.push(format!("Recovered {} steps after a restart", now.recovered - old.recovered));
-        }
-        if now.dropped > old.dropped {
-            out.push(format!("GPS check dropped {} steps", now.dropped - old.dropped));
         }
         out
     }
@@ -71,10 +67,9 @@ mod tests {
         assert!(w.observe(s, 1).is_empty());
         s.counting = true;
         assert_eq!(w.observe(s, 1), ["Counting on"]);
-        s.dropped = 5;
         s.recovered = 20;
-        assert_eq!(w.observe(s, 90).len(), 3);
-        s.dropped = 0;
+        assert_eq!(w.observe(s, 90).len(), 2);
+        s.recovered = 0;
         assert!(w.observe(s, 1).is_empty());
 
         let mut log = Vec::new();
