@@ -36,6 +36,27 @@ pub fn init(app: AndroidApp) {
 }
 
 /// Run `f` with a JNI environment attached to this thread and the activity object.
+/// Asks RestartActivity, in another process, to end this one and open the app again. Uses the
+/// new activity directly: the one stored at the first launch no longer exists.
+pub fn restart(app: &AndroidApp) -> bool {
+    let Ok(vm) = (unsafe { JavaVM::from_raw(app.vm_as_ptr() as *mut jni::sys::JavaVM) }) else { return false };
+    let Ok(mut env) = vm.attach_current_thread() else { return false };
+    let activity = unsafe { JObject::from_raw(app.activity_as_ptr() as jni::sys::jobject) };
+    let done = (|| -> jni::errors::Result<()> {
+        let intent = env.new_object("android/content/Intent", "()V", &[])?;
+        let class = env.new_string("dev.nilkons.lazboring.RestartActivity")?;
+        env.call_method(&intent, "setClassName", "(Landroid/content/Context;Ljava/lang/String;)Landroid/content/Intent;",
+            &[JValue::Object(&activity), JValue::Object(&class)])?;
+        let key = env.new_string("pid")?;
+        env.call_method(&intent, "putExtra", "(Ljava/lang/String;I)Landroid/content/Intent;",
+            &[JValue::Object(&key), JValue::Int(std::process::id() as i32)])?;
+        env.call_method(&activity, "startActivity", "(Landroid/content/Intent;)V", &[JValue::Object(&intent)])?;
+        Ok(())
+    })()
+    .is_ok();
+    done
+}
+
 fn with_env<R>(f: impl FnOnce(&mut JNIEnv, &JObject) -> jni::errors::Result<R>) -> Option<R> {
     let app = APP.get()?;
     let vm = unsafe { JavaVM::from_raw(app.vm_as_ptr() as *mut jni::sys::JavaVM) }.ok()?;

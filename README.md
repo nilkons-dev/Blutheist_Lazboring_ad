@@ -132,3 +132,5 @@ Sensor diagnostics ends with a timed event log for field tests.
 Android cloud backup is disabled (`allowBackup="false"`): uninstalling the app deletes its data.
 
 GPS is used for pace and the route only; it never removes steps.
+
+While counting is on, swiping the app away does not stop it; the notification stays.

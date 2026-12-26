@@ -6,6 +6,7 @@
 use crate::platform::{self, Platform};
 use crate::*;
 use slint::{Color, ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
+use std::sync::atomic::AtomicBool;
 use std::{
     cell::RefCell,
     path::PathBuf,
@@ -183,6 +184,22 @@ fn step_control(sh: &Shared, journal: &std::path::Path, command: i32) -> bool {
     f.checkpoint.paused || f.held
 }
 
+/// Read after the window has closed.
+static COUNTING: AtomicBool = AtomicBool::new(false);
+type Saver = Box<dyn Fn() + Send>;
+static SAVER: Mutex<Option<Saver>> = Mutex::new(None);
+
+pub fn counting() -> bool {
+    COUNTING.load(Relaxed)
+}
+
+/// Writes the uncollected steps and the route that are still only in memory.
+pub fn save_before_restart() {
+    if let Some(save) = SAVER.lock().unwrap().as_ref() {
+        save();
+    }
+}
+
 pub fn start(ui: &MainWindow) {
     let plat = platform::current();
     let dir = plat.data_dir();
@@ -238,6 +255,20 @@ pub fn start(ui: &MainWindow) {
         exit_armed: None,
         tr: Default::default(),
     }));
+    {
+        let c = ctrl.borrow();
+        let (sh, journal, routes) = (c.shared.clone(), c.journal_path(), c.routes_dir());
+        let state = c.path.clone();
+        *SAVER.lock().unwrap() = Some(Box::new(move || {
+            sh.track.lock().unwrap().flush(&routes);
+            let micro = sh.micro_km.swap(0, Relaxed);
+            if micro > 0 {
+                storage::add_vehicle_km(&state, &clock::now().date.iso(), micro as f64 / 1_000_000.0);
+            }
+            let f = sh.fusion.lock().unwrap();
+            let _ = lazboring_core::journal::write(&journal, &f.snapshot());
+        }));
+    }
 
     {
         let mut c = ctrl.borrow_mut();
@@ -479,6 +510,7 @@ impl Ctrl {
             self.save();
             self.refresh_steps();
         }
+        COUNTING.store(self.tracking || self.riding, Relaxed);
         self.record_events(gap);
         let info = if self.tracking {
             let pace = self.shared.walk.lock().unwrap().pace(millis()).map_or(String::new(), |p| format!("Pace: {p}. "));

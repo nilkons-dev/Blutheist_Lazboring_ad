@@ -1,5 +1,26 @@
 # Lazboring handoff (updated 2026-12-23, Stage 4B + diagnostics)
 
+## RC4: vehicle km survives the restart (2026-12-24)
+Review of RC3: the route is already saved from the GPS callback (the RC3 note saying otherwise was wrong). Vehicle km
+made while swiped away stayed in memory and was lost at the restart; `save_before_restart` now adds it to the open day
+(`storage::add_vehicle_km`, tested). Still lost if the phone kills the process, or after a day change.
+versionCode 16842768. Verified: 142 core tests, freeze test, aarch64 `cargo check`. Not verified: APK, phone
+(the whole RC3 swipe-away lifecycle is still untested). Next: phone results before any further change.
+
+Latest source: `Lazboring-RC4.zip`.
+
+## RC3: counting goes on after the app is swiped away (2026-12-24)
+While counting is on, `android_main` no longer exits when the window closes and the service has
+`stopWithTask="false"`, so sensors, journal, vehicle check and GPS keep running. The next launch in that process saves
+the route and journal, then `RestartActivity` (process `:restart`) kills it and opens a fresh one. With counting off
+the process still exits. versionCode 16842767.
+Verified: 141 core tests, freeze test, javac, aarch64 Android `cargo check`. NOT verified: any of this lifecycle on a
+phone (no test can cover it here), APK build. Route points and vehicle km made while swiped away are only saved on
+the next launch (vehicle km not at all); a phone that kills the process still falls back to counter recovery.
+Check: swipe away, walk 100, reopen: about 100 added, no crash, and the event log shows no "Recovered".
+
+Latest source: `Lazboring-RC4.zip`.
+
 ## RC1 phone report and RC2: GPS no longer drops steps (2026-12-24)
 Real device: a counted 100 steps gave 98. Later, light indoor walking did not show. Report: hardware counter rose
 66 after 454; 51 were recovered at a process restart, 15 were held by the GPS walk check (GPS said standing).
@@ -11,7 +32,7 @@ Still true: swiping the app away stops the process (`stopWithTask="true"`); the 
 added when the app is opened again (10 steps or more), not across midnight. Indoor movement smaller than GPS accuracy draws no route.
 Next, if the user agrees: counting that keeps running after the app is swiped away (the service owns the sensors).
 
-Latest source: `Lazboring-RC2.zip`.
+Latest source: `Lazboring-RC4.zip`.
 
 ## Release candidate 1 (2026-12-23)
 User decision: field tests happen after receiving the final version, so this is a release candidate, not a tested
@@ -22,7 +43,7 @@ Never checked on a phone: notification Pause/Resume, reboot recovery, long scree
 event log, Location-off button. Unknown: whether the 43 steps dropped by the GPS check were real; battery use.
 No wake lock (needs phone data). Next: the user's field session, then fix what the report shows.
 
-Latest source: `Lazboring-RC2.zip`.
+Latest source: `Lazboring-RC4.zip`.
 
 ## Event log for field tests (2026-12-23)
 `core/src/events.rs` + `State.events` (last 150 lines, saved): counting on/off, notification Pause/Resume,
@@ -32,7 +53,7 @@ saved at the next timer tick, so they are lost if the process dies before it. ve
 Verified: 143 core tests, freeze test. Not verified: aarch64 check (no platform code changed), APK, phone.
 Next: one field session (Pause/Resume with screen off, reboot, ride, 30 min screen off), then one report.
 
-Latest source: `Lazboring-RC2.zip`.
+Latest source: `Lazboring-RC4.zip`.
 
 ## Phone result: route works on the phone; clearer distance labels (2026-12-23)
 Real device (OPPO CPH2669): 1,423 steps on Home; route drawn, 0.88 km GPS against 1.00 km from steps (x 0.71 m);
@@ -43,7 +64,7 @@ Changed: "Walk (from steps)" and "Walking (GPS)" labels, status line wording, di
 restart". versionCode 16842763. Verified: 141 core tests, freeze test. Not verified: APK, phone.
 Next: user's Pause/Resume and reboot checks (3B), a real vehicle ride (4B), whether the 43 drops were real walking.
 
-Latest source: `Lazboring-RC2.zip`.
+Latest source: `Lazboring-RC4.zip`.
 
 ## Phone report on diagnostics build + Location-off notice (2026-12-23)
 User: a counted 100-step walk was counted correctly. Diagnostics: all four sensors registered and delivering,
@@ -54,7 +75,7 @@ Added: Route card and start toast say when Location is off, with a "Turn on Loca
 Verified: freeze test, aarch64 Android `cargo check` (stand-in C compiler and d8). Not verified: APK, phone.
 Next: Location on, outdoor 200 m with a turn (4A/4B); then 3B-a (screen off, notification Pause/Resume) and 3B-b (reboot).
 
-Latest source: `Lazboring-RC2.zip`.
+Latest source: `Lazboring-RC4.zip`.
 
 ## Phone walk on Stage 4B + GPS and step diagnostics (2026-12-23)
 Phone: 100 counted steps, Home 103. No route line. Diagnostics: GPS walk check on, "no fresh GPS", 0 route points,
@@ -67,7 +88,7 @@ versionCode 16842761. Verified: 141 core tests (simulated), freeze test, javac, 
 (stand-in C compiler and d8). Not verified: APK build, phone, how the status line looks.
 Next: outdoors, wait for "GPS: ready", walk 200 m with one turn, send diagnostics and a Home screenshot.
 
-Latest source: `Lazboring-RC2.zip`.
+Latest source: `Lazboring-RC4.zip`.
 
 ## Stage 4B: day route with walking (green) and vehicle (red) (2026-12-23)
 User's decision: no bike-specific feature. The button is "Start/Stop vehicle ride" (manual override), "Bike km" is

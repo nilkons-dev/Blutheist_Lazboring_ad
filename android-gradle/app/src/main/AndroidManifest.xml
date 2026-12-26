@@ -33,7 +33,12 @@
             android:name="dev.nilkons.lazboring.TrackingService"
             android:exported="false"
             android:foregroundServiceType="health|location"
-            android:stopWithTask="true" />
+            android:stopWithTask="false" />
+        <activity
+            android:name="dev.nilkons.lazboring.RestartActivity"
+            android:exported="false"
+            android:process=":restart"
+            android:theme="@android:style/Theme.NoDisplay" />
         <receiver android:name="dev.nilkons.lazboring.RecoveryReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

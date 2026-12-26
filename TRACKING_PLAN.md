@@ -176,3 +176,20 @@ code changed).
 Still true: swiping the app away stops the process (`stopWithTask="true"`); the hardware counter's same-day rise is
 added when the app is opened again (10 steps or more), not across midnight. Indoor movement smaller than GPS accuracy draws no route.
 Next, if the user agrees: counting that keeps running after the app is swiped away (the service owns the sensors).
+
+## RC3: counting goes on after the app is swiped away (2026-12-24)
+While counting is on, `android_main` no longer exits when the window closes and the service has
+`stopWithTask="false"`, so sensors, journal, vehicle check and GPS keep running. The next launch in that process saves
+the route and journal, then `RestartActivity` (process `:restart`) kills it and opens a fresh one. With counting off
+the process still exits. versionCode 16842767.
+Verified: 141 core tests, freeze test, javac, aarch64 Android `cargo check`. NOT verified: any of this lifecycle on a
+phone (no test can cover it here), APK build. Route points and vehicle km made while swiped away are only saved on
+the next launch (vehicle km not at all); a phone that kills the process still falls back to counter recovery.
+Check: swipe away, walk 100, reopen: about 100 added, no crash, and the event log shows no "Recovered".
+
+## RC4: vehicle km survives the restart (2026-12-24)
+Review of RC3: the route is already saved from the GPS callback (the RC3 note saying otherwise was wrong). Vehicle km
+made while swiped away stayed in memory and was lost at the restart; `save_before_restart` now adds it to the open day
+(`storage::add_vehicle_km`, tested). Still lost if the phone kills the process, or after a day change.
+versionCode 16842768. Verified: 142 core tests, freeze test, aarch64 `cargo check`. Not verified: APK, phone
+(the whole RC3 swipe-away lifecycle is still untested). Next: phone results before any further change.

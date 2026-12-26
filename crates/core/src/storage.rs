@@ -58,6 +58,17 @@ pub fn save(path: &Path, state: &State) -> io::Result<()> {
     fs::rename(&tmp, path)
 }
 
+/// Vehicle distance that was still in memory when the process had to end. Added only to the day
+/// already open in the save: opening a new day here would skip the day rollover.
+pub fn add_vehicle_km(path: &Path, day: &str, km: f64) -> bool {
+    let Some(mut state) = load(path) else { return false };
+    if state.act.date != day {
+        return false;
+    }
+    state.act.bike += km;
+    save(path, &state).is_ok()
+}
+
 pub fn erase(path: &Path) {
     let _ = fs::remove_file(path);
 }
@@ -65,6 +76,19 @@ pub fn erase(path: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn vehicle_km_is_added_to_the_open_day_only() {
+        let path = std::env::temp_dir().join(format!("lz-vkm-{}.json", std::process::id()));
+        let mut state = State::default();
+        state.act.date = "2026-12-24".into();
+        save(&path, &state).unwrap();
+        assert!(add_vehicle_km(&path, "2026-12-24", 1.5));
+        assert!(!add_vehicle_km(&path, "2026-12-25", 2.0));
+        let after = load(&path).unwrap();
+        assert_eq!((after.act.date.as_str(), after.act.bike), ("2026-12-24", 1.5));
+        erase(&path);
+    }
 
     #[test]
     fn roundtrip_and_partial_files() {
