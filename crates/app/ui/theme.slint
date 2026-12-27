@@ -1,30 +1,36 @@
-// Carbon + ember design tokens (docs/prototype/design.css). Accent colours switch at runtime.
+// UI v2 design tokens (docs/ui-v2/preview.html). Accent colours switch at runtime.
 export global Theme {
-    in-out property <color> accent: #d9702d;
-    in-out property <color> accent-deep: #c4601f;
-    in-out property <color> accent-light: #e58a4d;
+    in-out property <color> accent: #ff7a2f;
+    in-out property <color> accent-deep: #e8641a;
+    in-out property <color> accent-light: #ffb26b;
     out property <color> accent-soft: accent.with-alpha(0.14);
     out property <color> accent-line: accent.with-alpha(0.5);
 
-    out property <color> bg: #0b0b0c;
-    out property <color> card: #18181bcc;
-    out property <color> card-line: #ffffff13;
-    out property <color> tile: #00000052;
-    out property <color> text: #ededee;
-    out property <color> muted: #a1a1a6;
-    out property <color> label: #d0d0d4;
+    out property <color> bg: #08090b;
+    out property <color> s1: #121418;
+    out property <color> s2: #1a1d23;
+    out property <color> s3: #252931;
+    out property <color> card: s1;
+    out property <color> card-line: #ffffff0d;
+    out property <color> tile: s2;
+    out property <color> text: #f4f5f7;
+    out property <color> muted: #959ba7;
+    out property <color> label: #d0d3da;
+    out property <color> ink: #0b0c0e;          // text on white pills
     out property <color> link: accent-light;
-    out property <color> danger: #e07a8e;
-    out property <color> on-accent: #1a0d04;
-    out property <color> header-top: #0b0b0c;
-    out property <color> header-bottom: #0b0b0c;
-    out property <color> sheet-bg: #141416f7;
-    out property <color> track: #ffffff14;
-    out property <color> bar-dim: accent.with-alpha(0.32);
-    out property <color> heat-done: #2f8f6a;
-    out property <color> heat-miss: #5a3040;
-    out property <color> ok: #52b78e;
+    out property <color> danger: #ff6b7d;
+    out property <color> on-accent: #180a02;
+    out property <color> sheet-bg: s1;
+    out property <color> track: #ffffff12;
+    out property <color> bar-dim: s2.mix(accent, 0.65);
+    out property <color> heat-done: #23845a;
+    out property <color> heat-miss: #6b2b3a;
+    out property <color> ok: #3ddc97;
     out property <color> orange: accent-light;
     out property <color> gold: #f5c542;
-    out property <color> sky: #9cc7ff;
+    out property <color> sky: #7cc4ff;
+
+    // Barlow Condensed for numbers and titles, Manrope for everything else.
+    out property <string> num: "Barlow Condensed";
+    out property <duration> fast: 200ms;
 }

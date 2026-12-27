@@ -1,3 +1,38 @@
+# UI v2 port (started 2026-12-27) — read this first
+
+Goal and rules: `masterprompt.md`. Visual spec: `docs/ui-v2/preview.html`.
+
+| Phase | Content | State |
+|---|---|---|
+| 1 | Fonts, theme, shared components, dock, glow, toast, entrance animation, Home | DONE (tests pass, headless screenshot checked; not tried on a phone) |
+| 2 | Goals, Train, Targets, Stats, Profile | DONE (tests pass, headless screenshots checked; Goals "Explore" tab not screenshotted) |
+| 3 | Login, Detail, Library, Exercise, Workout, History, Session, Body, TrainStats, Settings, Reminders | DONE (tests pass, headless screenshots checked) |
+| 4 | All bottom sheets (`ui/sheets.slint`) | DONE (slide up/down, tall sheets scroll, drag handle to close; tests pass, screenshots checked; gestures not tried on a device) |
+| 5 | Swipes, sheet drag, hold-to-complete, confetti, list animations, final checks | DONE (10/10 synthetic touch checks in `examples/gestures.rs`; not tried on a phone) |
+
+Behaviour changes the preview introduced (user approved "same as preview"):
+"Complete day" is press-and-hold; Home avatar opens Profile (was Stats); trend "Details" opens Stats (was Targets).
+Baseline before the port: all tests passed.
+
+All five phases are done. Next: whatever the user asks after trying the APK on a phone.
+
+Phase 5 details:
+- Swipe left/right changes tab (off over the Home trend graph); swipe from the left edge goes back on inner pages.
+- Lists update rows in place (`sync()` in controller.rs) so toggles and check marks animate.
+- Home rings scroll to their section with easing.
+- Fixed: entrance animation timer restarted its own delay, leaving cards invisible (also affected the phase 1-4 zips).
+  Arm delayed animations with a bool, never with a timer keyed on the animated value.
+
+Not verified: APK build, anything on a real device (frame rate, blur/shadow cost, gestures, keyboard).
+Differences from the preview: real logo/splash/wordmark; a tab swipe has no sideways page slide (cards rise in instead).
+
+Checks: `LAZBORING_DATA=<fresh dir> cargo run -p lazboring --example gestures`.
+Brand frozen: `ui/splash.slint` and the login wordmark/tagline stay as in the original.
+Login background photo (`images/login-bg.jpg`) is no longer used: flat preview background with accent glow (file kept).
+Screenshots: `LAZBORING_DATA=/tmp/lz SHOT_MS=600 cargo run -p lazboring --example shot -- shots` (390x844 raw RGBA files).
+
+---
+
 # Lazboring handoff (updated 2026-12-23, Stage 4B + diagnostics)
 
 ## v1.0.0 Final (2026-12-27)

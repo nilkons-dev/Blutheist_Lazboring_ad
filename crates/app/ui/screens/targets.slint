@@ -1,59 +1,62 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { AppState } from "../state.slint";
-import { Icon, Ring, Card, Btn, Check, Head, Seg, RoundBtn } from "../components.slint";
+import { Body, Ring, Card, Btn, Check, Head, Seg, RoundBtn, Rise, Big, H3, Mu } from "../components.slint";
 
 export component TargetsScreen inherits Rectangle {
     Flickable {
         VerticalLayout {
             width: parent.width;
+            alignment: start;
             Head {
                 eyebrow: AppState.targets-date;
                 title: "Targets";
                 Rectangle {
-                    width: 56px; height: 56px;
-                    Ring { width: 56px; height: 56px; value: AppState.targets-progress; thickness: 7px; tint: Theme.accent-light; }
-                    Text { text: AppState.targets-pct; font-size: 13px; font-weight: 700; color: Theme.text; horizontal-alignment: center; vertical-alignment: center; }
+                    width: 60px; height: 60px;
+                    Ring { width: 60px; height: 60px; value: AppState.targets-progress; thickness: 7px; }
+                    Big { text: AppState.targets-pct; font-size: 18px; horizontal-alignment: center; vertical-alignment: center; }
                 }
             }
-            VerticalLayout {
-                padding-left: 16px;
-                padding-right: 16px;
-                padding-top: 6px;
-                padding-bottom: 130px + AppState.inset-bottom;
-                alignment: start;
-                spacing: 12px;
+            Body {
                 Seg {
                     items: ["Today", "Upcoming", "Done"];
                     index: AppState.targets-filter;
                     picked(i) => { AppState.act("targets-filter", i); }
                 }
-                for t[i] in AppState.targets : Card {
-                    pad: 12px;
-                    HorizontalLayout {
-                        spacing: 12px;
-                        Rectangle {
-                            width: 28px;
-                            VerticalLayout { alignment: center; Check { on: t.done; } }
-                            TouchArea { clicked => { AppState.act("target-toggle", AppState.target-index[i]); } }
+                Rise { n: 1; VerticalLayout {
+                    spacing: 12px;
+                    for t[i] in AppState.targets : Card {
+                        pad: 14px;
+                        HorizontalLayout {
+                            spacing: 12px;
+                            Rectangle {
+                                width: 32px;
+                                accessible-role: checkbox;
+                                accessible-label: t.name;
+                                accessible-checked: t.done;
+                                accessible-action-default => { AppState.act("target-toggle", AppState.target-index[i]); }
+                                VerticalLayout { alignment: center; HorizontalLayout { alignment: center; Check { on: t.done; } } }
+                                TouchArea { clicked => { AppState.act("target-toggle", AppState.target-index[i]); } }
+                            }
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: 2px;
+                                H3 { text: t.name; overflow: elide; color: t.done ? Theme.muted : Theme.text; }
+                                Mu { text: t.meta; }
+                            }
+                            VerticalLayout { alignment: center; RoundBtn { size: 36px; glyph: 18px; tint: Theme.muted; icon: Icons.tr; clicked => { AppState.act("target-delete", AppState.target-index[i]); } } }
                         }
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            alignment: center;
-                            Text { text: t.name; font-size: 15px; font-weight: 600; overflow: elide; color: t.done ? #ededee8c : Theme.text; }
-                            Text { text: t.meta; font-size: 12px; color: Theme.muted; }
+                    }
+                    if AppState.targets.length == 0: Card {
+                        pad: 22px;
+                        Mu {
+                            text: AppState.targets-filter == 0 ? "Nothing planned for today. Add a target below." : AppState.targets-filter == 1 ? "No upcoming targets." : "Completed targets will show up here.";
+                            horizontal-alignment: center;
                         }
-                        VerticalLayout { alignment: center; RoundBtn { size: 36px; glyph: 18px; icon: Icons.tr; clicked => { AppState.act("target-delete", AppState.target-index[i]); } } }
                     }
-                }
-                if AppState.targets.length == 0: Card {
-                    pad: 22px;
-                    Text {
-                        text: AppState.targets-filter == 0 ? "Nothing planned for today. Add a target below." : AppState.targets-filter == 1 ? "No upcoming targets." : "Completed targets will show up here.";
-                        font-size: 13px; color: Theme.muted; horizontal-alignment: center; wrap: word-wrap;
-                    }
-                }
-                Btn { text: "Add target"; icon: Icons.plus; clicked => { AppState.act("sheet-target", 0); } }
+                    Btn { text: "Add target"; icon: Icons.plus; clicked => { AppState.act("sheet-target", 0); } }
+                } }
             }
         }
     }

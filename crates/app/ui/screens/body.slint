@@ -1,11 +1,11 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { AppState } from "../state.slint";
-import { Card, Btn, TopBar, Seg, Label, Divider, Icon } from "../components.slint";
+import { Card, Btn, TopBar, Seg, Eyebrow, Divider, Icon, Big, H3, Mu } from "../components.slint";
 
 export component BodyScreen inherits Rectangle {
     VerticalLayout {
-        TopBar { title: "Body"; }
+        TopBar { eyebrow: "TRAINING"; title: "Body"; }
         Flickable {
             VerticalLayout {
                 width: parent.width;
@@ -17,14 +17,14 @@ export component BodyScreen inherits Rectangle {
                 alignment: start;
 
                 Card {
-                    pad: 16px;
+                    pad: 18px;
                     gap: 6px;
                     hot: true;
-                    Label { text: "CURRENT WEIGHT"; font-weight: 600; letter-spacing: 1.8px; font-size: 11px; }
+                    Eyebrow { text: "CURRENT WEIGHT"; }
                     HorizontalLayout {
                         spacing: 6px;
                         alignment: start;
-                        Text { text: AppState.body-now; font-size: 36px; font-weight: 700; color: Theme.text; vertical-alignment: bottom; }
+                        Big { text: AppState.body-now; font-size: 80px; color: Theme.text; vertical-alignment: bottom; }
                         if AppState.body-has: Text { text: AppState.body-unit; font-size: 15px; color: Theme.muted; vertical-alignment: bottom; }
                     }
                     if AppState.body-delta != "": Text { text: AppState.body-delta; font-size: 13px; color: Theme.muted; }
@@ -37,7 +37,7 @@ export component BodyScreen inherits Rectangle {
                 }
 
                 Card {
-                    pad: 16px;
+                    pad: 18px;
                     gap: 10px;
                     Seg { items: ["30 days", "90 days", "All"]; index: AppState.body-range; in-header: false; picked(i) => { AppState.act("body-range", i); } }
                     if AppState.body-line == "": Text { text: "Log your weight to see the trend."; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
@@ -68,7 +68,7 @@ export component BodyScreen inherits Rectangle {
                                 x: parent.width * AppState.body-sel-fx - 5px;
                                 y: parent.height * AppState.body-sel-fy - 5px;
                                 width: 10px; height: 10px; border-radius: 5px;
-                                background: Theme.accent; border-width: 2px; border-color: #151a17;
+                                background: Theme.accent; border-width: 2px; border-color: Theme.s1;
                             }
                             TouchArea { clicked => { AppState.act("body-pick", Math.round(self.mouse-x / self.width * 1000)); } }
                         }
@@ -83,12 +83,12 @@ export component BodyScreen inherits Rectangle {
                 }
 
                 Card {
-                    pad: 16px;
+                    pad: 18px;
                     gap: 6px;
                     HorizontalLayout {
-                        Text { text: "BMI"; font-size: 16px; font-weight: 600; color: Theme.text; vertical-alignment: center; }
+                        H3 { text: "BMI"; }
                         Rectangle { horizontal-stretch: 1; }
-                        Text { text: AppState.bmi-value; font-size: 24px; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                        Big { text: AppState.bmi-value; font-size: 40px; color: Theme.text; vertical-alignment: center; }
                     }
                     Text { text: AppState.bmi-text; font-size: 14px; color: Theme.text; wrap: word-wrap; }
                     Text { text: AppState.bmi-note; font-size: 12px; color: Theme.muted; wrap: word-wrap; }
@@ -96,9 +96,9 @@ export component BodyScreen inherits Rectangle {
                 }
 
                 Card {
-                    pad: 16px;
+                    pad: 18px;
                     gap: 8px;
-                    Text { text: "Measurements"; font-size: 16px; font-weight: 600; color: Theme.text; }
+                    H3 { text: "Measurements"; }
                     for m[k] in AppState.measures : VerticalLayout {
                         spacing: 8px;
                         if k > 0: Divider { }
@@ -117,9 +117,9 @@ export component BodyScreen inherits Rectangle {
                 }
 
                 if AppState.body-entries.length > 0: Card {
-                    pad: 16px;
+                    pad: 18px;
                     gap: 8px;
-                    Text { text: "Recent entries"; font-size: 16px; font-weight: 600; color: Theme.text; }
+                    H3 { text: "Recent entries"; }
                     for e[k] in AppState.body-entries : VerticalLayout {
                         spacing: 8px;
                         if k > 0: Divider { }

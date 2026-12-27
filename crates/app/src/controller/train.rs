@@ -293,7 +293,7 @@ impl Ctrl {
             st.set_train_today_name(ss(&today_name));
             st.set_train_today_sub(ss(&today_sub));
             st.set_train_week_note(ss(&note));
-            st.set_train_week(model(week));
+            st.set_train_week(sync(st.get_train_week(), week));
             st.set_routines(model(routines));
             st.set_plan_names(model(plan_names));
             st.set_plan_desc(model(plan_desc));
@@ -425,8 +425,8 @@ impl Ctrl {
             let st = ui.global::<AppState>();
             st.set_re_title(ss(title));
             st.set_re_existing(existing);
-            st.set_re_items(model(items));
-            st.set_re_days(model(days));
+            st.set_re_items(sync(st.get_re_items(), items));
+            st.set_re_days(sync(st.get_re_days(), days));
             st.set_day_title(ss(format!("Plan {day_name}")));
             st.set_day_options(model(opts));
         });

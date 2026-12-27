@@ -1,4 +1,4 @@
-// Reusable building blocks (buttons, toggles, rings, header …).
+// UI v2 building blocks. Every animation from docs/ui-v2/preview.html lives here.
 import { Theme } from "theme.slint";
 import { Icons } from "icons.slint";
 import { AppState } from "state.slint";
@@ -7,7 +7,7 @@ export component Icon inherits Path {
     in property <string> d;
     in property <color> color: Theme.text;
     in property <length> size: 20px;
-    in property <float> weight: 1.8;
+    in property <float> weight: 1.9;
     width: size;
     height: size;
     viewbox-x: 0;
@@ -22,37 +22,76 @@ export component Icon inherits Path {
     fill: transparent;
 }
 
-// Circular progress ring. `value` is 0..1 and animates.
+// Entrance: fades in and slides up 18px; `n` staggers siblings by 50ms.
+export component Rise inherits VerticalLayout {
+    in property <int> n;
+    // armed once: a timer keyed on `p` itself would restart the delayed animation forever
+    property <bool> armed;
+    property <float> p: root.armed ? 1 : 0;
+    animate p { duration: 500ms; delay: Math.min(root.n, 5) * 50ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    padding-top: (1 - root.p) * 18px;
+    padding-bottom: (root.p - 1) * 18px;
+    opacity: root.p;
+    Timer { interval: 1ms; running: !root.armed; triggered => { root.armed = true; } }
+    @children
+}
+
+// Large condensed figure.
+export component Big inherits Text {
+    font-family: Theme.num;
+    font-weight: 700;
+    color: Theme.text;
+}
+
+export component Eyebrow inherits Text {
+    color: Theme.muted;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.4px;
+}
+
+export component H3 inherits Text {
+    color: Theme.text;
+    font-size: 15px;
+    font-weight: 800;
+    vertical-alignment: center;
+}
+
+export component Mu inherits Text {
+    color: Theme.muted;
+    font-size: 12.5px;
+    font-weight: 500;
+    wrap: word-wrap;
+}
+
+// Circular progress ring. `value` is 0..1; draws itself in when it appears.
 export component Ring inherits Rectangle {
     in property <float> value;
     in property <length> thickness: 8px;
     in property <color> tint: Theme.accent;
-    property <float> shown: Math.clamp(root.value, 0, 1);
-    animate shown { duration: 700ms; easing: ease-out; }
+    in property <bool> draw-in: true;
+    property <bool> armed: !root.draw-in;
+    property <float> shown: root.armed ? Math.clamp(root.value, 0, 1) : 0;
+    animate shown { duration: 900ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    Timer { interval: 1ms; running: !root.armed; triggered => { root.armed = true; } }
     property <length> side: Math.min(root.width, root.height);
     property <float> c: (root.side / 2px);
     property <float> r: ((root.side - root.thickness) / 2px);
     property <angle> a: root.shown * 360deg;
     property <string> full: "M \{c} \{c - r} A \{r} \{r} 0 1 1 \{c} \{c + r} A \{r} \{r} 0 1 1 \{c} \{c - r}";
     Path {
-        width: root.side;
-        height: root.side;
-        viewbox-x: 0;
-        viewbox-y: 0;
-        viewbox-width: root.side / 1px;
-        viewbox-height: root.side / 1px;
+        width: root.side; height: root.side;
+        viewbox-width: root.side / 1px; viewbox-height: root.side / 1px;
+        viewbox-x: 0; viewbox-y: 0;
         commands: root.full;
         stroke: Theme.track;
         stroke-width: root.thickness;
         fill: transparent;
     }
     if root.shown > 0.002: Path {
-        width: root.side;
-        height: root.side;
-        viewbox-x: 0;
-        viewbox-y: 0;
-        viewbox-width: root.side / 1px;
-        viewbox-height: root.side / 1px;
+        width: root.side; height: root.side;
+        viewbox-width: root.side / 1px; viewbox-height: root.side / 1px;
+        viewbox-x: 0; viewbox-y: 0;
         commands: root.shown >= 0.999 ? root.full :
             "M \{root.c} \{root.c - root.r} A \{root.r} \{root.r} 0 \{root.shown > 0.5 ? 1 : 0} 1 \{root.c + root.r * Math.sin(root.a)} \{root.c - root.r * Math.cos(root.a)}";
         stroke: root.tint;
@@ -64,30 +103,29 @@ export component Ring inherits Rectangle {
 
 export component ProgressBar inherits Rectangle {
     in property <float> value;
-    in property <length> bar-height: 6px;
+    in property <length> bar-height: 8px;
     property <float> shown: Math.clamp(root.value, 0, 1);
-    animate shown { duration: 600ms; easing: ease-out; }
+    animate shown { duration: 700ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
     height: root.bar-height;
     border-radius: root.bar-height / 2;
-    background: #ffffff14;
-    clip: true;
+    background: Theme.track;
     Rectangle {
         x: 0;
-        width: root.width * root.shown;
+        width: root.shown > 0 ? Math.max(root.width * root.shown, root.bar-height) : 0px;
         height: parent.height;
         border-radius: parent.border-radius;
-        background: Theme.accent;
+        background: @linear-gradient(90deg, Theme.accent 0%, Theme.accent-light 100%);
     }
 }
 
 export component Card inherits Rectangle {
-    in property <length> pad: 16px;
+    in property <length> pad: 18px;
     in property <length> gap: 0px;
     in property <bool> hot;
-    background: root.hot ? @linear-gradient(180deg, Theme.accent.with-alpha(0.10) 0%, #0a0a0ccc 70%) : @linear-gradient(180deg, #202024a0 0%, #0a0a0ccc 100%);
+    background: root.hot ? @linear-gradient(150deg, Theme.s1.mix(Theme.accent, 0.74) 0%, Theme.s1 62%) : @linear-gradient(150deg, Theme.s1 0%, Theme.s1 100%);
     border-width: 1px;
-    border-color: root.hot ? Theme.accent.with-alpha(0.35) : #ffffff13;
-    border-radius: 20px;
+    border-color: Theme.card-line;
+    border-radius: 26px;
     VerticalLayout {
         padding: root.pad;
         spacing: root.gap;
@@ -96,44 +134,45 @@ export component Card inherits Rectangle {
 }
 
 export component Tile inherits Rectangle {
-    background: @linear-gradient(180deg, #00000075 0%, #00000042 100%);
-    border-width: 1px;
-    border-color: #ffffff13;
-    border-radius: 14px;
+    background: Theme.s2;
+    border-radius: 18px;
 }
 
-export component Label inherits Text {
-    color: Theme.muted;
-    font-size: 12px;
-}
+export component Label inherits Eyebrow { }
 
 export component Btn inherits Rectangle {
     in property <string> text;
-    in property <string> variant: "primary";   // primary | outline | danger
+    in property <string> variant: "primary";   // primary | light | outline | danger
     in property <string> icon;
     in property <bool> active: true;
     in property <length> label-size: 15px;
     callback clicked();
-    height: 48px;
-    border-radius: 16px;
-    background: !root.active ? #ffffff0d : root.variant == "primary" ? (ta.pressed ? @linear-gradient(180deg, Theme.accent-deep 0%, Theme.accent-deep 100%) : @linear-gradient(180deg, Theme.accent 0%, Theme.accent-deep 100%)) : root.variant == "outline" ? @linear-gradient(180deg, #ffffff0d 0%, #ffffff04 100%) : #e07a8e14;
-    border-width: root.variant == "primary" && root.active ? 0px : 1px;
-    border-color: !root.active ? #ffffff13 : root.variant == "danger" ? #e07a8e59 : #ffffff1f;
-    opacity: ta.pressed && root.active ? 0.85 : 1;
-    animate opacity { duration: 100ms; }
+    property <color> fg: !root.active ? Theme.muted : root.variant == "primary" ? Theme.on-accent : root.variant == "light" ? Theme.ink : root.variant == "danger" ? Theme.danger : Theme.text;
+    height: 52px;
+    border-radius: self.height / 2;
+    background: !root.active ? Theme.s2 : root.variant == "primary" ? Theme.accent : root.variant == "light" ? Theme.text : root.variant == "danger" ? Theme.danger.with-alpha(0.15) : Theme.s3;
+    drop-shadow-blur: root.variant == "primary" && root.active ? 20px : 0px;
+    drop-shadow-offset-y: 8px;
+    drop-shadow-color: root.variant == "primary" && root.active ? Theme.accent.with-alpha(0.35) : transparent;
+    transform-scale: ta.pressed && root.active ? 0.95 : 1.0;
+    animate transform-scale { duration: 180ms; easing: cubic-bezier(0.32, 1.3, 0.45, 1); }
+    animate background { duration: 250ms; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { if (root.active) { root.clicked(); } }
     HorizontalLayout {
         alignment: center;
         spacing: 8px;
         if root.icon != "": VerticalLayout {
             alignment: center;
-            Icon { size: 18px; weight: 2.4; d: root.icon; color: root.variant == "primary" ? Theme.on-accent : Theme.text; }
+            Icon { size: 19px; weight: 2.2; d: root.icon; color: root.fg; }
         }
         Text {
             text: root.text;
             font-size: root.label-size;
-            font-weight: 700;
+            font-weight: 800;
             vertical-alignment: center;
-            color: !root.active ? #8a8a90 : root.variant == "primary" ? Theme.on-accent : root.variant == "danger" ? Theme.danger : Theme.text;
+            color: root.fg;
         }
     }
     ta := TouchArea {
@@ -142,41 +181,86 @@ export component Btn inherits Rectangle {
     }
 }
 
+// Primary button that only fires after being held for 700ms.
+export component HoldBtn inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    callback done();
+    height: 52px;
+    border-radius: 26px;
+    background: Theme.accent;
+    drop-shadow-blur: 20px;
+    drop-shadow-offset-y: 8px;
+    drop-shadow-color: Theme.accent.with-alpha(0.35);
+    clip: false;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.done(); }
+    property <bool> fired;
+    property <float> fill: ta.pressed && !root.fired ? 1 : 0;
+    animate fill { duration: ta.pressed ? 700ms : 150ms; }
+    Rectangle {
+        border-radius: 26px;
+        clip: true;
+        Rectangle { x: 0; width: parent.width * root.fill; height: parent.height; background: #00000033; }
+    }
+    HorizontalLayout {
+        alignment: center;
+        spacing: 8px;
+        VerticalLayout { alignment: center; Icon { size: 19px; weight: 2.6; d: root.icon; color: Theme.on-accent; } }
+        Text { text: root.text; font-size: 15px; font-weight: 800; color: Theme.on-accent; vertical-alignment: center; }
+    }
+    ta := TouchArea {
+        changed pressed => { if (self.pressed) { root.fired = false; } }
+    }
+    Timer {
+        interval: 700ms;
+        running: ta.pressed && !root.fired;
+        triggered => { root.fired = true; root.done(); }
+    }
+}
+
 export component Toggle inherits Rectangle {
     in property <bool> on;
     callback toggled();
-    width: 46px;
-    height: 28px;
-    border-radius: 14px;
-    background: root.on ? @linear-gradient(180deg, Theme.accent 0%, Theme.accent-deep 100%) : @linear-gradient(180deg, #ffffff1a 0%, #ffffff1a 100%);
+    width: 50px;
+    height: 30px;
+    border-radius: 15px;
+    background: root.on ? Theme.accent : Theme.s3;
+    animate background { duration: 250ms; }
     Rectangle {
-        x: root.on ? 21px : 3px;
+        x: root.on ? 23px : 3px;
         y: 3px;
-        width: 22px;
-        height: 22px;
-        border-radius: 11px;
-        background: root.on ? #ffffff : #bdbdc2;
-        animate x { duration: 220ms; easing: ease-out; }
+        width: 24px;
+        height: 24px;
+        border-radius: 12px;
+        background: #ffffff;
+        animate x { duration: 350ms; easing: cubic-bezier(0.32, 1.3, 0.45, 1); }
     }
+    accessible-role: switch;
+    accessible-checked: root.on;
+    accessible-action-default => { root.toggled(); }
     TouchArea { clicked => { root.toggled(); } }
 }
 
 export component Check inherits Rectangle {
     in property <bool> on;
-    width: 26px;
-    height: 26px;
-    border-radius: 9px;
-    border-width: root.on ? 0px : 1.5px;
-    border-color: #4a4a50;
-    background: root.on ? @linear-gradient(180deg, Theme.accent-light 0%, Theme.accent-deep 100%) : transparent;
-    animate background { duration: 180ms; }
-    if root.on: Icon {
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-        d: Icons.ok;
-        size: 16px;
-        weight: 3.2;
-        color: Theme.on-accent;
+    width: 28px;
+    height: 28px;
+    Rectangle {
+        border-radius: 14px;
+        border-width: root.on ? 0px : 2px;
+        border-color: #4a505c;
+        background: root.on ? Theme.accent : transparent;
+        animate background { duration: 250ms; }
+        if root.on: Icon {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            d: Icons.ok;
+            size: 16px;
+            weight: 3;
+            color: Theme.on-accent;
+        }
     }
 }
 
@@ -185,62 +269,70 @@ export component Chip inherits Rectangle {
     in property <bool> on;
     in property <length> pad: 14px;
     callback clicked();
-    height: 34px;
+    height: 36px;
     min-width: label.preferred-width + 2 * root.pad;
-    border-radius: 17px;
-    background: root.on ? Theme.accent-soft : #ffffff0d;
-    border-width: 1px;
-    border-color: root.on ? Theme.accent-line : #ffffff17;
-    opacity: ta.pressed ? 0.7 : 1;
+    border-radius: self.height / 2;
+    background: root.on ? Theme.text : Theme.s2;
+    animate background { duration: 250ms; }
+    transform-scale: ta.pressed ? 0.95 : 1.0;
+    animate transform-scale { duration: 180ms; easing: cubic-bezier(0.32, 1.3, 0.45, 1); }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
     label := Text {
         text: root.text;
         font-size: 13px;
-        font-weight: 600;
-        color: root.on ? Theme.accent-light : Theme.label;
+        font-weight: 700;
+        color: root.on ? Theme.ink : Theme.text;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
     ta := TouchArea { clicked => { root.clicked(); } }
 }
 
+// Rounded-square icon button.
 export component RoundBtn inherits Rectangle {
     in property <string> icon;
-    in property <color> tint: #c4ccc7;
-    in property <length> size: 42px;
-    in property <length> glyph: 20px;
+    in property <color> tint: Theme.text;
+    in property <length> size: 44px;
+    in property <length> glyph: 21px;
     in property <bool> accent;
     callback clicked();
     width: root.size;
     height: root.size;
-    border-radius: root.size / 2;
-    background: root.accent ? Theme.accent.with-alpha(0.12) : #ffffff0f;
-    border-width: 1px;
-    border-color: root.accent ? Theme.accent.with-alpha(0.35) : #ffffff17;
-    opacity: ta.pressed ? 0.7 : 1;
+    border-radius: root.size * 0.36;
+    background: root.accent ? Theme.accent : Theme.s2;
+    transform-scale: ta.pressed ? 0.92 : 1.0;
+    animate transform-scale { duration: 180ms; easing: cubic-bezier(0.32, 1.3, 0.45, 1); }
+    accessible-role: button;
+    accessible-action-default => { root.clicked(); }
     Icon {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         d: root.icon;
         size: root.glyph;
-        color: root.accent ? Theme.accent-light : root.tint;
+        color: root.accent ? Theme.on-accent : root.tint;
     }
     ta := TouchArea { clicked => { root.clicked(); } }
 }
 
-// Text button on a flat background ("Details →", "+ Write" …).
 export component LinkBtn inherits Rectangle {
     in property <string> text;
     in property <color> tint: Theme.link;
     callback clicked();
-    min-width: t.preferred-width + 16px;
+    min-width: t.preferred-width + 8px;
     height: 32px;
     t := Text {
         text: root.text;
         color: root.tint;
         font-size: 13px;
+        font-weight: 700;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
     TouchArea { clicked => { root.clicked(); } }
 }
 
@@ -248,68 +340,65 @@ export component Field inherits Rectangle {
     in property <string> placeholder;
     in-out property <string> text;
     callback accepted();
-    height: 48px;
-    border-radius: 14px;
-    background: @linear-gradient(180deg, #00000075 0%, #00000042 100%);
-    border-width: 1px;
-    border-color: input.has-focus ? Theme.accent : #ffffff13;
+    height: 52px;
+    border-radius: 18px;
+    background: Theme.s2;
+    border-width: 1.5px;
+    border-color: input.has-focus ? Theme.accent : transparent;
+    animate border-color { duration: 200ms; }
     if root.text == "": Text {
-        x: 14px;
-        width: parent.width - 28px;
+        x: 16px;
+        width: parent.width - 32px;
         height: parent.height;
         text: root.placeholder;
-        color: #85858b;
-        font-size: 15px;
+        color: Theme.muted;
+        font-size: 16px;
         vertical-alignment: center;
         overflow: elide;
     }
     input := TextInput {
-        x: 14px;
-        width: parent.width - 28px;
+        x: 16px;
+        width: parent.width - 32px;
         height: parent.height;
         text <=> root.text;
         color: Theme.text;
-        font-size: 15px;
+        font-size: 16px;
         vertical-alignment: center;
         accepted => { root.accepted(); }
     }
 }
 
-// Top block of every main screen: transparent, the ember glow is drawn once in main.slint.
+// Top block of a main screen.
 export component Header inherits Rectangle {
     in property <length> extra-top: 0px;
     VerticalLayout {
-        padding-top: AppState.inset-top + 10px + root.extra-top;
+        padding-top: AppState.inset-top + 14px + root.extra-top;
         padding-left: 16px;
         padding-right: 16px;
-        padding-bottom: 14px;
+        padding-bottom: 6px;
         spacing: 10px;
         @children
     }
 }
 
+// Segmented control with a springy thumb.
 export component Seg inherits Rectangle {
     in property <[string]> items;
     in property <int> index;
     in property <bool> in-header: true;
     callback picked(int);
     property <length> cell: (root.width - 8px) / root.items.length;
-    height: root.in-header ? 44px : 40px;
-    border-radius: 15px;
-    background: @linear-gradient(180deg, #00000080 0%, #00000047 100%);
-    border-width: 1px;
-    border-color: #ffffff12;
+    height: 46px;
+    border-radius: 23px;
+    background: root.in-header ? Theme.s1 : Theme.s2;
     Rectangle {
         x: 4px + root.cell * root.index;
         y: 4px;
         width: root.cell;
-        height: root.height - 10px;
-        border-radius: 11px;
-        background: @linear-gradient(180deg, #ffffff1f 0%, #ffffff0f 100%);
-        border-width: 1px;
-        border-color: #ffffff17;
-        Rectangle { x: 8px; y: parent.height - 2px; width: parent.width - 16px; height: 2px; background: Theme.accent; }
-        animate x { duration: 320ms; easing: ease-out; }
+        height: root.height - 8px;
+        border-radius: self.height / 2;
+        background: Theme.s3;
+        animate x { duration: 450ms; easing: cubic-bezier(0.32, 1.3, 0.45, 1); }
     }
     for item[i] in root.items: Text {
         x: 4px + root.cell * i;
@@ -318,10 +407,14 @@ export component Seg inherits Rectangle {
         height: root.height;
         text: item;
         font-size: 13px;
-        font-weight: 600;
-        color: root.index == i ? Theme.accent-light : Theme.muted;
+        font-weight: 800;
+        color: root.index == i ? Theme.text : Theme.muted;
+        animate color { duration: 250ms; }
         horizontal-alignment: center;
         vertical-alignment: center;
+        accessible-role: button;
+        accessible-label: item;
+        accessible-action-default => { root.picked(i); }
         TouchArea { clicked => { root.picked(i); } }
     }
 }
@@ -330,13 +423,13 @@ export component Seg inherits Rectangle {
 export component SheetTitle inherits Rectangle {
     in property <string> text;
     callback close();
-    height: 40px;
-    Text {
+    height: 44px;
+    Big {
         x: 0;
+        width: parent.width - 44px;
         text: root.text;
-        font-size: 18px;
-        font-weight: 700;
-        color: Theme.text;
+        font-size: 30px;
+        overflow: elide;
         vertical-alignment: center;
         height: parent.height;
     }
@@ -345,18 +438,17 @@ export component SheetTitle inherits Rectangle {
         y: (parent.height - self.height) / 2;
         icon: Icons.x;
         size: 34px;
-        glyph: 16px;
+        glyph: 17px;
         clicked => { root.close(); }
     }
 }
 
-// A cell that behaves like a row with a bottom divider.
 export component Divider inherits Rectangle {
     height: 1px;
-    background: #ffffff12;
+    background: #ffffff0c;
 }
 
-// Eyebrow + large title with an optional control on the right (Goals, Targets, Stats).
+// Eyebrow + large title with an optional control on the right.
 export component Head inherits Rectangle {
     in property <string> eyebrow;
     in property <string> title;
@@ -365,29 +457,80 @@ export component Head inherits Rectangle {
         padding-left: 16px;
         padding-right: 16px;
         padding-bottom: 6px;
-        spacing: 10px;
+        spacing: 12px;
         VerticalLayout {
+            horizontal-stretch: 1;
             alignment: center;
-            spacing: 6px;
-            Text { text: root.eyebrow; font-size: 11px; font-weight: 600; letter-spacing: 1.8px; color: Theme.muted; }
-            Text { text: root.title; font-size: 28px; font-weight: 700; color: Theme.text; }
+            Eyebrow { text: root.eyebrow; overflow: elide; }
+            Big { text: root.title; font-size: 36px; overflow: elide; }
         }
-        Rectangle { horizontal-stretch: 1; }
         VerticalLayout { alignment: center; @children }
     }
 }
 
-// Back button + centred title (+ optional control on the right) for Detail, Settings, Reminders.
+// Back button, eyebrow, title and an optional control (inner pages).
 export component TopBar inherits Rectangle {
     in property <string> title;
+    in property <string> eyebrow;
     HorizontalLayout {
         padding-top: AppState.inset-top + 14px;
         padding-left: 16px;
         padding-right: 16px;
         padding-bottom: 6px;
         spacing: 12px;
-        RoundBtn { size: 40px; icon: Icons.back; glyph: 22px; clicked => { AppState.back(); } }
-        Text { text: root.title; font-size: 17px; font-weight: 600; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; horizontal-alignment: center; overflow: elide; }
-        Rectangle { width: 40px; @children }
+        VerticalLayout { alignment: center; RoundBtn { icon: Icons.back; glyph: 22px; clicked => { AppState.back(); } } }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            if root.eyebrow != "": Eyebrow { text: root.eyebrow; overflow: elide; }
+            Big { text: root.title; font-size: 32px; overflow: elide; }
+        }
+        VerticalLayout { alignment: center; @children }
     }
+}
+
+// Rounded-square icon badge used at the start of list rows.
+export component IconBox inherits VerticalLayout {
+    in property <string> icon;
+    in property <bool> accent;
+    in property <color> tint: Theme.accent-light;
+    alignment: center;
+    Rectangle {
+        width: 46px;
+        height: 46px;
+        border-radius: 16px;
+        background: root.accent ? Theme.accent : Theme.s2;
+        Icon {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            d: root.icon;
+            size: 22px;
+            color: root.accent ? Theme.on-accent : root.tint;
+        }
+    }
+}
+
+// Scrolling body shared by the main tabs.
+export component Body inherits VerticalLayout {
+    padding-left: 16px;
+    padding-right: 16px;
+    padding-top: 8px;
+    padding-bottom: 130px + AppState.inset-bottom;
+    alignment: start;
+    spacing: 12px;
+    @children
+}
+
+// Card that reacts to touch like a button.
+export component TapCard inherits Card {
+    in property <string> label;
+    callback clicked();
+    out property <bool> pressed: ta.pressed;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    transform-scale: ta.pressed ? 0.98 : 1.0;
+    animate transform-scale { duration: 180ms; easing: cubic-bezier(0.32, 1.3, 0.45, 1); }
+    ta := TouchArea { clicked => { root.clicked(); } }
+    @children
 }

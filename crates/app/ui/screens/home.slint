@@ -1,121 +1,94 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { AppState } from "../state.slint";
-import { Icon, Ring, ProgressBar, Card, Tile, Btn, Check, Chip, RoundBtn, LinkBtn, Header, Divider } from "../components.slint";
+import { Icon, Ring, ProgressBar, Card, Tile, Btn, HoldBtn, Check, Chip, RoundBtn, LinkBtn, Header, Rise, Big, Eyebrow, H3, Mu } from "../components.slint";
 
 component HeroCard inherits Card {
-    pad: 14px;
+    pad: 18px;
+    gap: 4px;
     hot: true;
+    Eyebrow { text: (AppState.mode-text + " · " + AppState.hero-rank).to-uppercase(); overflow: elide; }
     HorizontalLayout {
-        spacing: 16px;
-        Rectangle {
-            width: 96px;
-            height: 96px;
-            Ring { width: 96px; height: 96px; value: AppState.hero-progress; thickness: 9px; tint: Theme.accent-light; }
-            VerticalLayout {
-                alignment: center;
-                Text { text: AppState.hero-day; font-size: 32px; font-weight: 700; color: Theme.text; horizontal-alignment: center; }
-                Text { text: AppState.hero-of; font-size: 11px; color: Theme.muted; horizontal-alignment: center; }
-            }
-        }
+        spacing: 12px;
         VerticalLayout {
-            alignment: center;
-            spacing: 3px;
-            HorizontalLayout {
-                spacing: 6px;
-                Text { text: AppState.hero-title; font-size: 18px; font-weight: 700; color: Theme.text; vertical-alignment: center; }
-                Rectangle { horizontal-stretch: 1; }
-                Rectangle {
-                    height: 22px;
-                    width: rank.preferred-width + 18px;
-                    border-radius: 11px;
-                    background: Theme.accent-soft; border-width: 1px; border-color: Theme.accent-line;
-                    rank := Text { text: AppState.hero-rank; font-size: 12px; font-weight: 700; color: Theme.accent-light; horizontal-alignment: center; vertical-alignment: center; }
-                }
-            }
-            Text { text: AppState.mode-text; font-size: 12px; color: Theme.muted; }
-            Rectangle { height: 8px; }
-            ProgressBar { value: AppState.hero-progress; }
-            Rectangle { height: 4px; }
-            HorizontalLayout {
-                Text { text: AppState.hero-pct-text; font-size: 12px; color: Theme.muted; }
-                Rectangle { horizontal-stretch: 1; }
-                Text { text: AppState.hero-left-text; font-size: 12px; color: Theme.muted; }
-            }
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Text { text: AppState.hero-title; font-size: 16px; font-weight: 800; color: Theme.text; overflow: elide; }
+            Big { text: AppState.hero-day; font-size: 100px; height: 108px; vertical-alignment: center; }
+            Mu { text: AppState.hero-of + " · " + AppState.hero-pct-text + " · " + AppState.hero-left-text; }
         }
+        VerticalLayout { alignment: center; Icon { d: Icons.fire; size: 96px; weight: 1.2; color: Theme.accent; } }
+    }
+    Rectangle { height: 10px; }
+    ProgressBar { value: AppState.hero-progress; }
+}
+
+component MetricRing inherits VerticalLayout {
+    in property <float> value;
+    in property <color> tint;
+    in property <string> text;
+    in property <string> label;
+    callback clicked();
+    spacing: 6px;
+    horizontal-stretch: 1;
+    HorizontalLayout {
+        alignment: center;
+        Rectangle {
+            width: 96px; height: 96px;
+            transform-scale: ta.pressed ? 0.95 : 1.0;
+            animate transform-scale { duration: 180ms; }
+            Ring { width: 96px; height: 96px; value: root.value; thickness: 10px; tint: root.tint; }
+            Big { width: parent.width; height: parent.height; text: root.text; font-size: 26px; horizontal-alignment: center; vertical-alignment: center; }
+            ta := TouchArea { clicked => { root.clicked(); } }
+        }
+    }
+    Mu { text: root.label; horizontal-alignment: center; }
+}
+
+component StatBox inherits Tile {
+    in property <string> icon;
+    in property <color> tint;
+    in property <string> value;
+    in property <string> label;
+    horizontal-stretch: 1;
+    preferred-width: 0px;
+    VerticalLayout {
+        padding: 12px;
+        spacing: 4px;
+        HorizontalLayout { alignment: start; Icon { d: root.icon; size: 20px; color: root.tint; } }
+        Big { text: root.value; font-size: 22px; overflow: elide; }
+        Text { text: root.label; font-size: 11px; color: Theme.muted; overflow: elide; }
     }
 }
 
 component StepCard inherits Card {
-    pad: 16px;
-    gap: 10px;
+    gap: 12px;
     HorizontalLayout {
-        Text { text: "Step counter"; font-size: 16px; font-weight: 600; color: Theme.text; vertical-alignment: center; }
-        Rectangle { horizontal-stretch: 1; }
-        VerticalLayout { alignment: center; Rectangle { width: 7px; height: 7px; border-radius: 4px; background: AppState.tracking ? Theme.accent : Theme.muted; } }
-        Rectangle { width: 6px; }
-        Text { text: AppState.tracking ? "Counting live" : "Paused"; font-size: 12px; color: AppState.tracking ? Theme.accent : Theme.muted; vertical-alignment: center; }
+        H3 { text: "Step counter"; horizontal-stretch: 1; }
+        Text { text: AppState.tracking ? "● Counting live" : "● Paused"; font-size: 12.5px; color: AppState.tracking ? Theme.ok : Theme.muted; vertical-alignment: center; }
+    }
+    VerticalLayout {
+        Big { text: AppState.steps-text; font-size: 72px; horizontal-alignment: center; }
+        LinkBtn { text: "of " + AppState.steps-goal + " · edit goal"; clicked => { AppState.act("sheet-goal", 0); } }
+    }
+    ProgressBar { value: AppState.steps-progress; }
+    HorizontalLayout {
+        Mu { text: AppState.steps-pct; horizontal-stretch: 1; }
+        Mu { text: AppState.steps-left; horizontal-alignment: right; }
     }
     HorizontalLayout {
-        spacing: 16px;
-        Rectangle {
-            width: 140px;
-            height: 140px;
-            Ring { width: 140px; height: 140px; value: AppState.steps-progress; thickness: 12px; tint: Theme.accent-light; }
-            VerticalLayout {
-                alignment: center;
-                spacing: 2px;
-                // footprints glyph
-                Rectangle {
-                    height: 26px;
-                    Rectangle { x: parent.width / 2 - 12px; y: 2px; width: 9px; height: 15px; border-radius: 5px; background: Theme.accent; }
-                    Rectangle { x: parent.width / 2 + 3px; y: 0px; width: 9px; height: 15px; border-radius: 5px; background: Theme.accent; }
-                }
-                Text { text: AppState.steps-text; font-size: 28px; font-weight: 600; color: Theme.text; horizontal-alignment: center; }
-                Rectangle {
-                    height: 22px;
-                    Text { text: "of " + AppState.steps-goal + " · edit"; font-size: 12px; color: Theme.accent; horizontal-alignment: center; vertical-alignment: center; }
-                    TouchArea { clicked => { AppState.act("sheet-goal", 0); } }
-                }
-            }
-        }
-        VerticalLayout {
-            alignment: center;
-            spacing: 12px;
-            for row in [
-                { icon: Icons.walk, tint: #52b78e, label: "Walk (from steps)", value: AppState.walk-km },
-                { icon: Icons.cyc, tint: #ff9f43, label: "Vehicle", value: AppState.bike-km },
-                { icon: Icons.stairs, tint: #9cc7ff, label: "Stairs", value: AppState.stairs-text },
-            ] : HorizontalLayout {
-                spacing: 10px;
-                Rectangle {
-                    width: 40px; height: 40px; border-radius: 20px; background: #ffffff0f; border-width: 1px; border-color: #ffffff17;
-                    Icon { x: 11px; y: 11px; d: row.icon; size: 18px; color: row.tint; }
-                }
-                VerticalLayout {
-                    alignment: center;
-                    Text { text: row.label; font-size: 12px; color: Theme.muted; }
-                    Text { text: row.value; font-size: 15px; font-weight: 600; color: Theme.text; overflow: elide; }
-                }
-            }
-        }
-    }
-    HorizontalLayout {
-        Text { text: AppState.steps-pct; font-size: 13px; color: Theme.accent; }
-        Rectangle { horizontal-stretch: 1; }
-        Text { text: AppState.steps-left; font-size: 13px; color: Theme.link; }
+        spacing: 8px;
+        StatBox { icon: Icons.walk; tint: Theme.ok; value: AppState.walk-km; label: "Walk (steps)"; }
+        StatBox { icon: Icons.cyc; tint: Theme.accent-light; value: AppState.bike-km; label: "Vehicle"; }
+        StatBox { icon: Icons.stairs; tint: Theme.sky; value: AppState.stairs-text; label: "Stairs"; }
     }
     Btn {
-        height: 46px;
         text: AppState.tracking ? "Pause counting" : "Start counting steps";
+        variant: AppState.tracking ? "outline" : "primary";
+        icon: Icons.walk;
         clicked => { AppState.act("track-toggle", 0); }
     }
-    if AppState.tracking: Text {
-        wrap: word-wrap;
-        font-size: 12px;
-        color: Theme.muted;
-        text: AppState.sensor-info;
-    }
+    if AppState.tracking: Mu { text: AppState.sensor-info; }
     HorizontalLayout {
         spacing: 8px;
         Chip {
@@ -125,19 +98,15 @@ component StepCard inherits Card {
             clicked => { AppState.act("ride-toggle", 0); }
         }
         Chip { width: 46px; text: "−"; clicked => { AppState.act("floor", -1); } }
-        Chip { on: true; text: "+ Floor"; clicked => { AppState.act("floor", 1); } }
+        Chip { text: "+ Floor"; clicked => { AppState.act("floor", 1); } }
     }
-    Text {
-        wrap: word-wrap;
-        font-size: 12px;
-        color: Theme.muted;
-        text: "Steps come from your phone's motion sensor and keep counting with the screen off or the app closed, while the notification is shown. Walk km = steps × " + AppState.stride-text + " stride. Vehicle km is GPS-measured. Stairs are logged manually.";
-    }
+    Mu { text: "Steps come from your phone's motion sensor and keep counting with the screen off or the app closed, while the notification is shown. Walk km = steps × " + AppState.stride-text + " stride. Vehicle km is GPS-measured. Stairs are logged manually."; }
     LinkBtn { text: "Set height (" + AppState.height-text + ")"; clicked => { AppState.act("sheet-height", 0); } }
 }
 
 component RouteCard inherits Card {
-    Text { text: "Route" + (AppState.route-day == "" ? "" : " · " + AppState.route-day); font-size: 16px; font-weight: 600; color: Theme.text; }
+    gap: 10px;
+    H3 { text: "Route" + (AppState.route-day == "" ? "" : " · " + AppState.route-day); }
     if AppState.route-status != "": Text {
         text: AppState.route-status;
         font-size: 12px; color: Theme.muted; wrap: word-wrap;
@@ -149,26 +118,26 @@ component RouteCard inherits Card {
     }
     if AppState.route-day != "": Rectangle {
         height: self.width * 0.62;
-        border-radius: 12px;
-        background: #ffffff0a;
+        border-radius: 18px;
+        background: Theme.s2;
         Path {
             width: parent.width; height: parent.height;
             viewbox-width: 1000; viewbox-height: 620;
             commands: AppState.route-walk;
-            stroke: #52b78e; stroke-width: 3px; stroke-line-cap: round; stroke-line-join: round; fill: transparent;
+            stroke: #3ddc97; stroke-width: 4px; stroke-line-cap: round; stroke-line-join: round; fill: transparent;
         }
         Path {
             width: parent.width; height: parent.height;
             viewbox-width: 1000; viewbox-height: 620;
             commands: AppState.route-vehicle;
-            stroke: #ff5a5a; stroke-width: 3px; stroke-line-cap: round; stroke-line-join: round; fill: transparent;
+            stroke: #ff6b7d; stroke-width: 4px; stroke-line-cap: round; stroke-line-join: round; fill: transparent;
         }
     }
     if AppState.route-day != "": HorizontalLayout {
         spacing: 8px;
-        Text { text: AppState.route-walk-km; font-size: 13px; color: #52b78e; }
+        Text { text: AppState.route-walk-km; font-size: 13px; font-weight: 800; color: Theme.ok; }
         Rectangle { horizontal-stretch: 1; }
-        Text { text: AppState.route-vehicle-km; font-size: 13px; color: #ff5a5a; }
+        Text { text: AppState.route-vehicle-km; font-size: 13px; font-weight: 800; color: Theme.danger; }
     }
     if AppState.route-day != "": HorizontalLayout {
         spacing: 8px;
@@ -179,125 +148,122 @@ component RouteCard inherits Card {
 }
 
 export component HomeScreen inherits Rectangle {
-    Flickable {
+    flick := Flickable {
         content-y: -AppState.shot-scroll;
-        VerticalLayout {
+        col := VerticalLayout {
             width: parent.width;
             Header {
                 HorizontalLayout {
-                    spacing: 8px;
+                    spacing: 10px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        Eyebrow { text: AppState.weekday-line; overflow: elide; }
+                        Big { text: AppState.greeting; font-size: 24px; overflow: elide; }
+                    }
+                    VerticalLayout { alignment: center; RoundBtn { icon: Icons.bell; clicked => { AppState.nav("reminders"); } } }
                     VerticalLayout {
                         alignment: center;
-                        Text { text: AppState.weekday-line; font-size: 11px; font-weight: 600; color: Theme.muted; letter-spacing: 1.8px; }
-                        Text { text: AppState.greeting; font-size: 27px; font-weight: 700; color: Theme.text; overflow: elide; }
-                    }
-                    Rectangle { horizontal-stretch: 1; }
-                    RoundBtn { size: 40px; icon: Icons.bell; clicked => { AppState.nav("reminders"); } }
-                    Rectangle {
-                        width: 40px; height: 40px; border-radius: 20px; background: @linear-gradient(180deg, Theme.accent-light 0%, Theme.accent-deep 100%);
-                        if AppState.avatar-initial != "": Text { text: AppState.avatar-initial; font-size: 17px; font-weight: 700; color: Theme.on-accent; horizontal-alignment: center; vertical-alignment: center; }
-                        if AppState.avatar-initial == "": Icon { x: 10px; y: 10px; d: Icons.user; size: 20px; color: Theme.on-accent; }
-                        TouchArea { clicked => { AppState.tab(4); } }
+                        Rectangle {
+                            width: 44px; height: 44px; border-radius: 16px; background: Theme.accent;
+                            if AppState.avatar-initial != "": Text { text: AppState.avatar-initial; font-size: 16px; font-weight: 800; color: Theme.on-accent; horizontal-alignment: center; vertical-alignment: center; }
+                            if AppState.avatar-initial == "": Icon { x: 12px; y: 12px; d: Icons.user; size: 20px; color: Theme.on-accent; }
+                            TouchArea { clicked => { AppState.tab(5); } }
+                        }
                     }
                 }
             }
-            VerticalLayout {
+            body := VerticalLayout {
                 padding-left: 16px;
                 padding-right: 16px;
-                padding-top: 14px;
-                padding-bottom: 110px + AppState.inset-bottom;
+                padding-top: 8px;
+                padding-bottom: 130px + AppState.inset-bottom;
                 alignment: start;
-                spacing: 10px;
-                HeroCard { }
-                StepCard { }
-                RouteCard { }
-                Card {
-                    gap: 12px;
-                    Text { text: "Next milestones"; font-size: 16px; font-weight: 600; color: Theme.text; }
-                    if AppState.milestones.length == 0: Text { text: "All milestones reached"; font-size: 13px; color: Theme.muted; }
-                    for m in AppState.milestones: VerticalLayout {
-                        spacing: 7px;
-                        HorizontalLayout {
-                            Text { text: m.name; font-size: 13px; color: Theme.text; }
-                            Rectangle { horizontal-stretch: 1; }
-                            Text { text: m.sub; font-size: 13px; color: Theme.muted; }
-                        }
-                        ProgressBar { value: m.progress; bar-height: 7px; }
+                spacing: 12px;
+                Rise { n: 1; HeroCard { } }
+                Rise { n: 2; Card {
+                    pad: 14px;
+                    HorizontalLayout {
+                        MetricRing { value: AppState.hero-progress; tint: Theme.accent; text: AppState.hero-ring-text; label: "Challenge"; clicked => { AppState.nav("detail"); } }
+                        MetricRing { value: AppState.steps-progress; tint: Theme.ok; text: AppState.steps-ring-text; label: "Steps"; clicked => { root.jump(steps-slot.y); } }
+                        MetricRing { value: AppState.rules-progress; tint: Theme.sky; text: AppState.rules-count; label: "Rules"; clicked => { root.jump(rules-slot.y); } }
                     }
-                }
-                // 2×2 stat tiles
-                for r in [0, 2] : HorizontalLayout {
-                    spacing: 10px;
-                    for k in [0, 1] : Rectangle {
-                        horizontal-stretch: 1;
-                        height: 92px;
-                        background: @linear-gradient(180deg, #202024a0 0%, #0a0a0ccc 100%);
-                        border-width: 1px;
-                        border-color: #ffffff13;
-                        border-radius: 20px;
-                        VerticalLayout {
-                            padding: 14px;
-                            Text { text: AppState.tiles[r + k].label; font-size: 12px; color: Theme.muted; }
-                            Rectangle { vertical-stretch: 1; }
-                            HorizontalLayout {
-                                spacing: 4px;
-                                alignment: start;
-                                Text { text: AppState.tiles[r + k].value; font-size: 25px; font-weight: 700; color: Theme.accent-light; vertical-alignment: bottom; }
-                                Text { text: AppState.tiles[r + k].unit; font-size: 13px; color: Theme.muted; vertical-alignment: bottom; }
-                            }
-                        }
-                        Icon { x: parent.width - 36px; y: 10px; d: AppState.tiles[r + k].icon == "fire" ? Icons.fire : AppState.tiles[r + k].icon == "trophy" ? Icons.trophy : AppState.tiles[r + k].icon == "ok" ? Icons.ok : Icons.cal; size: 24px; color: AppState.tiles[r + k].tint; }
-                    }
-                }
-                if AppState.warn-visible: Card {
-                    border-color: AppState.strict ? #ff7a7044 : #4ade8033;
+                } }
+                if AppState.warn-visible: Rise { n: 3; Card {
                     HorizontalLayout {
                         spacing: 12px;
-                        VerticalLayout { alignment: center; Icon { d: Icons.clk; size: 22px; color: AppState.strict ? Theme.danger : Theme.accent; } }
+                        VerticalLayout { alignment: center; Icon { d: Icons.clk; size: 22px; color: AppState.strict ? Theme.danger : Theme.accent-light; } }
                         VerticalLayout {
                             horizontal-stretch: 1;
-                            Text { text: AppState.warn-title; font-size: 14px; font-weight: 600; color: Theme.text; }
-                            Text { text: AppState.warn-sub; font-size: 12px; color: Theme.muted; wrap: word-wrap; }
+                            alignment: center;
+                            H3 { text: AppState.warn-title; wrap: word-wrap; }
+                            Mu { text: AppState.warn-sub; }
                         }
-                        Text { text: AppState.warn-countdown; font-size: 15px; font-weight: 700; color: AppState.strict ? Theme.danger : Theme.accent; vertical-alignment: center; }
+                        Big { text: AppState.warn-countdown; font-size: 26px; color: AppState.strict ? Theme.danger : Theme.accent-light; vertical-alignment: center; }
                     }
-                }
-                Card {
-                    gap: 6px;
+                } }
+                rules-slot := Rise { n: 4; Card {
+                    gap: 4px;
                     HorizontalLayout {
-                        Text { text: "Today's rules"; font-size: 16px; font-weight: 600; color: Theme.text; }
-                        Rectangle { horizontal-stretch: 1; }
-                        Text { text: AppState.rules-count; font-size: 13px; color: Theme.muted; }
+                        H3 { text: "Today's rules"; horizontal-stretch: 1; }
+                        Mu { text: AppState.rules-count; wrap: no-wrap; }
                     }
-                    ProgressBar { value: AppState.rules-progress; }
                     for rule[i] in AppState.rules : Rectangle {
-                        height: 44px;
+                        height: 52px;
+                        if i > 0: Rectangle { y: 0; height: 1px; background: #ffffff0c; }
                         HorizontalLayout {
                             spacing: 12px;
-                            alignment: start;
                             VerticalLayout { alignment: center; Check { on: rule.done; } }
                             Text {
-                                text: rule.name; font-size: 15px; vertical-alignment: center; overflow: elide;
-                                color: rule.done ? #8d969199 : Theme.text;
+                                text: rule.name; font-size: 14px; vertical-alignment: center; overflow: elide;
+                                color: rule.done ? Theme.muted : Theme.text;
                                 horizontal-stretch: 1;
                             }
                         }
                         TouchArea { clicked => { AppState.act("rule-toggle", i); } }
                     }
-                    Rectangle { height: 6px; }
-                    Btn {
-                        text: AppState.complete-label;
-                        active: AppState.complete-enabled;
-                        clicked => { AppState.act("complete-day", 0); }
-                    }
+                    Rectangle { height: 8px; }
+                    if AppState.complete-enabled: HoldBtn { text: "Hold to complete day"; icon: Icons.ok; done => { AppState.act("complete-day", 0); } }
+                    if !AppState.complete-enabled: Btn { text: AppState.complete-label; active: false; }
                     if AppState.demo: LinkBtn { text: "Demo: end the day now →"; tint: Theme.muted; clicked => { AppState.act("demo-end", 0); } }
+                } }
+                steps-slot := Rise { n: 5; StepCard { } }
+                Rise { n: 5; RouteCard { } }
+                Rise { n: 5; Card {
+                    gap: 12px;
+                    H3 { text: "Next milestones"; }
+                    if AppState.milestones.length == 0: Mu { text: "All milestones reached"; }
+                    for m in AppState.milestones: VerticalLayout {
+                        spacing: 6px;
+                        HorizontalLayout {
+                            Text { text: m.name; font-size: 14px; color: Theme.text; horizontal-stretch: 1; overflow: elide; }
+                            Mu { text: m.sub; wrap: no-wrap; }
+                        }
+                        ProgressBar { value: m.progress; }
+                    }
+                } }
+                for r in [0, 2] : HorizontalLayout {
+                    spacing: 12px;
+                    for k in [0, 1] : Card {
+                        width: (parent.width - 12px) / 2;
+                        gap: 8px;
+                        HorizontalLayout {
+                            Mu { text: AppState.tiles[r + k].label; horizontal-stretch: 1; wrap: no-wrap; overflow: elide; }
+                            Icon { d: AppState.tiles[r + k].icon == "fire" ? Icons.fire : AppState.tiles[r + k].icon == "trophy" ? Icons.trophy : AppState.tiles[r + k].icon == "ok" ? Icons.ok : Icons.cal; size: 20px; color: Theme.accent-light; }
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 5px;
+                            Big { text: AppState.tiles[r + k].value; font-size: 40px; vertical-alignment: bottom; }
+                            Big { text: AppState.tiles[r + k].unit; font-size: 20px; color: Theme.muted; vertical-alignment: bottom; }
+                        }
+                    }
                 }
                 Card {
                     gap: 8px;
                     HorizontalLayout {
-                        Text { text: "Discipline trend"; font-size: 15px; font-weight: 500; color: Theme.text; }
-                        Rectangle { horizontal-stretch: 1; }
-                        LinkBtn { text: "Details →"; clicked => { AppState.tab(3); } }
+                        H3 { text: "Discipline trend"; horizontal-stretch: 1; }
+                        LinkBtn { text: "Details →"; clicked => { AppState.tab(4); } }
                     }
                     Rectangle {
                         height: self.width / 3;
@@ -311,48 +277,71 @@ export component HomeScreen inherits Rectangle {
                             width: parent.width; height: parent.height;
                             viewbox-x: 0; viewbox-y: 0; viewbox-width: 330; viewbox-height: 110;
                             commands: AppState.trend-line;
-                            stroke: Theme.accent; stroke-width: 2px; stroke-line-cap: round; stroke-line-join: round; fill: transparent;
+                            stroke: Theme.accent; stroke-width: 3px; stroke-line-cap: round; stroke-line-join: round; fill: transparent;
                         }
                         Rectangle { x: parent.width * AppState.trend-fx - 0.5px; y: parent.height * AppState.trend-fy; width: 1px; height: parent.height * (1 - AppState.trend-fy); background: Theme.accent; }
                         Rectangle {
                             x: parent.width * AppState.trend-fx - 5px; y: parent.height * AppState.trend-fy - 5px; width: 10px; height: 10px; border-radius: 5px;
-                            background: Theme.accent; border-width: 2px; border-color: #151a17;
+                            background: Theme.accent; border-width: 2px; border-color: Theme.s1;
                         }
                         TouchArea {
+                            // dragging the graph must not switch tabs: publish where it is on screen
+                            property <length> top: self.absolute-position.y;
+                            init => { AppState.noswipe-height = self.height; AppState.noswipe-top = self.top; }
+                            changed top => { AppState.noswipe-top = self.top; }
+                            changed height => { AppState.noswipe-height = self.height; }
                             pointer-event(e) => { if (e.kind == PointerEventKind.down) { AppState.trend-select(self.mouse-x / self.width); } }
                             moved => { AppState.trend-select(self.mouse-x / self.width); }
                         }
                     }
-                    Text { text: AppState.trend-label; font-size: 12px; color: Theme.muted; horizontal-alignment: center; }
+                    Text { text: AppState.trend-label; font-size: 12.5px; color: Theme.muted; horizontal-alignment: center; }
                 }
                 if AppState.home-train-has: Card {
-                    gap: 6px;
+                    gap: 4px;
                     HorizontalLayout {
-                        Text { text: "Training"; font-size: 15px; font-weight: 500; color: Theme.text; vertical-alignment: center; }
-                        Rectangle { horizontal-stretch: 1; }
+                        H3 { text: "Training"; horizontal-stretch: 1; }
                         LinkBtn { text: "Open →"; clicked => { AppState.tab(2); } }
                     }
-                    Text { text: AppState.home-train-title; font-size: 16px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
-                    Text { text: AppState.home-train-sub; font-size: 12px; color: Theme.muted; wrap: word-wrap; }
+                    Text { text: AppState.home-train-title; font-size: 14px; font-weight: 800; color: Theme.text; wrap: word-wrap; }
+                    Mu { text: AppState.home-train-sub; }
                 }
                 Card {
                     gap: 10px;
                     HorizontalLayout {
-                        Text { text: "Journal"; font-size: 15px; font-weight: 500; color: Theme.text; vertical-alignment: center; }
-                        Rectangle { horizontal-stretch: 1; }
+                        H3 { text: "Journal"; horizontal-stretch: 1; }
                         LinkBtn { text: "+ Write"; clicked => { AppState.act("sheet-journal", 0); } }
                     }
                     if AppState.journal-has: Tile {
                         VerticalLayout {
-                            padding: 12px;
+                            padding: 14px;
                             spacing: 4px;
-                            Text { text: AppState.journal-text; font-size: 13px; color: Theme.text; wrap: word-wrap; }
-                            Text { text: AppState.journal-meta; font-size: 12px; color: Theme.muted; }
+                            Text { text: AppState.journal-text; font-size: 14px; color: Theme.text; wrap: word-wrap; }
+                            Mu { text: AppState.journal-meta; }
                         }
                     }
-                    if !AppState.journal-has: Text { text: "No entries yet."; font-size: 13px; color: Theme.muted; }
+                    if !AppState.journal-has: Mu { text: "No entries yet."; }
                 }
             }
+        }
+    }
+    // eased scroll to a section (an `animate` on content-y would also lag finger scrolling)
+    property <length> jump-from;
+    property <length> jump-to;
+    property <duration> jump-t0;
+    property <bool> jumping;
+    public function jump(to: length) {
+        root.jump-from = flick.content-y;
+        root.jump-to = -Math.clamp(body.y + to - AppState.inset-top, 0px, Math.max(0px, flick.content-height - flick.height));
+        root.jump-t0 = animation-tick();
+        root.jumping = true;
+    }
+    Timer {
+        interval: 16ms;
+        running: root.jumping;
+        triggered => {
+            let k = Math.min(1, (animation-tick() - root.jump-t0) / 1ms / 420);
+            flick.content-y = root.jump-from + (root.jump-to - root.jump-from) * (1 - Math.pow(1 - k, 3));
+            if (k >= 1) { root.jumping = false; }
         }
     }
 }

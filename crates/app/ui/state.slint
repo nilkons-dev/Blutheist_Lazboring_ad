@@ -35,6 +35,9 @@ export global AppState {
     in-out property <string> screen: "login";
     in property <int> tab-index: 0;
     in property <bool> show-tabs: false;
+    // screen band (the trend graph) where a horizontal drag must not switch tabs
+    in-out property <length> noswipe-top;
+    in-out property <length> noswipe-height;
     in-out property <string> sheet: "";
     in property <string> toast;
     in property <bool> toast-visible;
@@ -90,6 +93,8 @@ export global AppState {
     in property <string> hero-rank;
     in property <string> mode-text;
     in property <float> hero-progress;
+    in property <string> hero-ring-text;
+    in property <string> steps-ring-text;
     in property <string> hero-pct-text;
     in property <string> hero-left-text;
     in property <[MilestoneItem]> milestones;

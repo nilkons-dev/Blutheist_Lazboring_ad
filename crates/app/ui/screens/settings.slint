@@ -1,63 +1,58 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { AppState } from "../state.slint";
-import { Icon, Card, TopBar, RoundBtn, Toggle, Divider } from "../components.slint";
+import { Icon, Body, Card, TopBar, Toggle, Divider, Rise, Eyebrow, Big, H3, Mu } from "../components.slint";
 
 export component SettingsScreen inherits Rectangle {
     Flickable {
         content-y: -AppState.shot-scroll;
         VerticalLayout {
             width: parent.width;
-            TopBar { title: "Settings"; }
-            VerticalLayout {
-                padding-left: 16px;
-                padding-right: 16px;
-                padding-top: 6px;
+            alignment: start;
+            TopBar { eyebrow: "APP"; title: "Settings"; }
+            Body {
                 padding-bottom: 40px + AppState.inset-bottom;
-                alignment: start;
-                spacing: 10px;
-                Rectangle { height: 4px; }
-                Text { text: "HOW YOUR DAYS WORK"; font-size: 11px; font-weight: 600; color: Theme.muted; letter-spacing: 1.8px; }
-                Card {
-                    gap: 16px;
+                Rise { n: 1; Card {
+                    hot: true;
+                    gap: 14px;
+                    Eyebrow { text: "HOW YOUR DAYS WORK"; }
                     for step[i] in [
                         { t: "Set your daily rules", s: "Keep them short and clear" },
                         { t: "Check them off before midnight", s: "Each full day adds to your streak" },
                         { t: AppState.finish-title, s: AppState.finish-hint },
                     ] : HorizontalLayout {
-                        spacing: 14px;
+                        spacing: 12px;
                         VerticalLayout {
-                            alignment: start;
+                            alignment: center;
                             Rectangle {
-                                width: 22px; height: 22px; border-radius: 11px; background: Theme.accent-soft;
-                                Text { text: i + 1; font-size: 12px; font-weight: 800; color: Theme.accent-light; horizontal-alignment: center; vertical-alignment: center; }
+                                width: 34px; height: 34px; border-radius: 12px; background: Theme.s2;
+                                Big { text: i + 1; font-size: 18px; color: Theme.accent-light; horizontal-alignment: center; vertical-alignment: center; }
                             }
                         }
                         VerticalLayout {
                             horizontal-stretch: 1;
-                            Text { text: step.t; font-size: 14px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
-                            Text { text: step.s; font-size: 12px; color: Theme.muted; wrap: word-wrap; }
+                            Text { text: step.t; font-size: 14px; font-weight: 800; color: Theme.text; wrap: word-wrap; }
+                            Mu { text: step.s; }
                         }
                     }
-                }
+                } }
                 for group in AppState.settings : VerticalLayout {
-                    spacing: 10px;
-                    Rectangle { height: 2px; }
-                    Text { text: group.title.to-uppercase(); font-size: 11px; font-weight: 600; color: Theme.muted; letter-spacing: 1.8px; }
+                    spacing: 8px;
+                    Eyebrow { text: group.title.to-uppercase(); }
                     Card {
                         pad: 0px;
                         for row[i] in group.rows : VerticalLayout {
+                            padding-left: 18px;
+                            padding-right: 18px;
                             if i > 0: Divider { }
                             Rectangle {
-                                height: 56px;
+                                height: 58px;
                                 HorizontalLayout {
-                                    padding-left: 16px;
-                                    padding-right: 16px;
                                     spacing: 10px;
-                                    Text { text: row.title; font-size: 15px; font-weight: 500; color: row.action == "reset" ? Theme.danger : Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
+                                    Text { text: row.title; font-size: 14.5px; font-weight: 700; color: row.action == "reset" ? Theme.danger : Theme.text; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
                                     if row.kind == "toggle": VerticalLayout { alignment: center; Toggle { on: row.on; } }
-                                    if row.action == "accent": VerticalLayout { alignment: center; Rectangle { width: 14px; height: 14px; border-radius: 7px; background: Theme.accent; border-width: 3px; border-color: Theme.accent.with-alpha(0.25); } }
-                                    if row.kind != "toggle": Text { text: row.value; font-size: 13px; color: Theme.muted; vertical-alignment: center; }
+                                    if row.action == "accent": VerticalLayout { alignment: center; Rectangle { width: 16px; height: 16px; border-radius: 8px; background: Theme.accent; } }
+                                    if row.kind != "toggle": Mu { text: row.value; vertical-alignment: center; wrap: no-wrap; }
                                     if row.kind != "toggle" && row.action != "version": VerticalLayout { alignment: center; Icon { d: Icons.ch; size: 16px; color: Theme.muted; } }
                                 }
                                 TouchArea { clicked => { AppState.act("set-" + row.action, 0); } }

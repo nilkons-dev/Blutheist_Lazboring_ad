@@ -1,35 +1,38 @@
 import { Theme } from "../theme.slint";
 import { AppState } from "../state.slint";
-import { Card, TopBar, Tile } from "../components.slint";
+import { Card, TopBar, Tile, ProgressBar, Rise, Big, H3, Mu } from "../components.slint";
 
 export component TrainStatsScreen inherits Rectangle {
     Flickable {
         VerticalLayout {
             width: parent.width;
-            TopBar { title: "Training stats"; }
+            TopBar { eyebrow: "TRAINING"; title: "Training stats"; }
             VerticalLayout {
                 padding-left: 16px;
                 padding-right: 16px;
                 padding-top: 6px;
                 padding-bottom: 40px + AppState.inset-bottom;
                 alignment: start;
-                spacing: 10px;
+                spacing: 12px;
 
                 Card {
                     gap: 10px;
-                    Text { text: "Weekly volume"; font-size: 16px; font-weight: 600; color: Theme.text; }
+                    H3 { text: "Weekly volume"; }
                     Text { text: AppState.ts-vol-note; font-size: 12px; color: Theme.muted; wrap: word-wrap; }
                     Rectangle {
-                        height: 90px;
+                        height: 110px;
+                        property <bool> armed;
+                        property <float> grow: self.armed ? 1 : 0;
+                        animate grow { duration: 700ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+                        Timer { interval: 1ms; running: !parent.armed; triggered => { parent.armed = true; } }
                         property <length> slot: self.width / Math.max(AppState.ts-vol-bars.length, 1);
                         for b[i] in AppState.ts-vol-bars: Rectangle {
                             x: parent.slot * i + 2px;
                             width: Math.max(parent.slot - 4px, 1px);
-                            height: Math.max(b.h * parent.height, 2px);
+                            height: Math.max(b.h * parent.height * parent.grow, 2px);
                             y: parent.height - self.height;
-                            border-top-left-radius: 3px;
-                            border-top-right-radius: 3px;
-                            background: b.on ? Theme.accent : Theme.accent.with-alpha(0.35);
+                            border-radius: 6px;
+                            background: b.on ? Theme.accent-light : Theme.s2.mix(Theme.accent, 0.65);
                         }
                     }
                     HorizontalLayout {
@@ -41,19 +44,20 @@ export component TrainStatsScreen inherits Rectangle {
 
                 Card {
                     gap: 10px;
-                    Text { text: "Strongest lifts"; font-size: 16px; font-weight: 600; color: Theme.text; }
+                    H3 { text: "Strongest lifts"; }
                     Text { text: "Estimated one-rep max. Tap a lift to see its curve."; font-size: 12px; color: Theme.muted; wrap: word-wrap; }
                     if AppState.ts-lifts.length == 0: Text { text: "Finish a workout to see your lifts here."; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
                     for l[i] in AppState.ts-lifts: Rectangle {
-                        height: 40px;
-                        border-radius: 10px;
-                        background: i == AppState.ts-lift-sel ? Theme.accent-soft : transparent;
+                        height: 46px;
+                        border-radius: 16px;
+                        background: i == AppState.ts-lift-sel ? Theme.s3 : Theme.s2;
+                        animate background { duration: 250ms; }
                         HorizontalLayout {
-                            padding-left: 10px;
-                            padding-right: 10px;
+                            padding-left: 14px;
+                            padding-right: 14px;
                             Text { text: l.label; font-size: 14px; color: Theme.text; vertical-alignment: center; overflow: elide; }
                             Rectangle { horizontal-stretch: 1; }
-                            Text { text: l.value; font-size: 14px; font-weight: 700; color: Theme.accent-light; vertical-alignment: center; }
+                            Big { text: l.value; font-size: 20px; color: Theme.accent-light; vertical-alignment: center; }
                         }
                         TouchArea { clicked => { AppState.act("ts-lift", i); } }
                     }
@@ -81,7 +85,7 @@ export component TrainStatsScreen inherits Rectangle {
 
                 Card {
                     gap: 10px;
-                    Text { text: "Muscles · last 7 days"; font-size: 16px; font-weight: 600; color: Theme.text; }
+                    H3 { text: "Muscles · last 7 days"; }
                     if AppState.ts-muscles.length == 0: Text { text: "No sets logged in the last 7 days."; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
                     for m[i] in AppState.ts-muscles: VerticalLayout {
                         spacing: 4px;
@@ -92,14 +96,7 @@ export component TrainStatsScreen inherits Rectangle {
                             Rectangle { width: 10px; }
                             Text { text: m.value; font-size: 13px; font-weight: 600; color: Theme.text; }
                         }
-                        Rectangle {
-                            height: 6px; border-radius: 3px; background: #26262a;
-                            Rectangle {
-                                x: 0; height: parent.height; border-radius: 3px;
-                                width: parent.width * AppState.ts-muscle-frac[i];
-                                background: Theme.accent;
-                            }
-                        }
+                        ProgressBar { value: AppState.ts-muscle-frac[i]; }
                     }
                 }
             }

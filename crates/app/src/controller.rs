@@ -5,7 +5,7 @@
 
 use crate::platform::{self, Platform};
 use crate::*;
-use slint::{Color, ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
+use slint::{Model, Color, ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 use std::sync::atomic::AtomicBool;
 use std::{
     cell::RefCell,
@@ -117,6 +117,22 @@ pub struct Ctrl {
 
 fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(v))
+}
+
+/// Updates `cur` in place when the row count is unchanged, so the UI keeps its row items
+/// and toggles, check marks and progress bars animate instead of being rebuilt.
+fn sync<T: Clone + PartialEq + 'static>(cur: ModelRc<T>, v: Vec<T>) -> ModelRc<T> {
+    if cur.row_count() == v.len() {
+        if let Some(m) = cur.as_any().downcast_ref::<VecModel<T>>() {
+            for (i, x) in v.into_iter().enumerate() {
+                if m.row_data(i).as_ref() != Some(&x) {
+                    m.set_row_data(i, x);
+                }
+            }
+            return cur;
+        }
+    }
+    model(v)
 }
 
 fn ss(s: impl AsRef<str>) -> SharedString {
@@ -1410,9 +1426,10 @@ impl Ctrl {
         st.set_hero_rank(ss(e.rank()));
         st.set_mode_text(ss(format!("{} · {}", if e.s.strict { "Strict mode" } else { "Flexible mode" }, e.plan_label())));
         st.set_hero_progress(e.progress() as f32);
+        st.set_hero_ring_text(ss(format!("{}%", e.hero_percent())));
         st.set_hero_pct_text(ss(format!("{}% complete", e.hero_percent())));
         st.set_hero_left_text(ss(format!("{} days left", e.days_to_go())));
-        st.set_milestones(model(
+        st.set_milestones(sync(st.get_milestones(), 
             e.next_milestones()
                 .into_iter()
                 .map(|m| MilestoneItem { name: ss(&m.name), sub: ss(format!("Day {} · {} to go", m.day, m.to_go)), progress: m.progress })
@@ -1424,13 +1441,13 @@ impl Ctrl {
             StatTile { label: ss("Completion"), value: ss(e.completion().to_string()), unit: ss("%"), icon: ss("ok"), tint: hex(accent) },
             StatTile { label: ss("Days to go"), value: ss(e.days_to_go().to_string()), unit: ss("days"), icon: ss("cal"), tint: hex("#9cc7ff") },
         ];
-        st.set_tiles(model(tiles));
+        st.set_tiles(sync(st.get_tiles(), tiles));
         let left = e.s.rules.len() - e.rules_done();
         st.set_warn_visible(!e.all_done() && !e.s.rules.is_empty());
         st.set_warn_title(ss(if e.s.strict { "Finish before midnight" } else { "Day ends at midnight" }));
         st.set_warn_sub(ss(if e.s.strict { "Strict mode: a missed rule restarts Day 1" } else { "A missed rule breaks your streak" }));
         st.set_warn_countdown(ss(now.countdown_to_midnight()));
-        st.set_rules(model(e.s.rules.iter().map(|r| RuleItem { name: ss(&r.n), done: r.d }).collect()));
+        st.set_rules(sync(st.get_rules(), e.s.rules.iter().map(|r| RuleItem { name: ss(&r.n), done: r.d }).collect()));
         st.set_rules_count(ss(format!("{}/{}", e.rules_done(), e.s.rules.len())));
         st.set_rules_progress(e.today_progress() as f32);
         st.set_complete_enabled(e.all_done());
@@ -1445,7 +1462,7 @@ impl Ctrl {
             None => st.set_journal_has(false),
         }
         st.set_sheet_title(ss(format!("Day {} journal", e.day())));
-        st.set_moods(model(MOODS.iter().enumerate().map(|(i, m)| ChoiceItem { label: ss(m), on: i == self.mood }).collect()));
+        st.set_moods(sync(st.get_moods(), MOODS.iter().enumerate().map(|(i, m)| ChoiceItem { label: ss(m), on: i == self.mood }).collect()));
         drop(st);
         drop(ui);
 
@@ -1509,6 +1526,7 @@ impl Ctrl {
             st.set_steps_text(ss(&steps));
             st.set_steps_goal(ss(&goal_s));
             st.set_steps_progress(prog);
+            st.set_steps_ring_text(ss(format!("{pct}%")));
             st.set_tracking(tracking && !paused);
             st.set_riding(riding);
             st.set_walk_km(ss(&walk));
@@ -1540,10 +1558,10 @@ impl Ctrl {
             st.set_feat_progress(e.progress() as f32);
             st.set_feat_pct(ss(format!("{}%", (e.progress() * 100.0).round() as u32)));
             let (active, explore) = if self.ch_tab == 0 { (items, vec![]) } else { (vec![], EXPLORE.iter().map(ss).collect()) };
-            st.set_challenges(model(active));
+            st.set_challenges(sync(st.get_challenges(), active));
             st.set_explore(model(explore));
             st.set_explore_desc(model(if self.ch_tab == 0 { vec![] } else { EXPLORE_DESC.iter().map(ss).collect() }));
-            st.set_explore_joined(model(joined));
+            st.set_explore_joined(sync(st.get_explore_joined(), joined));
             st.set_cl_days(self.cl_days as i32);
         });
     }
@@ -1573,9 +1591,9 @@ impl Ctrl {
             st.set_targets_progress(frac);
             st.set_targets_pct(ss(format!("{}%", (frac * 100.0).round() as u32)));
             st.set_targets_filter(self.tg_filter as i32);
-            st.set_targets(model(rows));
-            st.set_target_index(model(index));
-            st.set_categories(model(cats));
+            st.set_targets(sync(st.get_targets(), rows));
+            st.set_target_index(sync(st.get_target_index(), index));
+            st.set_categories(sync(st.get_categories(), cats));
             st.set_time_text(ss(time_12h(self.minutes)));
         });
     }
@@ -1734,8 +1752,19 @@ impl Ctrl {
             .collect();
         self.with_ui(|ui| {
             let st = ui.global::<AppState>();
-            st.set_settings(model(groups));
-            st.set_reminders(model(reminders));
+            let old = st.get_settings();
+            let groups: Vec<SettingGroup> = groups
+                .into_iter()
+                .enumerate()
+                .map(|(i, mut g)| {
+                    if let Some(o) = old.row_data(i) {
+                        g.rows = sync(o.rows, g.rows.iter().collect());
+                    }
+                    g
+                })
+                .collect();
+            st.set_settings(sync(old, groups));
+            st.set_reminders(sync(st.get_reminders(), reminders));
         });
     }
 
@@ -1744,7 +1773,7 @@ impl Ctrl {
             let st = ui.global::<AppState>();
             st.set_height_sheet(ss(format!("{} cm", self.height_edit)));
             st.set_goal_sheet(ss(thousands(self.goal_edit as i64)));
-            st.set_swatches(model(
+            st.set_swatches(sync(st.get_swatches(), 
                 ACCENTS
                     .iter()
                     .zip(ACCENT_NAMES.iter())

@@ -3,6 +3,11 @@
 A native Android app (no WebView, no HTML) written in Rust. The UI is declared with
 [Slint](https://slint.dev); all logic lives in plain, tested Rust.
 
+## UI v2 (2026-12)
+
+The whole UI was redesigned (floating dock, bottom sheets, swipes, hold-to-complete). Logo, intro animation and
+wordmark are unchanged. See `HANDOFF.md` and `docs/ui-v2/preview.html`.
+
 ## Layout
 
 ```

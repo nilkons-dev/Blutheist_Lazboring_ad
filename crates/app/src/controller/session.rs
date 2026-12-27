@@ -288,7 +288,19 @@ impl Ctrl {
             st.set_wk_title(ss(&name));
             st.set_wk_meta(ss(&meta));
             st.set_wk_unit(ss(unit.label()));
-            st.set_wk_exercises(model(exs));
+            // keep set rows alive so ticking a set animates
+            let old = st.get_wk_exercises();
+            let exs: Vec<WEx> = exs
+                .into_iter()
+                .enumerate()
+                .map(|(i, mut e)| {
+                    if let Some(o) = old.row_data(i) {
+                        e.sets = sync(o.sets, e.sets.iter().collect());
+                    }
+                    e
+                })
+                .collect();
+            st.set_wk_exercises(sync(old, exs));
         });
     }
 }

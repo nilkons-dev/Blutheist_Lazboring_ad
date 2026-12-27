@@ -1,3 +1,9 @@
+import "fonts/Manrope_500Medium.ttf";
+import "fonts/Manrope_600SemiBold.ttf";
+import "fonts/Manrope_700Bold.ttf";
+import "fonts/Manrope_800ExtraBold.ttf";
+import "fonts/BarlowCondensed_600SemiBold.ttf";
+import "fonts/BarlowCondensed_700Bold.ttf";
 import { Theme } from "theme.slint";
 import { Icons } from "icons.slint";
 import { AppState, WSet, WEx, WeekCell, RoutineItem, ExItem, EditEx, RuleItem, MilestoneItem, StatTile, TargetItem, ChallengeItem, ReminderItem, TimelineEntry, BarItem, CellItem, Pair, BadgeItem, SettingRow, SettingGroup, ChoiceItem, SwatchItem, HistRow, SessSet, SessEx, PlateDraw } from "state.slint";
@@ -27,36 +33,38 @@ export { AppState, Theme, WSet, WEx, WeekCell, RoutineItem, ExItem, EditEx, Rule
 component TabBar inherits Rectangle {
     property <[string]> icons: [Icons.home, Icons.flag, Icons.dumbbell, Icons.list, Icons.stats, Icons.user];
     property <[string]> labels: ["Home", "Goals", "Train", "Targets", "Stats", "Profile"];
-    height: 68px;
-    border-radius: 34px;
-    background: #101012e6;
+    property <length> inner: root.width - 16px;
+    property <length> idle: Math.min(46px, root.inner / 7);
+    property <length> wide: Math.min(108px, root.inner - 5 * root.idle);
+    property <length> gap: (root.inner - 5 * root.idle - root.wide) / 5;
+    height: 66px;
+    border-radius: 33px;
+    background: #1b1e24f2;
     border-width: 1px;
-    border-color: #ffffff17;
-    property <length> cell: (root.width - 12px) / 6;
-    // glass "lens" behind the active tab
-    Rectangle {
-        x: 6px + root.cell * AppState.tab-index + (root.cell - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-        width: root.cell - 2px;
-        height: 58px;
-        border-radius: 29px;
-        background: Theme.accent.with-alpha(0.12);
-        border-width: 1px;
-        border-color: Theme.accent.with-alpha(0.28);
-        animate x { duration: 420ms; easing: cubic-bezier(0.34, 1.35, 0.5, 1); }
-    }
-    for i in 6: Rectangle {
-        x: 6px + root.cell * i;
-        width: root.cell;
-        height: parent.height;
-        VerticalLayout {
+    border-color: #ffffff12;
+    drop-shadow-blur: 36px;
+    drop-shadow-offset-y: 14px;
+    drop-shadow-color: #000000bb;
+    TouchArea { }
+    for i in 6: tab := Rectangle {
+        property <bool> on: AppState.tab-index == i;
+        x: 8px + i * (root.idle + root.gap) + (i > AppState.tab-index ? root.wide - root.idle : 0px);
+        y: 8px;
+        width: self.on ? root.wide : root.idle;
+        height: 50px;
+        border-radius: 25px;
+        background: self.on ? Theme.accent : transparent;
+        clip: true;
+        animate x, width { duration: 450ms; easing: cubic-bezier(0.32, 1.3, 0.45, 1); }
+        animate background { duration: 300ms; }
+        accessible-role: AccessibleRole.button;
+        accessible-label: root.labels[i];
+        accessible-action-default => { AppState.tab(i); }
+        HorizontalLayout {
             alignment: center;
-            spacing: 3px;
-            Rectangle {
-                height: 22px;
-                Icon { x: (parent.width - 22px) / 2; d: root.icons[i]; size: 22px; color: AppState.tab-index == i ? Theme.accent-light : #8a8a90; }
-            }
-            Text { text: root.labels[i]; font-size: 10px; font-weight: 600; horizontal-alignment: center; color: AppState.tab-index == i ? Theme.accent-light : #8a8a90; }
+            spacing: tab.on ? 7px : 0px;
+            VerticalLayout { alignment: center; Icon { d: root.icons[i]; size: 22px; color: tab.on ? Theme.on-accent : Theme.muted; } }
+            if tab.on: Text { text: root.labels[i]; font-size: 12.5px; font-weight: 800; color: Theme.on-accent; vertical-alignment: center; }
         }
         TouchArea { clicked => { AppState.tab(i); } }
     }
@@ -66,7 +74,7 @@ component Confetti inherits Rectangle {
     // Runs only while Rust has `burst` armed; every particle is a pure function of time.
     property <duration> t0;
     init => { root.t0 = animation-tick(); }
-    for i in 40: Path {
+    for i in 44: Path {
         property <float> seed: Math.mod(Math.abs(Math.sin((i * 91.7 + 3.3) * 1deg) * 10000), 1);
         property <float> seed2: Math.mod(Math.abs(Math.sin((i * 12.9 + 7.1) * 1deg) * 10000), 1);
         property <float> t: Math.min((animation-tick() - root.t0) / 1ms / 1600, 1);
@@ -84,7 +92,7 @@ component Confetti inherits Rectangle {
         // 8×12 rectangle rotated about its centre (10,10)
         commands: "M \{10 - 4 * self.ca + 6 * self.sa} \{10 - 4 * self.sa - 6 * self.ca} L \{10 + 4 * self.ca + 6 * self.sa} \{10 + 4 * self.sa - 6 * self.ca} L \{10 + 4 * self.ca - 6 * self.sa} \{10 + 4 * self.sa + 6 * self.ca} L \{10 - 4 * self.ca - 6 * self.sa} \{10 - 4 * self.sa + 6 * self.ca} Z";
         opacity: 1 - self.t;
-        fill: Math.mod(i, 3) == 0 ? Theme.accent : Math.mod(i, 3) == 1 ? #b6ffcf : #ffffff;
+        fill: Math.mod(i, 4) == 0 ? Theme.accent : Math.mod(i, 4) == 1 ? Theme.accent-light : Math.mod(i, 4) == 2 ? #ffffff : Theme.ok;
     }
 }
 
@@ -94,6 +102,8 @@ export component MainWindow inherits Window {
     preferred-width: 390px;
     preferred-height: 844px;
     default-font-size: 14px;
+    default-font-family: "Manrope";
+    default-font-weight: 500;
 
     // lazboring launch animation; the headless screenshot tool turns it off.
     in property <bool> splash: true;
@@ -131,39 +141,66 @@ export component MainWindow inherits Window {
             return e.text == Key.Back && root.back-used ? accept : reject;
         }
 
-        // ember glow behind every screen except login
-        if AppState.screen != "login": Rectangle {
-            y: 0; height: 440px; clip: true;
+        // soft glow behind the main pages, tinted per tab
+        if AppState.screen == "login" || AppState.show-tabs: Rectangle {
+            y: 0; height: 340px; clip: true;
+            property <color> tint: AppState.screen == "login" ? Theme.accent : AppState.tab-index == 1 ? #9b7bff : AppState.tab-index == 2 ? #3d9dff : AppState.tab-index == 3 ? Theme.ok : AppState.tab-index == 4 ? #ff5c8a : Theme.accent;
+            animate tint { duration: 500ms; }
             Rectangle {
-                x: (parent.width - self.width) / 2; y: -330px; width: 780px; height: 780px;
-                background: @radial-gradient(circle, Theme.accent.with-alpha(0.22) 0%, Theme.accent.with-alpha(0.08) 45%, transparent 70%);
+                x: (parent.width - self.width) / 2; y: -340px; width: 640px; height: 640px;
+                background: @radial-gradient(circle, parent.tint.with-alpha(0.34) 0%, parent.tint.with-alpha(0.14) 40%, parent.tint.with-alpha(0) 72%);
             }
         }
 
-        Rectangle {
-            if AppState.screen == "login": LoginScreen { }
-            if AppState.screen == "home": HomeScreen { }
-            if AppState.screen == "challenges": ChallengesScreen { }
-            if AppState.screen == "detail": DetailScreen { }
-            if AppState.screen == "train": TrainScreen { }
-            if AppState.screen == "library": LibraryScreen { }
-            if AppState.screen == "exercise": ExerciseScreen { }
-            if AppState.screen == "workout": WorkoutScreen { }
-            if AppState.screen == "history": HistoryScreen { }
-            if AppState.screen == "session": SessionScreen { }
-            if AppState.screen == "body": BodyScreen { }
-            if AppState.screen == "trainstats": TrainStatsScreen { }
-            if AppState.screen == "targets": TargetsScreen { }
-            if AppState.screen == "progress": ProgressScreen { }
-            if AppState.screen == "profile": ProfileScreen { }
-            if AppState.screen == "settings": SettingsScreen { }
-            if AppState.screen == "reminders": RemindersScreen { }
+        // swipe left / right between the six tabs
+        SwipeGestureHandler {
+            width: 100%;
+            height: 100%;
+            enabled: AppState.show-tabs && AppState.sheet == ""
+                && !(AppState.screen == "home" && self.pressed-position.y >= AppState.noswipe-top && self.pressed-position.y <= AppState.noswipe-top + AppState.noswipe-height);
+            handle-swipe-left: AppState.tab-index < 5;
+            handle-swipe-right: AppState.tab-index > 0;
+            swiped => {
+                let dx = self.current-position.x - self.pressed-position.x;
+                if (dx < -60px && AppState.tab-index < 5) { AppState.tab(AppState.tab-index + 1); }
+                else if (dx > 60px && AppState.tab-index > 0) { AppState.tab(AppState.tab-index - 1); }
+            }
+            Rectangle {
+                if AppState.screen == "login": LoginScreen { }
+                if AppState.screen == "home": HomeScreen { }
+                if AppState.screen == "challenges": ChallengesScreen { }
+                if AppState.screen == "detail": DetailScreen { }
+                if AppState.screen == "train": TrainScreen { }
+                if AppState.screen == "library": LibraryScreen { }
+                if AppState.screen == "exercise": ExerciseScreen { }
+                if AppState.screen == "workout": WorkoutScreen { }
+                if AppState.screen == "history": HistoryScreen { }
+                if AppState.screen == "session": SessionScreen { }
+                if AppState.screen == "body": BodyScreen { }
+                if AppState.screen == "trainstats": TrainStatsScreen { }
+                if AppState.screen == "targets": TargetsScreen { }
+                if AppState.screen == "progress": ProgressScreen { }
+                if AppState.screen == "profile": ProfileScreen { }
+                if AppState.screen == "settings": SettingsScreen { }
+                if AppState.screen == "reminders": RemindersScreen { }
+            }
         }
 
-        if AppState.show-tabs: TabBar {
-            x: 14px;
-            width: parent.width - 28px;
-            y: parent.height - self.height - 14px - AppState.inset-bottom;
+        // swipe right from the left edge to go back on inner pages
+        if !AppState.show-tabs && AppState.sheet == "" && AppState.screen != "login" && AppState.screen != "workout": edge := TouchArea {
+            x: 0;
+            width: 16px;
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.up && self.mouse-x - self.pressed-x > 60px) { AppState.back(); }
+            }
+        }
+
+        TabBar {
+            x: 10px;
+            width: parent.width - 20px;
+            y: AppState.show-tabs ? parent.height - self.height - 12px - AppState.inset-bottom : parent.height + 30px;
+            visible: self.y < parent.height;
+            animate y { duration: 450ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
         }
 
         SheetHost { }
@@ -172,14 +209,14 @@ export component MainWindow inherits Window {
 
         // toast
         Rectangle {
-            width: toast-text.preferred-width + 32px;
-            height: 38px;
+            width: Math.min(toast-text.preferred-width + 36px, parent.width * 88%);
+            height: 40px;
             x: (parent.width - self.width) / 2;
-            y: AppState.toast-visible ? AppState.inset-top + 14px : -60px;
-            border-radius: 12px;
-            background: #eceeed;
-            animate y { duration: 380ms; easing: cubic-bezier(0.5, 1.6, 0.5, 1); }
-            toast-text := Text { text: AppState.toast; font-size: 13px; font-weight: 500; color: #06210f; horizontal-alignment: center; vertical-alignment: center; }
+            y: AppState.toast-visible ? AppState.inset-top + 12px : -60px;
+            border-radius: 20px;
+            background: Theme.text;
+            animate y { duration: 500ms; easing: cubic-bezier(0.32, 1.3, 0.45, 1); }
+            toast-text := Text { x: 12px; width: parent.width - 24px; height: parent.height; text: AppState.toast; font-size: 13px; font-weight: 800; color: Theme.ink; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
         }
 
         // launch splash: always the last child so it covers everything, removed when it finishes
