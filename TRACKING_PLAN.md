@@ -193,3 +193,22 @@ made while swiped away stayed in memory and was lost at the restart; `save_befor
 (`storage::add_vehicle_km`, tested). Still lost if the phone kills the process, or after a day change.
 versionCode 16842768. Verified: 142 core tests, freeze test, aarch64 `cargo check`. Not verified: APK, phone
 (the whole RC3 swipe-away lifecycle is still untested). Next: phone results before any further change.
+
+## RC5: steps before the first counter reading (2026-12-26)
+Phone (RC4, apparently a fresh install, Location off): two counted 100-step walks gave 83 then 98. Counter rise, session,
+taken and added were all 181, so nothing was dropped after the first counter reading. Suspected, NOT confirmed: the
+counter's first reading is only a baseline; if it arrives after walking starts, those steps are lost. Reproduced in a
+test (17 expected, 5 counted) and fixed: detector steps seen before the first reading are added. Diagnostics line
+"Counted before the first counter reading: N" will show whether this happens on the phone; if it stays 0 and the first
+walk is still short, the cause is elsewhere (likely the pedometer's own warm-up). Swipe-away counting is still untested.
+versionCode 16842769. Verified: 143 core tests, freeze test. Not verified: APK, phone.
+
+## v1.0.0 Final (2026-12-27)
+The user asked for this to be the final source. Added: a partial wake lock in TrackingService while counting (released
+on pause and stop; the user chose this without battery data), and `core/tests/virtual_walker.rs`. Anti-fake tuning
+is dropped (user decision: it risks real steps). versionCode 16842770.
+Simulated (modelled sensors): walking, running, 30 min undelivered, app killed, pause/resume and shaking match
+the walked steps, except 3 short when the counter answers late and 3 short when walking right after a hard shake.
+Verified: 143 core tests, 4 virtual walker tests, freeze test, javac, aarch64 `cargo check`.
+Not verified on a phone: APK of this version, wake lock and its battery use, swipe-away counting, first-walk fix,
+notification Pause/Resume, reboot recovery, vehicle ride.

@@ -12,6 +12,7 @@ import android.content.pm.ServiceInfo;
 import android.graphics.drawable.Icon;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.PowerManager;
 
 /** Keeps the process in the foreground while steps are counted. It holds no data. */
 public class TrackingService extends Service {
@@ -19,6 +20,24 @@ public class TrackingService extends Service {
     private static native boolean control(int command);
 
     private boolean foreground;
+    private boolean paused;
+    private PowerManager.WakeLock awake;
+
+    /** Keeps the processor awake with the screen off, only while steps are being counted. */
+    private void stayAwake(boolean on) {
+        if (awake == null) {
+            awake = getSystemService(PowerManager.class)
+                    .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "lazboring:steps");
+            awake.setReferenceCounted(false);
+        }
+        if (on) awake.acquire();
+        else if (awake.isHeld()) awake.release();
+    }
+
+    @Override public void onDestroy() {
+        stayAwake(false);
+        super.onDestroy();
+    }
 
     private Notification.Action button(String action, String label, int request) {
         PendingIntent press = PendingIntent.getService(this, request,
@@ -36,7 +55,7 @@ public class TrackingService extends Service {
                 .setOnlyAlertOnce(true)
                 .setContentIntent(open);
         try {
-            boolean paused = control(command);
+            paused = control(command);
             if (paused) b.setContentText("Step counting is paused");
             b.addAction(paused ? button("resume", "Resume", 2) : button("pause", "Pause", 1));
         } catch (UnsatisfiedLinkError e) {
@@ -61,6 +80,7 @@ public class TrackingService extends Service {
                 return START_NOT_STICKY;
             }
             manager.notify(1002, build("pause".equals(action) ? 1 : "resume".equals(action) ? 2 : 0));
+            stayAwake(!paused);
             return START_STICKY;
         }
         manager.createNotificationChannel(
@@ -77,6 +97,7 @@ public class TrackingService extends Service {
                 startForeground(1002, n);
             }
             foreground = true;
+            stayAwake(!paused);
             manager.cancel(RecoveryReceiver.ID);
         } catch (RuntimeException e) {
             stopSelf(); // Android refused; counting still works while the app is open.

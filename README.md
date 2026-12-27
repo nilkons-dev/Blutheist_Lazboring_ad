@@ -134,3 +134,6 @@ Android cloud backup is disabled (`allowBackup="false"`): uninstalling the app d
 GPS is used for pace and the route only; it never removes steps.
 
 While counting is on, swiping the app away does not stop it; the notification stays.
+
+## v1.0.0
+While counting, the app holds a partial wake lock. Simulated walks: `cargo test -p lazboring-core --test virtual_walker -- --nocapture`.

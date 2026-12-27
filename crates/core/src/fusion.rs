@@ -68,6 +68,8 @@ pub struct Fusion {
     handed: u32,
     /// Steps taken while the app was not running, added at the next start.
     recovered_steps: u32,
+    /// Detector steps that the counter's first reading already contained.
+    before_first: u32,
     largest_jump: u64,
     rejected: u32,
     counter_value: u64,
@@ -153,6 +155,7 @@ impl Fusion {
         out += &format!("Hardware counter value: {}\n", self.counter_value);
         out += &format!("Steps this session: {}, events rejected by motion filter: {}\n", self.counted, self.rejected);
         out += &format!("Counter rise this session: {}, dropped as shaking: {}, added by other sensors: {}\n", self.raw, self.shake_dropped, self.stand_in);
+        out += &format!("Counted before the first counter reading: {}\n", self.before_first);
         out += &format!("Recovered after a restart: {}\n", self.recovered_steps);
         out += &format!("Taken by the app: {}, not yet taken: {}, largest single counter jump: {}\n", self.handed, self.pending, self.largest_jump);
         out += &format!("Still-phone gravity: {:.2} m/s2 ({})\n", self.gravity(), if self.rest > 0.0 { "measured" } else { "default" });
@@ -365,6 +368,7 @@ impl Fusion {
                 self.counter_value = v[0] as u64;
                 // After a reboot the counter and the uptime both start again.
                 let rebooted = self.checkpoint.counter.boot().is_some_and(|b| b != boot);
+                let first_ever = self.checkpoint.counter.boot().is_none();
                 let delta = self.checkpoint.counter.advance(boot, v[0] as u64);
                 let ahead = if rebooted { 0 } else { self.checkpoint.ahead };
                 // A lagging counter may cover only part of `ahead`: keep the rest.
@@ -388,6 +392,11 @@ impl Fusion {
                     } else if same_day || since <= 60_000 {
                         self.add(fresh as u32);
                     }
+                } else if first_ever {
+                    // The first value is only a baseline. Steps the detector saw before it
+                    // arrived are inside that value, so no later reading will bring them.
+                    self.before_first = std::mem::take(&mut self.quiet);
+                    self.add(self.before_first);
                 } else if same_day {
                     // First reading after a restart: at most 3.5 steps a second,
                     // and a handful with no other evidence is likely noise.
@@ -436,6 +445,27 @@ mod tests {
 
     /// A phone without a hardware counter: the motion filters decide.
     const ALL: u32 = DETECTOR | ACCEL | GYRO;
+
+    #[test]
+    fn steps_before_a_late_first_counter_reading_are_counted_once() {
+        let detect = |f: &mut Fusion, from: i64| {
+            for i in 0..12 {
+                f.feed(DETECTOR, from + i * 500, [1.0, 0.0, 0.0], 1);
+            }
+        };
+        // The counter says nothing until the walk is under way: its first value includes it.
+        let mut late = new(DETECTOR | COUNTER);
+        detect(&mut late, 1000);
+        late.feed(COUNTER, 7000, [1012.0, 0.0, 0.0], 1);
+        late.feed(COUNTER, 9000, [1017.0, 0.0, 0.0], 1);
+        assert_eq!(late.pending, 17);
+        // A counter that answers at once must not get anything extra.
+        let mut early = new(DETECTOR | COUNTER);
+        early.feed(COUNTER, 100, [1000.0, 0.0, 0.0], 1);
+        detect(&mut early, 1000);
+        early.feed(COUNTER, 7000, [1012.0, 0.0, 0.0], 1);
+        assert_eq!(early.pending, 12);
+    }
 
     fn new(mask: u32) -> Fusion {
         let mut f = Fusion::default();
