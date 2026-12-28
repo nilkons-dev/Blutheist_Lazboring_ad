@@ -31,24 +31,26 @@ import { Splash } from "splash.slint";
 export { AppState, Theme, WSet, WEx, WeekCell, RoutineItem, ExItem, EditEx, RuleItem, MilestoneItem, StatTile, TargetItem, ChallengeItem, ReminderItem, TimelineEntry, BarItem, CellItem, Pair, BadgeItem, SettingRow, SettingGroup, ChoiceItem, SwatchItem, HistRow, SessSet, SessEx, PlateDraw }
 
 component TabBar inherits Rectangle {
-    property <[string]> icons: [Icons.home, Icons.flag, Icons.dumbbell, Icons.list, Icons.stats, Icons.user];
-    property <[string]> labels: ["Home", "Goals", "Train", "Targets", "Stats", "Profile"];
-    property <length> inner: root.width - 16px;
-    property <length> idle: Math.min(46px, root.inner / 7);
-    property <length> wide: Math.min(108px, root.inner - 5 * root.idle);
-    property <length> gap: (root.inner - 5 * root.idle - root.wide) / 5;
+    // Dock from the Carbon design: five tabs. "tabs" keeps the controller's original indexes.
+    property <[int]> tabs: [0, 1, 2, 4, 5];
+    property <[string]> icons: [Icons.home, Icons.flag, Icons.dumbbell, Icons.stats, Icons.user];
+    property <[string]> labels: ["Home", "Goals", "Train", "Stats", "Profile"];
+    property <int> sel: AppState.tab-index == 4 ? 3 : AppState.tab-index == 5 ? 4 : AppState.tab-index;
+    property <length> idle: 46px;
+    property <length> wide: 108px;
+    property <length> gap: (root.width - 16px - 4 * root.idle - root.wide) / 4;
     height: 66px;
     border-radius: 33px;
-    background: #1b1e24f2;
+    background: #262629;
     border-width: 1px;
-    border-color: #ffffff12;
-    drop-shadow-blur: 36px;
+    border-color: #ffffff14;
+    drop-shadow-blur: 34px;
     drop-shadow-offset-y: 14px;
-    drop-shadow-color: #000000bb;
+    drop-shadow-color: #000000b3;
     TouchArea { }
-    for i in 6: tab := Rectangle {
-        property <bool> on: AppState.tab-index == i;
-        x: 8px + i * (root.idle + root.gap) + (i > AppState.tab-index ? root.wide - root.idle : 0px);
+    for i in 5: tab := Rectangle {
+        property <bool> on: root.sel == i;
+        x: 8px + i * (root.idle + root.gap) + (i > root.sel ? root.wide - root.idle : 0px);
         y: 8px;
         width: self.on ? root.wide : root.idle;
         height: 50px;
@@ -59,14 +61,25 @@ component TabBar inherits Rectangle {
         animate background { duration: 300ms; }
         accessible-role: AccessibleRole.button;
         accessible-label: root.labels[i];
-        accessible-action-default => { AppState.tab(i); }
+        accessible-action-default => { AppState.tab(root.tabs[i]); }
         HorizontalLayout {
             alignment: center;
             spacing: tab.on ? 7px : 0px;
-            VerticalLayout { alignment: center; Icon { d: root.icons[i]; size: 22px; color: tab.on ? Theme.on-accent : Theme.muted; } }
-            if tab.on: Text { text: root.labels[i]; font-size: 12.5px; font-weight: 800; color: Theme.on-accent; vertical-alignment: center; }
+            animate spacing { duration: 450ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+            VerticalLayout {
+                alignment: center;
+                Icon { d: root.icons[i]; size: 22px; color: tab.on ? Theme.on-accent : Theme.muted; animate color { duration: 300ms; } }
+            }
+            Rectangle {
+                clip: true;
+                width: tab.on ? min(label.preferred-width, 70px) : 0px;
+                opacity: tab.on ? 1 : 0;
+                animate width { duration: 450ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+                animate opacity { duration: 300ms; }
+                label := Text { x: 0; text: root.labels[i]; font-size: 12.5px; font-weight: 800; color: Theme.on-accent; vertical-alignment: center; }
+            }
         }
-        TouchArea { clicked => { AppState.tab(i); } }
+        TouchArea { clicked => { AppState.tab(root.tabs[i]); } }
     }
 }
 
@@ -102,7 +115,7 @@ export component MainWindow inherits Window {
     preferred-width: 390px;
     preferred-height: 844px;
     default-font-size: 14px;
-    default-font-family: "Manrope";
+    default-font-family: "Roboto";
     default-font-weight: 500;
 
     // lazboring launch animation; the headless screenshot tool turns it off.

@@ -4,10 +4,10 @@ use serde::{Deserialize, Serialize};
 
 pub const MILESTONES: [u32; 8] = [7, 30, 60, 90, 180, 365, 730, 1000];
 // (main, deep, light) per accent, from the design prototype.
-pub const ACCENTS: [&str; 5] = ["#ff7a2f", "#3d9dff", "#35c789", "#ff5c8a", "#9b7bff"];
-pub const ACCENT_DEEP: [&str; 5] = ["#e8641a", "#2a82e0", "#22a870", "#e64572", "#8361ee"];
-pub const ACCENT_LIGHT: [&str; 5] = ["#ffb26b", "#8ac6ff", "#7fe6b8", "#ff9db8", "#c4b0ff"];
-pub const ACCENT_NAMES: [&str; 5] = ["Ember", "Ocean", "Moss", "Rose", "Violet"];
+pub const ACCENTS: [&str; 5] = ["#f26b1d", "#e4570f", "#ffa23a", "#e9c9a0", "#ff8059"];
+pub const ACCENT_DEEP: [&str; 5] = ["#d9560c", "#c4480a", "#e88a1f", "#d4af80", "#eb6640"];
+pub const ACCENT_LIGHT: [&str; 5] = ["#ffa066", "#ff8a4d", "#ffc57d", "#f5dfc2", "#ffac92"];
+pub const ACCENT_NAMES: [&str; 5] = ["Ember", "Deep orange", "Amber", "Sand", "Coral"];
 pub const CATEGORIES: [&str; 4] = ["Health", "Work", "Study", "Personal"];
 pub const MOODS: [&str; 4] = ["Great", "Good", "Okay", "Low"];
 
