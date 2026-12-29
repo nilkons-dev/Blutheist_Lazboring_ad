@@ -28,7 +28,7 @@ export component Rise inherits VerticalLayout {
     // armed once: a timer keyed on `p` itself would restart the delayed animation forever
     property <bool> armed;
     property <float> p: root.armed ? 1 : 0;
-    animate p { duration: 500ms; delay: Math.min(root.n, 5) * 50ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    animate p { duration: 320ms; delay: Math.min(root.n, 5) * 25ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
     padding-top: (1 - root.p) * 18px;
     padding-bottom: (root.p - 1) * 18px;
     opacity: root.p;
@@ -127,6 +127,15 @@ export component Card inherits Rectangle {
     border-width: 1px;
     border-color: root.lined ? #ede7df14 : Theme.card-line;
     border-radius: 24px;
+    // Whole-card tap target. It sits under the content and outside the layout,
+    // so it covers the full card (inside the layout it would get no height).
+    in property <bool> tappable;
+    callback tapped();
+    out property <bool> down: card-touch.pressed;
+    card-touch := TouchArea {
+        enabled: root.tappable;
+        clicked => { root.tapped(); }
+    }
     VerticalLayout {
         padding: root.pad;
         spacing: root.gap;
@@ -153,7 +162,7 @@ export component Btn inherits Rectangle {
     border-radius: self.height / 2;
     background: !root.active ? Theme.s2 : root.variant == "primary" ? Theme.accent : root.variant == "light" ? Theme.text : root.variant == "danger" ? Theme.danger.with-alpha(0.15) : Theme.s3;
     transform-scale: ta.pressed && root.active ? 0.95 : 1.0;
-    animate transform-scale { duration: 180ms; easing: cubic-bezier(0.32, 1.3, 0.45, 1); }
+    animate transform-scale { duration: ta.pressed ? 60ms : 200ms; easing: cubic-bezier(0.32, 1.3, 0.45, 1); }
     animate background { duration: 250ms; }
     accessible-role: button;
     accessible-label: root.text;
@@ -277,7 +286,7 @@ export component Chip inherits Rectangle {
     background: root.on ? Theme.text : Theme.s2;
     animate background { duration: 250ms; }
     transform-scale: ta.pressed ? 0.95 : 1.0;
-    animate transform-scale { duration: 180ms; easing: cubic-bezier(0.32, 1.3, 0.45, 1); }
+    animate transform-scale { duration: ta.pressed ? 60ms : 200ms; easing: cubic-bezier(0.32, 1.3, 0.45, 1); }
     accessible-role: button;
     accessible-label: root.text;
     accessible-action-default => { root.clicked(); }
@@ -305,7 +314,7 @@ export component RoundBtn inherits Rectangle {
     border-radius: self.height / 2;
     background: root.accent ? Theme.accent : Theme.s2;
     transform-scale: ta.pressed ? 0.92 : 1.0;
-    animate transform-scale { duration: 180ms; easing: cubic-bezier(0.32, 1.3, 0.45, 1); }
+    animate transform-scale { duration: ta.pressed ? 60ms : 200ms; easing: cubic-bezier(0.32, 1.3, 0.45, 1); }
     accessible-role: button;
     accessible-action-default => { root.clicked(); }
     Icon {
@@ -562,13 +571,16 @@ export component NumPill inherits Rectangle {
 export component TapCard inherits Card {
     in property <string> label;
     callback clicked();
-    out property <bool> pressed: ta.pressed;
+    out property <bool> pressed: self.down;
+    tappable: true;
+    tapped => { root.clicked(); }
     accessible-role: button;
     accessible-label: root.label;
     accessible-action-default => { root.clicked(); }
-    transform-scale: ta.pressed ? 0.98 : 1.0;
-    animate transform-scale { duration: 180ms; easing: cubic-bezier(0.32, 1.3, 0.45, 1); }
-    ta := TouchArea { clicked => { root.clicked(); } }
+    transform-scale: self.down ? 0.98 : 1.0;
+    animate transform-scale { duration: root.down ? 60ms : 200ms; easing: cubic-bezier(0.32, 1.3, 0.45, 1); }
+    // empty slot: keeps the card's spacing exactly as designed
+    Rectangle { }
     @children
 }
 

@@ -463,3 +463,12 @@ Counting itself cannot restart without opening the app (Rust lives in the activi
 recovers same-day steps from the hardware counter. One service instance, no duplicates. Force stop blocks all
 of this. versionCode 16842756.
 Verified: 137 core tests (simulated), javac, manifest parses. Not verified: APK build, anything on a phone.
+
+## Touch, shortcuts and haptics (2026-12-29)
+- Home shortcuts and every `TapCard` had their TouchArea inside the card's layout (no height). `Card` now owns a
+  full-card TouchArea outside the layout (`tappable`/`tapped`); an empty `Rectangle` keeps the old spacing.
+- Press delay: `vendor/i-slint-core` (1.19.1) with `FORWARD_DELAY` 100ms -> 0, via `[patch.crates-io]`.
+- Step button hold: vibration at start, light pulses, firm one on completion (`haptic` action, follows the setting).
+- Faster press-in and page entrance animations. versionCode 16842772.
+Verified: 149 core tests, freeze test, 16 gesture checks (with LAZBORING_SIMULATE_STEPS=1), 65 screenshots match
+the previous build (only confetti differs). Not verified: APK build, vibration and smoothness on a phone.

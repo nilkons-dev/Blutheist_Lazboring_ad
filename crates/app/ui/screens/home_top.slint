@@ -8,7 +8,7 @@ component IconTap inherits Rectangle {
     callback clicked();
     in property <string> label;
     transform-scale: ta.pressed ? 0.93 : 1.0;
-    animate transform-scale { duration: 180ms; }
+    animate transform-scale { duration: ta.pressed ? 60ms : 180ms; easing: ease-out; }
     accessible-role: button;
     accessible-label: root.label;
     accessible-action-default => { root.clicked(); }
@@ -143,13 +143,26 @@ component TrackHold inherits Rectangle {
             Face { x: 0; width: root.width; height: parent.height; stop: !AppState.tracking; }
         }
     }
+    // Haptics: a tick as the hold begins, light pulses while it fills, a firm one when it locks in.
+    // The first tick waits 60ms so that starting a scroll on the button stays silent.
+    property <bool> ticking;
     ta := TouchArea {
-        changed pressed => { if (self.pressed) { root.fired = false; } }
+        changed pressed => { if (self.pressed) { root.fired = false; root.ticking = false; } }
+    }
+    Timer {
+        interval: 60ms;
+        running: root.down && !root.ticking;
+        triggered => { root.ticking = true; AppState.act("haptic", 25); }
+    }
+    Timer {
+        interval: 200ms;
+        running: root.down && root.ticking;
+        triggered => { AppState.act("haptic", 15); }
     }
     Timer {
         interval: 800ms;
         running: root.down;
-        triggered => { root.fired = true; AppState.act("track-toggle", 0); }
+        triggered => { root.fired = true; AppState.act("haptic", 70); AppState.act("track-toggle", 0); }
     }
 }
 
@@ -180,9 +193,12 @@ export component Shortcut inherits Card {
     gap: 6px;
     horizontal-stretch: 1;
     preferred-width: 0px;
-    transform-scale: ta.pressed ? 0.96 : 1.0;
-    animate transform-scale { duration: 180ms; }
+    tappable: true;
+    tapped => { root.clicked(); }
+    transform-scale: self.down ? 0.96 : 1.0;
+    animate transform-scale { duration: root.down ? 60ms : 180ms; easing: ease-out; }
     HorizontalLayout { alignment: center; Icon { d: root.icon; size: 22px; color: Theme.accent; } }
     Text { text: root.text; font-size: 12.5px; color: Theme.muted; horizontal-alignment: center; }
-    ta := TouchArea { clicked => { root.clicked(); } }
+    // empty slot: keeps the card's spacing exactly as designed
+    Rectangle { }
 }

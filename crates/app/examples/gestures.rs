@@ -92,6 +92,36 @@ fn main() {
         st.invoke_act("u-finish".into(), 0);
     }
     d.run(900);
+    // the four Home shortcuts, tapped in the middle of each card
+    for (name, x, screen, sheet) in [
+        ("Water", 55.0, "progress", ""),
+        ("Route", 141.0, "route", ""),
+        ("Training", 234.0, "train", ""),
+        ("Journal", 330.0, "home", "journal"),
+    ] {
+        d.press(x, 468.0);
+        d.run(32);
+        d.release(x, 468.0);
+        d.run(700);
+        let got = format!("screen={} sheet={}", st.get_screen(), st.get_sheet());
+        check(&format!("{name} shortcut opens"), st.get_screen() == screen && st.get_sheet() == sheet, got);
+        st.invoke_act("close-sheet".into(), 0);
+        st.invoke_tab(0);
+        d.run(900);
+    }
+    // press and hold on the step button
+    // simulated sensors may already be counting at launch, so compare with the state before
+    let before = st.get_tracking();
+    d.press(195.0, 384.0);
+    d.run(16);
+    d.release(195.0, 384.0);
+    d.run(700);
+    check("a short tap does not toggle counting", st.get_tracking() == before, st.get_tracking().to_string());
+    d.press(195.0, 384.0);
+    d.run(1100);
+    d.release(195.0, 384.0);
+    d.run(700);
+    check("holding toggles counting", st.get_tracking() != before, st.get_tracking().to_string());
     d.drag((320.0, 420.0), (80.0, 425.0));
     check("swipe left goes to Goals", st.get_screen() == "challenges", st.get_screen().to_string());
     d.drag((80.0, 420.0), (320.0, 425.0));

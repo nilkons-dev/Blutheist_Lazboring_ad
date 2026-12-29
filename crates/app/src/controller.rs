@@ -681,6 +681,11 @@ impl Ctrl {
     // ------------------------------------------------------------------- actions
 
     fn act(&mut self, name: &str, i: i32) {
+        // Feedback only: nothing changes, so skip the screen refresh and the save.
+        if name == "haptic" {
+            self.buzz(i.clamp(0, 200) as u32);
+            return;
+        }
         let idx = i.max(0) as usize;
         let today = self.today();
         match name {
