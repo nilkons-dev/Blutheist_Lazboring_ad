@@ -1,0 +1,120 @@
+// Setup steps (preview `setup`): about you, your challenge, daily steps.
+import { Theme } from "../theme.slint";
+import { AppState } from "../state.slint";
+import { Body, Card, Head, Hero, Seg, Btn, HoldBtn, Field, Big, H3, Mu, Eyebrow, Rise } from "../components.slint";
+import { Icons } from "../icons.slint";
+
+component Labeled inherits VerticalLayout {
+    in property <string> title;
+    spacing: 6px;
+    horizontal-stretch: 1;
+    preferred-width: 0px;
+    HorizontalLayout { padding-left: 4px; Eyebrow { text: root.title; } }
+    @children
+}
+
+export component SetupScreen inherits Rectangle {
+    background: Theme.bg;
+    Flickable {
+        content-y: -AppState.shot-scroll;
+        VerticalLayout {
+            width: parent.width;
+            alignment: start;
+            Head {
+                back: true;
+                eyebrow: "STEP " + (AppState.u-step + 1) + " OF 3";
+                title: AppState.u-step == 0 ? "About you" : AppState.u-step == 1 ? "Your challenge" : "Daily steps";
+            }
+            Body {
+                padding-bottom: 30px + AppState.inset-bottom;
+                HorizontalLayout {
+                    spacing: 6px;
+                    for i in 3: Rectangle {
+                        horizontal-stretch: 1;
+                        height: 5px;
+                        border-radius: 2.5px;
+                        background: i <= AppState.u-step ? Theme.accent : Theme.track;
+                        animate background { duration: 300ms; }
+                    }
+                }
+
+                if AppState.u-step == 0: Rise { n: 1; Card {
+                    gap: 12px;
+                    Labeled { title: "NAME"; Field { placeholder: "Your name"; text <=> AppState.u-name; } }
+                    Labeled { title: "AGE"; Field { placeholder: "Years"; kind: InputType.number; text <=> AppState.u-age; } }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        Labeled { title: "HEIGHT (CM)"; Field { placeholder: "170"; kind: InputType.number; text <=> AppState.u-ht; } }
+                        Labeled { title: "WEIGHT (KG)"; Field { placeholder: "65"; kind: InputType.decimal; text <=> AppState.u-wt; } }
+                    }
+                } }
+
+                if AppState.u-step == 1: Rise { n: 1; Card {
+                    gap: 12px;
+                    H3 { text: "Why are you here?"; }
+                    for goal[i] in ["Stay fit", "Walk more", "Lose weight"]: Btn {
+                        text: goal;
+                        variant: AppState.u-type == i ? "primary" : "outline";
+                        clicked => { AppState.act("u-type", i); }
+                    }
+                } }
+                if AppState.u-step == 1: Rise { n: 2; Card {
+                    gap: 12px;
+                    H3 { text: "How long is the challenge?"; }
+                    Seg {
+                        items: ["7 days", "30 days", "60 days", "90 days", "∞"];
+                        index: AppState.u-len;
+                        picked(i) => { AppState.act("u-len", i); }
+                    }
+                } }
+
+                if AppState.u-step == 2: Rise { n: 1; Hero {
+                    VerticalLayout {
+                        spacing: 12px;
+                        Mu { text: "Start with"; horizontal-alignment: center; }
+                        Big { text: AppState.u-base; font-size: 56px; horizontal-alignment: center; }
+                        Mu { text: "steps a day"; horizontal-alignment: center; }
+                        HorizontalLayout {
+                            spacing: 12px;
+                            Btn { horizontal-stretch: 1; preferred-width: 0px; text: "−500"; variant: "outline"; clicked => { AppState.act("u-base", -500); } }
+                            Btn { horizontal-stretch: 1; preferred-width: 0px; text: "+500"; variant: "outline"; clicked => { AppState.act("u-base", 500); } }
+                        }
+                    }
+                } }
+                if AppState.u-step == 2: Rise { n: 2; Card {
+                    gap: 12px;
+                    H3 { text: "Raise my target"; }
+                    Seg {
+                        items: ["Off", "1%", "2%"];
+                        index: AppState.u-inc;
+                        picked(i) => { AppState.act("u-inc", i); }
+                    }
+                    Mu { text: "It goes up only after a day you reach it. A missed day keeps the same target. It stops at " + AppState.u-cap + "."; }
+                    HorizontalLayout {
+                        height: 80px;
+                        spacing: 4px;
+                        for v in AppState.u-bars: Rectangle {
+                            horizontal-stretch: 1;
+                            Rectangle {
+                                width: parent.width;
+                                height: parent.height * v;
+                                y: parent.height - self.height;
+                                border-radius: 5px;
+                                background: Theme.accent;
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        alignment: space-between;
+                        Mu { text: AppState.u-day1; wrap: no-wrap; }
+                        Mu { text: AppState.u-dayn; wrap: no-wrap; }
+                    }
+                } }
+
+                if AppState.u-step < 2: Btn { text: "Continue"; clicked => { AppState.act("u-next", 0); } }
+                if AppState.u-step == 2 && !AppState.u-editing: Btn { text: "Start my challenge"; clicked => { AppState.act("u-finish", 0); } }
+                if AppState.u-step == 2 && AppState.u-editing: HoldBtn { text: "Hold to save plan"; icon: Icons.ok; done => { AppState.act("u-finish", 0); } }
+            }
+        }
+    }
+}

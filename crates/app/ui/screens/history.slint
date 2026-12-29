@@ -20,7 +20,7 @@ export component HistoryScreen inherits Rectangle {
                 spacing: 12px;
                 alignment: start;
 
-                HorizontalLayout {
+                Rise { n: 1; HorizontalLayout {
                     spacing: 8px;
                     for p in AppState.hist-stats : Tile {
                         horizontal-stretch: 1;
@@ -31,9 +31,9 @@ export component HistoryScreen inherits Rectangle {
                             Mu { text: p.label; horizontal-alignment: center; wrap: no-wrap; overflow: elide; }
                         }
                     }
-                }
+                } }
 
-                Card {
+                Rise { n: 2; Card {
                     pad: 16px;
                     gap: 10px;
                     HorizontalLayout {
@@ -55,17 +55,18 @@ export component HistoryScreen inherits Rectangle {
                             border-color: Theme.accent;
                         }
                     }
-                    Text { text: "Each square is a day, darker means more sets. Newest week is on the right."; font-size: 11px; color: Theme.muted; wrap: word-wrap; }
-                }
+                    Text { text: "Each square is a day, brighter means more sets. Newest week is on the right."; font-size: 11px; color: Theme.muted; wrap: word-wrap; }
+                } }
 
-                HorizontalLayout {
-                    Big { text: "Workouts"; font-size: 24px; }
+                Rise { n: 3; HorizontalLayout {
+                    Text { text: "Workouts"; font-size: 16px; font-weight: 800; color: Theme.text; }
                     Rectangle { horizontal-stretch: 1; }
                     Text { text: AppState.hist-count; font-size: 12px; color: Theme.muted; vertical-alignment: center; }
-                }
+                } }
 
                 if AppState.hist-rows.length == 0: Card {
                     pad: 16px;
+                    lined: true;
                     Text { text: "No workouts yet. Finish one from the Train tab, or add an earlier one with the + button."; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
                 }
 
@@ -74,6 +75,7 @@ export component HistoryScreen inherits Rectangle {
                     if r.header != "": Mu { text: r.header; font-weight: 800; }
                     TapCard {
                         pad: 14px;
+                        lined: true;
                         label: r.title;
                         clicked => { AppState.act("hist-open", k); }
                         HorizontalLayout {

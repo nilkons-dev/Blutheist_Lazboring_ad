@@ -142,3 +142,7 @@ While counting is on, swiping the app away does not stop it; the notification st
 
 ## v1.0.0
 While counting, the app holds a partial wake lock. Simulated walks: `cargo test -p lazboring-core --test virtual_walker -- --nocapture`.
+
+## Step history
+From the UI v3 Stats screen on, the app keeps the last 30 finished days of step counts and an all-time total (on the
+phone only). Days walked before that version are not included.

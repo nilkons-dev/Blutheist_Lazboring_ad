@@ -277,6 +277,8 @@ impl Ctrl {
                 name: ss(&r.name),
                 sub: ss(format!("{} exercises · {} sets · ~{} min", r.ex.len(), routine_sets(r), routine_minutes(r))),
                 today: today_r.is_some_and(|x| x.id == r.id),
+                id: r.id as i32,
+                count: ss(format!("{} exercises", r.ex.len())),
             })
             .collect();
         let today_name = today_r.map(|r| r.name.clone()).unwrap_or_default();

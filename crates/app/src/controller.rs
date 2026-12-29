@@ -67,6 +67,7 @@ struct Shared {
     micro_km: AtomicU64,
 }
 
+mod setup;
 mod body;
 mod history;
 mod session;
@@ -100,6 +101,9 @@ pub struct Ctrl {
     /// How many saved days before the newest one the route card shows.
     route_back: usize,
     period: usize,
+    stats_tab: usize,
+    route_period: usize,
+    setup: setup::Draft,
     bar_sel: Option<usize>,
     trend_sel: usize,
     ch_tab: usize,
@@ -216,7 +220,51 @@ pub fn save_before_restart() {
     }
 }
 
+/// Header greeting; two-variant slots alternate by day of month.
+fn header_greeting(hour: u32, day: u32) -> &'static str {
+    let g: &[&str] = match hour {
+        0..=3 => &["Still up, night owl", "Late night"],
+        4..=5 => &["Early start"],
+        6..=11 => &["Good morning", "Rise and shine"],
+        12..=13 => &["Good noon"],
+        14..=16 => &["Good afternoon", "Hope your day is going well"],
+        17..=19 => &["Good evening", "Lovely evening"],
+        _ => &["Good night"],
+    };
+    g[day as usize % g.len()]
+}
+
+/// The step dial's liquid: the octagon of radius `r` (in a 200x200 box) below a
+/// wavy surface. `level` is 0..1 of the goal, `phase` 0..1 of one wave period.
+fn dial_fill(level: f32, phase: f32, r: i32) -> String {
+    use std::fmt::Write;
+    let level = level.clamp(0.0, 1.0);
+    if level <= 0.0 {
+        return String::new();
+    }
+    let surface = if level >= 1.0 { 0.0 } else { 191.5 - level * 183.0 };
+    let angle = 22.5_f32.to_radians();
+    let (a, b) = (r as f32 * angle.cos(), r as f32 * angle.sin());
+    let mut top = String::new();
+    let mut bottom = Vec::new();
+    for i in 0..=40 {
+        let x = 100.0 - a + 2.0 * a * i as f32 / 40.0;
+        let dx = (x - 100.0).abs();
+        let half = if dx <= b { a } else { a - (dx - b) };
+        let wave = -3.0 * (std::f32::consts::TAU * (x / 80.0 + phase)).sin();
+        let y = (surface + wave).clamp(100.0 - half, 100.0 + half);
+        let _ = write!(top, "{} {x:.1} {y:.1} ", if i == 0 { "M" } else { "L" });
+        bottom.push((x, 100.0 + half));
+    }
+    for (x, y) in bottom.into_iter().rev() {
+        let _ = write!(top, "L {x:.1} {y:.1} ");
+    }
+    top.push('Z');
+    top
+}
+
 pub fn start(ui: &MainWindow) {
+    ui.global::<AppState>().on_dial_fill(|level, phase, r| dial_fill(level, phase, r).into());
     let plat = platform::current();
     let dir = plat.data_dir();
     let path = dir.join("state.json");
@@ -256,7 +304,10 @@ pub fn start(ui: &MainWindow) {
         gps_off: false,
         riding: false,
         route_back: 0,
-        period: 2,
+        period: 0,
+        stats_tab: 0,
+        route_period: 0,
+        setup: Default::default(),
         bar_sel: None,
         trend_sel: 13,
         ch_tab: 0,
@@ -442,6 +493,9 @@ impl Ctrl {
     }
 
     fn back(&mut self) {
+        if self.screen == "setup" {
+            return self.setup_back();
+        }
         let prev = self.stack.pop().unwrap_or_else(|| "home".into());
         self.set_screen(&prev);
         // Leaving the exercise picker returns to the routine draft that asked for it.
@@ -646,6 +700,10 @@ impl Ctrl {
             "goal-step" => self.goal_edit = (self.goal_edit as i32 + i).clamp(1_000, 40_000) as u32,
             "goal-save" => {
                 self.eng.set_step_goal(&today, self.goal_edit);
+                // a goal set by hand is the new start for the automatic rise
+                if self.eng.s.goal_base != 0 {
+                    self.eng.s.goal_base = self.goal_edit;
+                }
                 self.open_sheet("");
                 self.toast("Step goal saved");
             }
@@ -760,13 +818,8 @@ impl Ctrl {
                 storage::set_guest(&dir);
                 self.stack.clear();
                 if !self.eng.s.onb {
-                    let plan = self.with_ui_get(|st| st.get_a_plan());
-                    self.eng.s.plan = PLANS[plan.clamp(0, 3) as usize];
-                    self.eng.start_challenge("", &clock::now());
-                    self.eng.s.demo = false;
-                    storage::set_onboarded(&dir, true);
-                    self.plat.request_notification_permission();
-                    self.toast("Day 1 — let's go");
+                    self.open_setup(false);
+                    return;
                 }
                 self.set_screen("home");
             }
@@ -785,8 +838,17 @@ impl Ctrl {
                 }
             }
             "rule-delete" => self.eng.remove_rule(idx),
+            // tapping the last full glass empties it again
+            "water" => {
+                let today = clock::now().date.iso();
+                let now = if self.eng.s.water_on == today { self.eng.s.water } else { 0 };
+                let tapped = (idx as u32 + 1).min(8);
+                self.eng.s.water = if tapped == now { tapped - 1 } else { tapped };
+                self.eng.s.water_on = today;
+            }
             "complete-day" => {
                 if self.eng.all_done() {
+                    self.eng.s.done_on = clock::now().date.iso();
                     let out = self.eng.end_day();
                     self.after_day(out);
                 }
@@ -880,6 +942,15 @@ impl Ctrl {
             "target-delete" => self.eng.remove_target(idx),
 
             // progress
+            "stats-tab" => {
+                self.stats_tab = idx.min(2);
+                self.with_ui(|ui| ui.global::<AppState>().set_noswipe_height(0.0));
+            }
+            // open the Stats page on a given part (from Home)
+            "stats-open" => {
+                self.stats_tab = idx.min(2);
+                self.tab(4);
+            }
             "period" => {
                 self.period = idx.min(2);
                 self.bar_sel = None;
@@ -996,6 +1067,19 @@ impl Ctrl {
                     st.set_legal_body(ss(b));
                 });
                 self.open_sheet("legal");
+            }
+            "set-uedit" => {
+                self.open_setup(true);
+                return;
+            }
+            "u-type" | "u-len" | "u-inc" | "u-base" | "u-next" => {
+                self.setup_act(name, i);
+                return;
+            }
+            "u-finish" => {
+                if !self.setup_finish() {
+                    return;
+                }
             }
             _ => {
                 if !self.train_act(name, i) {
@@ -1417,10 +1501,42 @@ impl Ctrl {
         st.set_finish_hint(ss(fin_h));
 
         // ---- home ----
-        st.set_greeting(ss(format!("{}, {}", now.greeting(), e.s.name)));
+        st.set_greeting(ss(header_greeting(now.hour, now.date.d)));
+            st.set_date_line(ss(format!("{}, {} {}", now.date.weekday_name(), now.date.d, now.date.month_long())));
+            st.set_rem_dot(e.s.reminders.iter().any(|r| r.on));
         st.set_weekday_line(ss(format!("{} · {} {}", now.date.weekday_name(), now.date.d, now.date.month_long().chars().take(3).collect::<String>()).to_uppercase()));
         st.set_avatar_initial(ss(initial(&e.s.name)));
         st.set_hero_day(ss(e.day().to_string()));
+        st.set_water(if e.s.water_on == now.date.iso() { e.s.water as i32 } else { 0 });
+        // Monday..Sunday of this week; finished days are read from the back of the log
+        let weekday = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+            .iter()
+            .position(|n| *n == now.date.weekday_name())
+            .unwrap_or(0);
+        let done_today = e.s.done_on == now.date.iso();
+        let week: Vec<DayDot> = (0..7)
+            .map(|i| {
+                let back = weekday as i64 - i as i64; // 0 = today, negative = still to come
+                let from_end = if done_today { back } else { back - 1 };
+                let ok = back >= 0 && from_end >= 0 && (from_end as usize) < e.s.log.len() && e.s.log[e.s.log.len() - 1 - from_end as usize] > 0;
+                DayDot {
+                    letter: ss(["M", "T", "W", "T", "F", "S", "S"][i]),
+                    num: ss(now.date.add_days(-back).d.to_string()),
+                    ok,
+                    today: back == 0,
+                }
+            })
+            .collect();
+        st.set_week_days(sync(st.get_week_days(), week));
+        st.set_today_progress(if e.s.rules.is_empty() { 0.0 } else { e.rules_done() as f32 / e.s.rules.len() as f32 });
+        st.set_tasks_count(ss(format!("{} of {} done", e.rules_done(), e.s.rules.len())));
+        let (head, sub) = if e.s.best > 0 && e.s.streak >= e.s.best {
+            (format!("New best: {} days", e.s.best), "Every day now adds to it".to_string())
+        } else {
+            (format!("Your best: {}", e.s.best), format!("{} more to beat it", e.s.best - e.s.streak.min(e.s.best) + 1))
+        };
+        st.set_best_head(ss(head));
+        st.set_best_sub(ss(sub));
         st.set_hero_of(ss(format!("of {}", e.plan_target())));
         st.set_hero_title(ss(e.title()));
         st.set_hero_rank(ss(e.rank()));
@@ -1479,6 +1595,7 @@ impl Ctrl {
         self.refresh_body();
         self.refresh_tools();
         self.refresh_trainstats();
+        self.refresh_analysis();
         self.refresh_home_train();
     }
 
@@ -1519,11 +1636,26 @@ impl Ctrl {
         let height = format!("{} cm", e.s.h);
         let left = if to_go == 0 { "Goal reached 🎉".to_string() } else { format!("{} to go", thousands(to_go as i64)) };
         let prog = (a.steps as f32 / goal as f32).min(1.0);
+        let minutes = (a.steps as f64 / 104.0).round() as u32;
+        let walk_time = if minutes < 60 { format!("{minutes} min") } else { format!("{}h {:02}m", minutes / 60, minutes % 60) };
+        let corner_pct = format!("{}%", a.steps as u64 * 100 / goal as u64);
+        let corner_togo = thousands((goal as i64 - a.steps as i64).abs());
+        let togo_label = if a.steps < goal { "to go" } else { "extra" };
+        let kcal = thousands((a.steps as f64 * 0.04).round() as i64);
+        let min_left = if a.steps < goal { thousands(((goal - a.steps) as f64 / 104.0).ceil() as i64) } else { "Done".into() };
+        let min_label = if a.steps < goal { "min to goal" } else { "goal met" };
         let (tracking, riding) = (self.tracking, self.riding);
         let paused = self.shared.fusion.lock().unwrap().checkpoint.paused;
         self.with_ui(|ui| {
             let st = ui.global::<AppState>();
             st.set_steps_text(ss(&steps));
+            st.set_walk_time(ss(&walk_time));
+            st.set_corner_pct(ss(&corner_pct));
+            st.set_corner_togo(ss(&corner_togo));
+            st.set_corner_togo_label(ss(togo_label));
+            st.set_corner_kcal(ss(&kcal));
+            st.set_corner_min(ss(&min_left));
+            st.set_corner_min_label(ss(min_label));
             st.set_steps_goal(ss(&goal_s));
             st.set_steps_progress(prog);
             st.set_steps_ring_text(ss(format!("{pct}%")));
@@ -1536,7 +1668,7 @@ impl Ctrl {
             st.set_steps_left(ss(&left));
             st.set_stride_text(ss(&stride));
             st.set_height_text(ss(&height));
-            st.set_height_sheet(ss(format!("{} cm", self.height_edit)));
+            st.set_height_sheet(ss(self.height_edit.to_string()));
         });
     }
 
@@ -1561,6 +1693,8 @@ impl Ctrl {
             st.set_challenges(sync(st.get_challenges(), active));
             st.set_explore(model(explore));
             st.set_explore_desc(model(if self.ch_tab == 0 { vec![] } else { EXPLORE_DESC.iter().map(ss).collect() }));
+            st.set_join_names(model(EXPLORE.iter().map(ss).collect()));
+            st.set_join_desc(model(EXPLORE_DESC.iter().map(ss).collect()));
             st.set_explore_joined(sync(st.get_explore_joined(), joined));
             st.set_cl_days(self.cl_days as i32);
         });
@@ -1623,54 +1757,88 @@ impl Ctrl {
             })
             .collect();
         let done = (off..(off + len).min(log.len())).filter(|&i| log[i] > 0).count();
-        let day_no = e.day() as usize - (n - 1 - sel);
-        let tip = format!("Day {day_no} · {}%", scores.get(sel).copied().unwrap_or(0));
+        let ago = n.saturating_sub(1).saturating_sub(sel);
+        let tip = format!("{} · {}", scores.get(sel).copied().unwrap_or(0), if ago == 0 { "today".to_string() } else { format!("{ago}d ago") });
         self.with_ui(|ui| {
             let st = ui.global::<AppState>();
-            st.set_progress_month(ss(format!("{} {}", clock::now().date.month_long(), clock::now().date.y)));
+            st.set_stats_tab(self.stats_tab as i32);
+            st.set_progress_month(ss(clock::now().date.month_long()));
+            let perfect = e.scores(self.period_enum()).iter().filter(|&&v| v >= 100).count();
             st.set_progress_stats(model(vec![
-                pair("Day streak", e.s.streak.to_string(), ""),
-                pair("Avg score", avg.to_string(), ""),
-                pair("Completion", format!("{}%", e.completion()), ""),
+                pair("Average", format!("{avg}%"), ""),
+                pair("Perfect", perfect.to_string(), ""),
+                pair("Streak", e.s.streak.to_string(), ""),
             ]));
             st.set_period_index(self.period as i32);
-            st.set_chart_avg(ss(format!("avg {avg} · tap a bar")));
+            st.set_chart_avg(ss(format!("avg {avg}")));
             st.set_bars(model(bars));
             st.set_bar_sel(sel as i32);
             st.set_bar_tip(ss(&tip));
             st.set_chart_left_label(ss(format!("{} days ago", n.saturating_sub(1))));
-            st.set_map_done(ss(format!("{done} of {len} days")));
+            st.set_map_done(ss(format!("{done} of {} done", log.len().saturating_sub(off).min(len))));
             st.set_cells(model(cells));
+            st.set_trend_note(ss(format!("Last 14 days · today {}%", e.trend().last().copied().unwrap_or(0))));
+            // the last seven days of steps, ending today
+            let today = clock::now().date;
+            let days: Vec<_> = (0..7).map(|i| today.add_days(i - 6)).collect();
+            let counts: Vec<u32> = days.iter().map(|d| e.steps_on(d)).collect();
+            let goal = e.s.sg.max(1);
+            let top = counts.iter().copied().max().unwrap_or(0).max(goal) as f32;
+            st.set_step_bars(sync(st.get_step_bars(), counts.iter().map(|&c| BarItem { h: c as f32 / top, on: c >= goal }).collect()));
+            st.set_step_labels(model(days.iter().map(|d| ss(d.weekday_name().chars().take(1).collect::<String>())).collect()));
+            st.set_step_week_total(ss(format!("{} steps", thousands(counts.iter().map(|&c| i64::from(c)).sum()))));
+            st.set_record_tiles(model(vec![
+                pair("Current streak", e.s.streak.to_string(), "days"),
+                pair("Best streak", e.s.best.to_string(), "days"),
+                pair("Perfect days", e.perfect_days().to_string(), "total"),
+                pair("Challenges", e.s.challenges.len().to_string(), "active"),
+            ]));
             st.set_insights(model(vec![
-                pair("Best streak", format!("{} days", e.s.best), ""),
+                pair("Completion", format!("{}%", e.completion()), ""),
+                pair("Days to go", e.days_to_go().to_string(), ""),
                 pair("Last 7 days avg", format!("{}%", e.avg_last7()), ""),
                 pair("Best score", format!("{}%", e.best_score()), ""),
-                pair("Perfect days", e.perfect_days().to_string(), ""),
             ]));
         });
     }
 
     fn refresh_profile(&self) {
         let e = &self.eng;
+        let t = &e.s.train;
         let badges: Vec<BadgeItem> =
-            [7u32, 14, 30, 90].iter().map(|&d| BadgeItem { days: ss(d.to_string()), unlocked: e.s.best >= d }).collect();
+            [7u32, 30, 90, 180, 365].iter().map(|&d| BadgeItem { days: ss(d.to_string()), unlocked: e.s.best >= d }).collect();
+        let unlocked = badges.iter().filter(|b| b.unlocked).count();
+        let weight = t.latest_kg().map(|k| format!("{} {}", lazboring_core::format::weight(t.unit.from_kg(k)), t.unit.label())).unwrap_or_else(|| "—".into());
+        let bmi = t.latest_kg().and_then(|k| lazboring_core::workout::bmi(k, e.s.h as f64)).map(|b| format!("{b:.1}")).unwrap_or_else(|| "—".into());
+        // a day's score is the share of rules done that day
+        let rules_done = e.s.log.iter().map(|&v| (v as usize * e.s.rules.len() + 50) / 100).sum::<usize>() + e.rules_done();
+        let steps = e.all_time_steps();
+        let done_days = e.s.log.iter().filter(|&&v| v > 0).count();
+        let won = e.s.challenges.iter().filter(|c| c.d >= c.of).count();
         self.with_ui(|ui| {
             let st = ui.global::<AppState>();
             st.set_profile_name(ss(&e.s.name));
-            st.set_profile_sub(ss(format!("{} · Day {}", e.rank(), e.day())));
-            st.set_achievements(model(vec![
-                pair("Best streak", e.s.best.to_string(), ""),
-                pair("Days done", e.s.log.iter().filter(|&&v| v > 0).count().to_string(), ""),
-                pair("Challenges won", e.s.challenges.iter().filter(|c| c.d >= c.of).count().to_string(), ""),
+            st.set_profile_sub(ss(format!("{} · Day {} of {}", e.rank(), e.day(), e.plan_target())));
+            st.set_profile_tiles(model(vec![
+                pair("Weight", &weight, "latest"),
+                pair("Height", format!("{} cm", e.s.h), "saved"),
+                pair("BMI", &bmi, "estimate"),
+                pair("Daily goal", thousands(e.s.sg as i64), "steps"),
             ]));
-            st.set_badges_sub(ss(format!("{} of 4 unlocked", badges.iter().filter(|b| b.unlocked).count())));
+            st.set_achievements(model(vec![
+                pair("Best", e.s.best.to_string(), ""),
+                pair("Perfect", e.perfect_days().to_string(), ""),
+                pair("Badges", unlocked.to_string(), ""),
+            ]));
+            st.set_achievements_note(ss(format!("{done_days} days done · {won} won")));
+            st.set_badges_sub(ss(format!("{unlocked} of {} unlocked", badges.len())));
             st.set_badges(model(badges));
-            st.set_alltime_since(ss(format!("Since {}", e.date_of_day(1).medium())));
+            st.set_alltime_since(ss(format!("since {}", e.date_of_day(1).medium())));
             st.set_alltime(model(vec![
-                pair("Total days", e.s.log.len().to_string(), "recorded"),
-                pair("Check-ins", e.total_checkins().to_string(), "rules done"),
-                pair("Completion", format!("{}%", e.completion()), "of days"),
-                pair("Challenges", e.s.challenges.len().to_string(), "active"),
+                pair("Steps", thousands(steps as i64), &format!("+{} today", thousands(e.s.act.steps as i64))),
+                pair("Distance", format!("{:.0} km", steps as f64 * e.stride_m() / 1000.0), "walking"),
+                pair("Rules done", rules_done.to_string(), &format!("{}%", e.completion())),
+                pair("Journal", e.s.journal.len().to_string(), "entries"),
             ]));
             st.set_share_day(ss(format!("Day {}", e.day())));
             st.set_share_sub(ss(format!("{} day streak · {}", e.s.streak, e.rank())));
@@ -1706,6 +1874,14 @@ impl Ctrl {
                     row("Strict mode", "", "toggle", s.strict, "strict"),
                     row("Accent colour", ACCENT_NAMES[s.acc % ACCENT_NAMES.len()], "link", false, "accent"),
                     row("Challenge length", &format!("{} days", self.eng.default_len()), "link", false, "plan"),
+                ]),
+            },
+            SettingGroup {
+                title: ss("My plan"),
+                rows: model(vec![
+                    row("Goal", if s.goal_base == 0 { "Not set" } else { setup::GOALS[s.goal_type.min(2) as usize] }, "link", false, "uedit"),
+                    row("Challenge length", &setup::length_label(s.plan), "link", false, "uedit"),
+                    row("Target increase", &if s.goal_inc == 0 { "Off".to_string() } else { format!("{}% a day", s.goal_inc) }, "link", false, "uedit"),
                 ]),
             },
             SettingGroup {
@@ -1771,7 +1947,7 @@ impl Ctrl {
     fn refresh_sheets(&self) {
         self.with_ui(|ui| {
             let st = ui.global::<AppState>();
-            st.set_height_sheet(ss(format!("{} cm", self.height_edit)));
+            st.set_height_sheet(ss(self.height_edit.to_string()));
             st.set_goal_sheet(ss(thousands(self.goal_edit as i64)));
             st.set_swatches(sync(st.get_swatches(), 
                 ACCENTS

@@ -32,7 +32,7 @@ export component TrainStatsScreen inherits Rectangle {
                             height: Math.max(b.h * parent.height * parent.grow, 2px);
                             y: parent.height - self.height;
                             border-radius: 6px;
-                            background: b.on ? Theme.accent-light : Theme.s2.mix(Theme.accent, 0.65);
+                            background: b.on ? Theme.accent : Theme.s3;
                         }
                     }
                     HorizontalLayout {
@@ -43,6 +43,7 @@ export component TrainStatsScreen inherits Rectangle {
                 }
 
                 Card {
+                    lined: true;
                     gap: 10px;
                     H3 { text: "Strongest lifts"; }
                     Text { text: "Estimated one-rep max. Tap a lift to see its curve."; font-size: 12px; color: Theme.muted; wrap: word-wrap; }
@@ -57,7 +58,7 @@ export component TrainStatsScreen inherits Rectangle {
                             padding-right: 14px;
                             Text { text: l.label; font-size: 14px; color: Theme.text; vertical-alignment: center; overflow: elide; }
                             Rectangle { horizontal-stretch: 1; }
-                            Big { text: l.value; font-size: 20px; color: Theme.accent-light; vertical-alignment: center; }
+                            Big { text: l.value; font-size: 22px; color: Theme.accent; vertical-alignment: center; }
                         }
                         TouchArea { clicked => { AppState.act("ts-lift", i); } }
                     }

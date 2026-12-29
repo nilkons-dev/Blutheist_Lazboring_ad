@@ -1,7 +1,7 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { AppState } from "../state.slint";
-import { Card, Btn, TopBar, Seg, Eyebrow, Divider, Icon, Big, H3, Mu } from "../components.slint";
+import { Card, Hero, Btn, TopBar, Seg, Eyebrow, Divider, Icon, Big, H3, Mu, Rise } from "../components.slint";
 
 export component BodyScreen inherits Rectangle {
     VerticalLayout {
@@ -16,15 +16,13 @@ export component BodyScreen inherits Rectangle {
                 spacing: 12px;
                 alignment: start;
 
-                Card {
-                    pad: 18px;
-                    gap: 6px;
-                    hot: true;
+                Rise { n: 1; Hero { VerticalLayout {
+                    spacing: 8px;
                     Eyebrow { text: "CURRENT WEIGHT"; }
                     HorizontalLayout {
                         spacing: 6px;
                         alignment: start;
-                        Big { text: AppState.body-now; font-size: 80px; color: Theme.text; vertical-alignment: bottom; }
+                        Big { text: AppState.body-now; font-size: 88px; color: Theme.text; vertical-alignment: bottom; }
                         if AppState.body-has: Text { text: AppState.body-unit; font-size: 15px; color: Theme.muted; vertical-alignment: bottom; }
                     }
                     if AppState.body-delta != "": Text { text: AppState.body-delta; font-size: 13px; color: Theme.muted; }
@@ -34,9 +32,9 @@ export component BodyScreen inherits Rectangle {
                         Btn { text: "Log weight"; horizontal-stretch: 1; clicked => { AppState.act("body-log-open", 0); } }
                         Btn { text: AppState.body-goal-set ? "Edit goal" : "Set goal"; variant: "outline"; horizontal-stretch: 1; clicked => { AppState.act("body-goal-open", 0); } }
                     }
-                }
+                } } }
 
-                Card {
+                Rise { n: 2; Card {
                     pad: 18px;
                     gap: 10px;
                     Seg { items: ["30 days", "90 days", "All"]; index: AppState.body-range; in-header: false; picked(i) => { AppState.act("body-range", i); } }
@@ -80,9 +78,10 @@ export component BodyScreen inherits Rectangle {
                             Text { text: "high " + AppState.body-max; font-size: 11px; color: Theme.muted; }
                         }
                     }
-                }
+                } }
 
-                Card {
+                Rise { n: 3; Card {
+                    lined: true;
                     pad: 18px;
                     gap: 6px;
                     HorizontalLayout {
@@ -93,9 +92,10 @@ export component BodyScreen inherits Rectangle {
                     Text { text: AppState.bmi-text; font-size: 14px; color: Theme.text; wrap: word-wrap; }
                     Text { text: AppState.bmi-note; font-size: 12px; color: Theme.muted; wrap: word-wrap; }
                     Btn { text: "Edit height"; variant: "outline"; clicked => { AppState.act("set-height", 0); } }
-                }
+                } }
 
-                Card {
+                Rise { n: 4; Card {
+                    lined: true;
                     pad: 18px;
                     gap: 8px;
                     H3 { text: "Measurements"; }
@@ -114,7 +114,7 @@ export component BodyScreen inherits Rectangle {
                             }
                         }
                     }
-                }
+                } }
 
                 if AppState.body-entries.length > 0: Card {
                     pad: 18px;

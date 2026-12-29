@@ -471,9 +471,34 @@ impl Engine {
     pub fn activity(&mut self, today: &Date) -> &mut Activity {
         let key = today.iso();
         if self.s.act.date != key {
+            // keep the finished day's steps before it is cleared
+            if !self.s.act.date.is_empty() && self.s.act.steps > 0 {
+                self.s.total_steps += u64::from(self.s.act.steps);
+                self.s.step_days.push((self.s.act.date.clone(), self.s.act.steps));
+                let extra = self.s.step_days.len().saturating_sub(30);
+                self.s.step_days.drain(..extra);
+            }
+            // a reached goal rises for the next day, if the user asked for that
+            if self.s.act.hit && self.s.goal_inc > 0 && self.s.act.date < key {
+                let next = raised_goal(self.s.sg, self.s.goal_inc);
+                self.s.sg = next.min(goal_cap(self.s.goal_base.max(1_000), self.s.age)).max(self.s.sg);
+            }
             self.s.act = Activity { date: key, ..Activity::default() };
         }
         &mut self.s.act
+    }
+
+    /// Steps walked on `day`: today's live count or a finished day's saved one.
+    pub fn steps_on(&self, day: &Date) -> u32 {
+        let key = day.iso();
+        if self.s.act.date == key {
+            return self.s.act.steps;
+        }
+        self.s.step_days.iter().filter(|(d, _)| *d == key).map(|(_, n)| *n).sum()
+    }
+
+    pub fn all_time_steps(&self) -> u64 {
+        self.s.total_steps + u64::from(self.s.act.steps)
     }
 
     /// Stride length in metres (height × 0.415).
@@ -526,8 +551,59 @@ impl Engine {
     }
 }
 
+/// Highest step goal the automatic rise may reach: twice the chosen one, within an age limit.
+pub fn goal_cap(base: u32, age: u32) -> u32 {
+    (base * 2).min(if age >= 60 { 9_000 } else { 15_000 }).max(base)
+}
+
+/// The goal after one rise of `inc` percent, rounded to 10 steps.
+pub fn raised_goal(goal: u32, inc: u32) -> u32 {
+    ((goal as f64 * (1.0 + inc as f64 / 100.0) / 10.0).round() as u32) * 10
+}
+
+/// Suggested starting goal for the setup flow.
+pub fn suggested_goal(goal_type: u32, age: u32, kg: f64, cm: u32) -> u32 {
+    let mut n: i64 = [5_000, 6_000, 7_000][goal_type.min(2) as usize];
+    if age >= 60 {
+        n -= 1_500;
+    }
+    if cm > 0 && kg / (cm as f64 / 100.0).powi(2) >= 30.0 {
+        n -= 1_500;
+    }
+    n.max(3_000) as u32
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn goal_rises_only_after_a_reached_day() {
+        let mut e = super::Engine::new(crate::model::State::default());
+        e.s.act = Default::default();
+        (e.s.sg, e.s.goal_base, e.s.goal_inc, e.s.age) = (5_000, 5_000, 2, 30);
+        let d = crate::clock::Date::parse_iso("2026-12-01").unwrap();
+        e.add_steps(&d, 5_000);
+        e.add_steps(&d.add_days(1), 10);
+        assert_eq!(e.s.sg, 5_100);
+        e.add_steps(&d.add_days(2), 10);
+        assert_eq!(e.s.sg, 5_100);
+        assert_eq!((super::goal_cap(8_000, 30), super::goal_cap(8_000, 65), super::goal_cap(10_000, 65)), (15_000, 9_000, 10_000));
+        assert_eq!(super::suggested_goal(2, 65, 100.0, 170), 4_000);
+    }
+
+    #[test]
+    fn finished_days_keep_their_steps() {
+        let mut e = super::Engine::new(crate::model::State::default());
+        e.s.act = Default::default();
+        let d = crate::clock::Date::parse_iso("2026-12-01").unwrap();
+        for i in 0..40 {
+            e.add_steps(&d.add_days(i), 100 + i as u32);
+        }
+        assert_eq!(e.s.step_days.len(), 30);
+        assert_eq!(e.steps_on(&d.add_days(38)), 138);
+        assert_eq!(e.steps_on(&d.add_days(39)), 139);
+        assert_eq!(e.all_time_steps(), (100..140).sum::<u64>());
+    }
+
     use super::*;
 
     fn fresh(plan: u32, strict: bool) -> Engine {

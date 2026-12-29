@@ -1,42 +1,42 @@
 import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
 import { AppState } from "../state.slint";
-import { Body, Card, Tile, Head, Seg, LinkBtn, Rise, Big, H3, Mu } from "../components.slint";
+import { WaterCard } from "home_day.slint";
+import { TrendCard } from "trend.slint";
+import { Icon, Body, Card, Tile, Head, Seg, LinkBtn, ProgressBar, Rise, Big, H3, Mu } from "../components.slint";
 
 component BarChart inherits Rectangle {
     property <length> plot-h: 130px;
     property <bool> armed;
     property <float> grow: root.armed ? 1 : 0;
-    animate grow { duration: 700ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    animate grow { duration: 800ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
     Timer { interval: 1ms; running: !root.armed; triggered => { root.armed = true; } }
     property <length> gap: AppState.bars.length > 40 ? 1px : AppState.bars.length > 10 ? 3px : 8px;
-    height: root.plot-h + 28px;
-    // y axis labels
-    for gy in [0, 1, 2]: Rectangle { x: 28px; y: root.plot-h * gy / 2 - (gy == 2 ? 1px : 0px); width: parent.width - 28px; height: 1px; background: #ffffff0f; }
+    height: root.plot-h + 22px;
     Text { x: 0; y: 0; text: "100"; font-size: 10px; color: Theme.muted; }
     Text { x: 0; y: root.plot-h / 2 - 6px; text: "50"; font-size: 10px; color: Theme.muted; }
-    Text { x: 0; y: root.plot-h - 10px; text: "0"; font-size: 10px; color: Theme.muted; }
+    Text { x: 0; y: root.plot-h - 11px; text: "0"; font-size: 10px; color: Theme.muted; }
     plot := Rectangle {
         x: 30px;
         y: 0;
         width: parent.width - 30px;
         height: root.plot-h;
-        property <length> slot: self.width / Math.max(AppState.bars.length, 1);
+        property <length> slot: (self.width + root.gap) / Math.max(AppState.bars.length, 1);
         for b[i] in AppState.bars: Rectangle {
-            x: plot.slot * i + root.gap / 2;
+            x: plot.slot * i;
             width: Math.max(plot.slot - root.gap, 1px);
             height: Math.max(b.h * root.plot-h * root.grow, 2px);
             y: root.plot-h - self.height;
             border-radius: Math.min(self.width / 2, 6px);
-            background: AppState.bar-sel == i || (AppState.bar-sel < 0 && b.on) ? Theme.accent-light : Theme.s2.mix(Theme.accent, 0.65);
+            background: AppState.bar-sel == i ? Theme.accent : Theme.s3;
             animate background { duration: 300ms; }
         }
-        if AppState.bar-sel >= 0: Rectangle {
-            property <length> cx: plot.slot * AppState.bar-sel + plot.slot / 2;
-            property <length> top: root.plot-h - Math.max(AppState.bars[AppState.bar-sel].h * root.plot-h, 2px) - 30px;
+        if AppState.bar-sel >= 0 && AppState.bar-sel < AppState.bars.length: Rectangle {
+            property <length> cx: plot.slot * AppState.bar-sel + (plot.slot - root.gap) / 2;
             width: tip.preferred-width + 16px;
-            height: 22px;
+            height: 20px;
             x: Math.clamp(self.cx - self.width / 2, 0px, plot.width - self.width);
-            y: Math.max(self.top, -4px);
+            y: -24px;
             border-radius: 9px;
             background: Theme.text;
             tip := Text { text: AppState.bar-tip; font-size: 11px; font-weight: 700; color: Theme.ink; horizontal-alignment: center; vertical-alignment: center; }
@@ -61,25 +61,71 @@ component HeatMap inherits Rectangle {
         width: root.cell;
         height: root.cell;
         border-radius: 8px;
-        background: c.kind == 1 ? #23845a : c.kind == 2 ? #6b2b3a : c.kind == 3 ? #00000000 : Theme.s2;
-        border-width: c.kind == 3 ? 1.5px : 0px;
-        border-color: Theme.accent-light;
+        background: c.kind == 1 ? Theme.ok : c.kind == 2 ? Theme.danger : Theme.s2;
+        border-width: c.kind == 3 ? 2px : 0px;
+        border-color: Theme.accent;
         TouchArea { clicked => { AppState.act("heat-cell", i); } }
     }
 }
 
 component Legend inherits HorizontalLayout {
-    spacing: 14px;
-    for it[i] in ["Done", "Missed", "Today"]: HorizontalLayout {
-        spacing: 6px;
-        VerticalLayout { alignment: center; Rectangle { width: 10px; height: 10px; border-radius: 3px; background: i == 0 ? #23845a : i == 1 ? #6b2b3a : transparent; border-width: i == 2 ? 1.5px : 0px; border-color: Theme.accent-light; } }
-        Text { text: it; font-size: 12px; color: Theme.muted; vertical-alignment: center; }
+    spacing: 12px;
+    alignment: start;
+    Text { text: "■ Done"; font-size: 12.5px; color: Theme.ok; }
+    Text { text: "■ Missed"; font-size: 12.5px; color: Theme.danger; }
+    Text { text: "□ Today"; font-size: 12.5px; color: Theme.accent; }
+}
+
+// Steps of the last seven days; days that reached the goal are in the accent colour.
+component WeekSteps inherits Card {
+    gap: 12px;
+    HorizontalLayout {
+        H3 { text: "Steps this week"; horizontal-stretch: 1; }
+        Mu { text: AppState.step-week-total; wrap: no-wrap; vertical-alignment: center; }
     }
-    Rectangle { horizontal-stretch: 1; }
+    HorizontalLayout {
+        spacing: 8px;
+        for b[i] in AppState.step-bars: VerticalLayout {
+            spacing: 5px;
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            Rectangle {
+                height: 90px;
+                property <bool> armed;
+                property <float> grow: self.armed ? 1 : 0;
+                animate grow { duration: 800ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+                Timer { interval: 1ms; running: !parent.armed; triggered => { parent.armed = true; } }
+                Rectangle {
+                    width: parent.width;
+                    height: Math.max(b.h * parent.height * parent.grow, 4px);
+                    y: parent.height - self.height;
+                    border-radius: Math.min(8px, self.height / 2);
+                    background: b.on ? Theme.accent : Theme.track;
+                }
+            }
+            Mu { text: AppState.step-labels[i]; horizontal-alignment: center; }
+        }
+    }
+}
+
+component Milestones inherits Card {
+    lined: true;
+    gap: 12px;
+    H3 { text: "Next milestones"; }
+    if AppState.milestones.length == 0: Mu { text: "All milestones reached"; }
+    for m in AppState.milestones: VerticalLayout {
+        spacing: 6px;
+        HorizontalLayout {
+            Text { text: m.name; font-size: 14px; color: Theme.text; horizontal-stretch: 1; overflow: elide; }
+            Mu { text: m.sub; wrap: no-wrap; }
+        }
+        ProgressBar { value: m.progress; }
+    }
 }
 
 export component ProgressScreen inherits Rectangle {
     Flickable {
+        content-y: -AppState.shot-scroll;
         VerticalLayout {
             width: parent.width;
             alignment: start;
@@ -90,28 +136,47 @@ export component ProgressScreen inherits Rectangle {
             }
             Body {
                 Seg {
+                    items: ["Activity", "Discipline", "Records"];
+                    index: AppState.stats-tab;
+                    picked(i) => { AppState.act("stats-tab", i); }
+                }
+                if AppState.stats-tab == 0: Rise { n: 1; WeekSteps { } }
+                if AppState.stats-tab == 0: Rise { n: 2; WaterCard { lined: true; pad: 18px; gap: 12px; } }
+                if AppState.stats-tab == 0: Rise { n: 3; Card {
+                    gap: 4px;
+                    HorizontalLayout {
+                        H3 { text: "Training"; horizontal-stretch: 1; }
+                        LinkBtn { text: "Details →"; tint: Theme.accent; clicked => { AppState.act("tool-trainstats", 0); } }
+                    }
+                    Mu { text: AppState.ts-vol-note; }
+                } }
+
+                if AppState.stats-tab == 1: Rise { n: 1; Seg {
                     items: ["Week", "Month", "90 days"];
                     index: AppState.period-index;
                     picked(i) => { AppState.act("period", i); }
-                }
-                Rise { n: 1; HorizontalLayout {
-                    spacing: 10px;
+                } }
+                if AppState.stats-tab == 1: Rise { n: 1; HorizontalLayout {
+                    spacing: 8px;
                     for s in AppState.progress-stats : Card {
-                        width: (parent.width - 20px) / 3;
+                        horizontal-stretch: 1;
+                        preferred-width: 0px;
                         pad: 14px;
-                        Big { text: s.value; font-size: 34px; color: Theme.accent-light; }
+                        Big { text: s.value; font-size: 34px; font-weight: 400; color: Theme.accent; }
                         Mu { text: s.label; }
                     }
                 } }
-                Rise { n: 2; Card {
-                    gap: 14px;
+                if AppState.stats-tab == 1: Rise { n: 2; TrendCard { lined: true; } }
+                if AppState.stats-tab == 1: Rise { n: 3; Card {
+                    lined: true;
                     HorizontalLayout {
                         H3 { text: "Discipline score"; horizontal-stretch: 1; }
                         Mu { text: AppState.chart-avg; wrap: no-wrap; vertical-alignment: center; }
                     }
+                    Rectangle { height: 30px; }
                     BarChart { }
                 } }
-                Rise { n: 3; Card {
+                if AppState.stats-tab == 1: Rise { n: 4; Card {
                     gap: 12px;
                     HorizontalLayout {
                         H3 { text: "Consistency map"; horizontal-stretch: 1; }
@@ -120,26 +185,61 @@ export component ProgressScreen inherits Rectangle {
                     HeatMap { }
                     Legend { }
                 } }
-                Rise { n: 4; Card {
+                if AppState.stats-tab == 1: Rise { n: 5; Card {
                     gap: 8px;
                     HorizontalLayout {
-                        H3 { text: "Training"; horizontal-stretch: 1; }
-                        LinkBtn { text: "Details →"; clicked => { AppState.act("tool-trainstats", 0); } }
+                        H3 { text: "Journal"; horizontal-stretch: 1; }
+                        LinkBtn { text: "+ Write"; tint: Theme.accent; clicked => { AppState.act("sheet-journal", 0); } }
                     }
-                    Mu { text: AppState.ts-vol-note; }
+                    if AppState.journal-has: Tile {
+                        border-radius: 16px;
+                        VerticalLayout {
+                            padding: 14px;
+                            spacing: 4px;
+                            Text { text: AppState.journal-text; font-size: 14px; color: Theme.text; wrap: word-wrap; }
+                            Mu { text: AppState.journal-meta; }
+                        }
+                    }
+                    if !AppState.journal-has: Mu { text: "No entries yet."; }
                 } }
-                Rise { n: 5; Card {
+
+                if AppState.stats-tab == 2: Rise { n: 1; Milestones { } }
+                if AppState.stats-tab == 2: Rise { n: 2; VerticalLayout {
+                    spacing: 12px;
+                    for r in [0, 2] : HorizontalLayout {
+                        spacing: 12px;
+                        for k in [0, 1] : Card {
+                            horizontal-stretch: 1;
+                            preferred-width: 0px;
+                            gap: 10px;
+                            HorizontalLayout {
+                                Mu { text: AppState.record-tiles[r + k].label; horizontal-stretch: 1; wrap: no-wrap; overflow: elide; }
+                                Icon { d: r + k == 0 ? Icons.fire : r + k == 1 ? Icons.trophy : r + k == 2 ? Icons.ok : Icons.flag; size: 20px; color: Theme.accent; }
+                            }
+                            HorizontalLayout {
+                                alignment: start;
+                                spacing: 8px;
+                                Big { text: AppState.record-tiles[r + k].value; font-size: 40px; font-weight: 400; }
+                                VerticalLayout { alignment: end; padding-bottom: 6px; Mu { text: AppState.record-tiles[r + k].sub; wrap: no-wrap; } }
+                            }
+                        }
+                    }
+                } }
+                if AppState.stats-tab == 2: Rise { n: 3; Card {
                     gap: 12px;
                     H3 { text: "Insights"; }
                     for r in [0, 2] : HorizontalLayout {
-                        spacing: 10px;
+                        spacing: 12px;
                         for k in [0, 1] : Tile {
-                            width: (parent.width - 10px) / 2;
+                            horizontal-stretch: 1;
+                            preferred-width: 0px;
+                            border-radius: 16px;
                             VerticalLayout {
-                                padding: 12px;
-                                spacing: 4px;
-                                Mu { text: AppState.insights[r + k].label; }
-                                Text { text: AppState.insights[r + k].value; font-size: 17px; font-weight: 800; color: Theme.text; overflow: elide; }
+                                padding: 14px;
+                                padding-top: 12px;
+                                padding-bottom: 12px;
+                                Mu { text: AppState.insights[r + k].label; wrap: no-wrap; overflow: elide; }
+                                Text { text: AppState.insights[r + k].value; font-size: 14px; font-weight: 700; color: Theme.text; overflow: elide; }
                             }
                         }
                     }

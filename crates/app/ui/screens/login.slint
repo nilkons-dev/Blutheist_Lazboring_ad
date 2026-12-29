@@ -17,7 +17,6 @@ component Link inherits Text {
 component Field inherits VerticalLayout {
     in property <string> title;
     in property <string> hint;
-    in property <string> icon;
     in property <string> error;
     in property <bool> secret;
     in property <int> id;
@@ -32,13 +31,12 @@ component Field inherits VerticalLayout {
         border-width: 1.5px;
         border-color: root.error != "" ? Theme.danger : input.has-focus ? Theme.accent : transparent;
         animate border-color { duration: 200ms; }
-        Icon { x: 16px; y: 17px; size: 18px; d: root.icon; color: input.has-focus ? Theme.link : Theme.muted; }
         if input.text == "": Text {
-            x: 46px; height: parent.height; width: parent.width - 96px;
+            x: 16px; height: parent.height; width: parent.width - 66px;
             text: root.hint; color: Theme.muted; font-size: 16px; vertical-alignment: center; overflow: elide;
         }
         input := TextInput {
-            x: 46px; height: parent.height; width: parent.width - 96px;
+            x: 16px; height: parent.height; width: parent.width - (root.secret ? 66px : 32px);
             color: Theme.text; font-size: 16px; font-weight: 500;
             vertical-alignment: center; single-line: true;
             input-type: root.secret && !AppState.a-show ? InputType.password : InputType.text;
@@ -48,36 +46,19 @@ component Field inherits VerticalLayout {
             changed has-focus => { if !self.has-focus { AppState.act("auth-blur", root.id); } }
         }
         if root.secret: Rectangle {
-            x: parent.width - 48px; y: 8px; width: 40px; height: 36px; border-radius: 13px;
-            background: Theme.s3;
+            x: parent.width - 43px; y: 9px; width: 34px; height: 34px; border-radius: 17px;
+            background: transparent;
             accessible-role: button;
             accessible-label: AppState.a-show ? "Hide password" : "Show password";
             accessible-action-default => { AppState.a-show = !AppState.a-show; }
             Icon {
-                x: 11px; y: 9px; size: 18px; color: AppState.a-show ? Theme.link : Theme.muted;
+                x: 8px; y: 8px; size: 18px; color: AppState.a-show ? Theme.link : Theme.muted;
                 d: Icons.eye + (AppState.a-show ? "M3 3l18 18" : "");
             }
             TouchArea { clicked => { AppState.a-show = !AppState.a-show; } }
         }
     }
     if root.error != "": Text { text: root.error; color: Theme.danger; font-size: 13px; wrap: word-wrap; }
-}
-
-component Feature inherits Rectangle {
-    in property <string> text;
-    in property <string> icon;
-    in property <color> tint: Theme.muted;
-    height: 32px;
-    border-radius: 16px;
-    background: Theme.s1;
-    min-width: row.preferred-width;
-    row := HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
-        spacing: 6px;
-        VerticalLayout { alignment: center; Icon { size: 14px; d: root.icon; color: root.tint; } }
-        Text { text: root.text; color: Theme.text; font-size: 12px; font-weight: 700; vertical-alignment: center; }
-    }
 }
 
 export component LoginScreen inherits Rectangle {
@@ -88,13 +69,13 @@ export component LoginScreen inherits Rectangle {
     background: Theme.bg;
     clip: true;
 
-    // soft accent glow behind the brand
+    // soft glow behind the brand
     Rectangle {
         width: parent.width * 1.8;
         height: self.width;
         x: (parent.width - self.width) / 2;
         y: -self.height * 0.62;
-        background: @radial-gradient(circle, Theme.accent.with-alpha(0.22) 0%, Theme.accent.with-alpha(0) 70%);
+        background: @radial-gradient(circle, #3a3a40 0%, #3a3a4000 70%);
     }
 
     Flickable {
@@ -117,15 +98,19 @@ export component LoginScreen inherits Rectangle {
             VerticalLayout {
                 padding-left: 16px;
                 padding-right: 16px;
-                spacing: 14px;
+                spacing: 12px;
                 alignment: start;
 
-                if root.mode == 0: HorizontalLayout {
+                HorizontalLayout {
                     alignment: center;
                     spacing: 8px;
-                    Feature { text: "Daily rules"; icon: Icons.list; }
-                    Feature { text: "Streaks"; tint: Theme.accent; icon: Icons.fire; }
-                    Feature { text: "Strict mode"; icon: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"; }
+                    for word in ["Daily rules", "Streaks", "Strict mode"]: Rectangle {
+                        height: 36px;
+                        width: chip.preferred-width + 28px;
+                        border-radius: 18px;
+                        background: Theme.s2;
+                        chip := Text { text: word; color: Theme.text; font-size: 13px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                    }
                 }
 
                 Rise { n: 1; VerticalLayout {
@@ -133,7 +118,7 @@ export component LoginScreen inherits Rectangle {
                     spacing: 2px;
                     Big {
                         text: root.mode == 0 ? "Welcome back." : root.mode == 1 ? "Start your challenge." : "Reset your password.";
-                        font-size: 36px; horizontal-alignment: center; wrap: word-wrap;
+                        font-size: 44px; horizontal-alignment: center; wrap: word-wrap;
                     }
                     Mu {
                         text: root.mode == 0 ? "Log in to keep your streak alive." : root.mode == 1 ? "Create your account. It takes under a minute." : "Enter your email and we’ll send a reset link.";
@@ -150,7 +135,7 @@ export component LoginScreen inherits Rectangle {
                     spacing: 6px;
                     Eyebrow { text: "CHOOSE YOUR COMMITMENT"; }
                     Seg {
-                        items: ["7 days", "30 days", "90 days", "Lifetime"];
+                        items: ["7 days", "30 days", "90 days", "∞"];
                         index: AppState.a-plan;
                         picked(i) => { AppState.a-plan = i; }
                     }
@@ -158,15 +143,15 @@ export component LoginScreen inherits Rectangle {
 
                 Rise { n: 2; spacing: 12px;
                     if root.mode == 0: Field {
-                        id: 0; title: "Email or username"; hint: "you@example.com"; icon: "M4 6h16v12H4zM4 7l8 6 8-6";
+                        id: 0; title: "Email or username"; hint: "you@example.com";
                         value <=> AppState.a-id; error: AppState.e-id;
                     }
                     if root.mode == 1: Field {
-                        id: 1; title: "Username"; hint: "yourname"; icon: Icons.user;
+                        id: 1; title: "Username"; hint: "yourname";
                         value <=> AppState.a-user; error: AppState.e-user;
                     }
                     if root.mode != 0: Field {
-                        id: 2; title: "Email"; hint: "you@example.com"; icon: "M4 6h16v12H4zM4 7l8 6 8-6";
+                        id: 2; title: "Email"; hint: "you@example.com";
                         value <=> AppState.a-email; error: AppState.e-email;
                     }
                     if AppState.a-suggest != "": Link {
@@ -176,7 +161,6 @@ export component LoginScreen inherits Rectangle {
                     if root.mode != 2: Field {
                         id: 3; title: "Password"; secret: true;
                         hint: root.mode == 1 ? "Create a password" : "Enter your password";
-                        icon: "M6 11h12v10H6zM8 11V7a4 4 0 018 0v4";
                         value <=> AppState.a-pw; error: AppState.e-pw;
                     }
                     if root.mode == 1: VerticalLayout {
@@ -208,12 +192,12 @@ export component LoginScreen inherits Rectangle {
                         accessible-action-default => { AppState.a-keep = !AppState.a-keep; }
                         Rectangle {
                             x: 0; y: 3px; width: 22px; height: 22px; border-radius: 11px; border-width: AppState.a-keep ? 0px : 2px;
-                            border-color: #4a505c;
-                            background: AppState.a-keep ? Theme.accent : transparent;
+                            border-color: Theme.muted;
+                            background: AppState.a-keep ? Theme.ok : transparent;
                             animate background { duration: 250ms; }
-                            if AppState.a-keep: Icon { x: 4px; y: 4px; size: 14px; weight: 3.4; d: Icons.ok; color: Theme.on-accent; }
+                            if AppState.a-keep: Icon { x: 4px; y: 4px; size: 14px; weight: 3.4; d: Icons.ok; color: #10201d; }
                         }
-                        Text { x: 32px; height: parent.height; text: "Keep me logged in"; color: Theme.text; font-size: 13.5px; vertical-alignment: center; }
+                        Text { x: 32px; height: parent.height; text: "Keep me logged in"; color: Theme.text; font-size: 14px; vertical-alignment: center; }
                         TouchArea { clicked => { AppState.a-keep = !AppState.a-keep; } }
                     }
                     Link { text: "Forgot password?"; vertical-alignment: center; clicked => { AppState.act("auth-mode", 2); } }
@@ -227,8 +211,8 @@ export component LoginScreen inherits Rectangle {
 
                 if root.mode != 2: HorizontalLayout {
                     spacing: 10px;
-                    Btn { width: (parent.width - 10px) / 2; text: "Google"; variant: "light"; clicked => { AppState.act("google", 0); } }
-                    Btn { width: (parent.width - 10px) / 2; text: "Guest"; variant: "outline"; icon: Icons.user; clicked => { AppState.act("guest", 0); } }
+                    Btn { width: (parent.width - 10px) / 2; text: "Google"; variant: "outline"; clicked => { AppState.act("google", 0); } }
+                    Btn { width: (parent.width - 10px) / 2; text: "Guest"; variant: "light"; clicked => { AppState.act("guest", 0); } }
                 }
 
                 // streak line

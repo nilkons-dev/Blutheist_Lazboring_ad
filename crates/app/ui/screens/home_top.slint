@@ -1,0 +1,188 @@
+// Home, top part (UI16): greeting bar, step dial card, shortcuts.
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { AppState } from "../state.slint";
+import { Icon, Card } from "../components.slint";
+
+component IconTap inherits Rectangle {
+    callback clicked();
+    in property <string> label;
+    transform-scale: ta.pressed ? 0.93 : 1.0;
+    animate transform-scale { duration: 180ms; }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    ta := TouchArea { clicked => { root.clicked(); } }
+    @children
+}
+
+export component HomeHeader inherits Rectangle {
+    height: AppState.inset-top + 14px + 52px + 4px;
+    HorizontalLayout {
+        padding-top: AppState.inset-top + 14px;
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-bottom: 4px;
+        spacing: 8px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text { text: AppState.greeting; font-family: "Lora"; font-size: 21.5px; font-weight: 500; color: Theme.text; overflow: elide; height: 28px; vertical-alignment: center; }
+            Text { text: AppState.date-line; font-size: 13px; color: Theme.accent-light; overflow: elide; height: 18px; vertical-alignment: center; }
+        }
+        VerticalLayout {
+            alignment: center;
+            IconTap {
+                width: 40px; height: 40px;
+                label: "Reminders";
+                clicked => { AppState.nav("reminders"); }
+                Rectangle { border-radius: 20px; background: #111113; }
+                Icon { x: 10px; y: 10px; d: Icons.bell; size: 20px; }
+                if AppState.rem-dot: Rectangle { x: 22px; y: 10px; width: 7px; height: 7px; border-radius: 3.5px; background: Theme.ok; }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            IconTap {
+                width: 42px; height: 42px;
+                label: "Profile";
+                clicked => { AppState.tab(5); }
+                Rectangle { border-radius: 21px; background: Theme.s3; border-width: 2px; border-color: Theme.accent-light; }
+                if AppState.avatar-initial != "": Text { width: 100%; height: 100%; text: AppState.avatar-initial; font-size: 16px; font-weight: 700; color: Theme.text; horizontal-alignment: center; vertical-alignment: center; }
+                if AppState.avatar-initial == "": Icon { x: 11px; y: 11px; d: Icons.user; size: 20px; }
+            }
+        }
+    }
+}
+
+component Dial inherits Rectangle {
+    in property <float> level: AppState.steps-progress;
+    // the wave only ticks while the surface is visible, so a full or empty dial costs no frames
+    property <float> phase: self.level > 0 && self.level < 1 ? Math.mod(animation-tick() / 3.2s, 1) : 0;
+    height: self.width;
+        Path { width: parent.width; height: parent.height; viewbox-x: 6; viewbox-y: 6; viewbox-width: 188; viewbox-height: 188; commands: "M 62.1 8.5 L 137.9 8.5 L 191.5 62.1 L 191.5 137.9 L 137.9 191.5 L 62.1 191.5 L 8.5 137.9 L 8.5 62.1 Z M 65.6 16.9 L 134.4 16.9 L 183.1 65.6 L 183.1 134.4 L 134.4 183.1 L 65.6 183.1 L 16.9 134.4 L 16.9 65.6 Z"; fill: #111113; stroke: transparent; stroke-width: 0px; }
+        Path { width: parent.width; height: parent.height; viewbox-x: 6; viewbox-y: 6; viewbox-width: 188; viewbox-height: 188; commands: AppState.dial-fill(root.level, root.phase, 99); fill: Theme.accent; stroke: transparent; stroke-width: 0px; }
+        Path { width: parent.width; height: parent.height; viewbox-x: 6; viewbox-y: 6; viewbox-width: 188; viewbox-height: 188; commands: "M 62.1 8.5 L 137.9 8.5 L 191.5 62.1 L 191.5 137.9 L 137.9 191.5 L 62.1 191.5 L 8.5 137.9 L 8.5 62.1 Z"; fill: transparent; stroke: #ede7df40; stroke-width: 1px; }
+        Path { width: parent.width; height: parent.height; viewbox-x: 6; viewbox-y: 6; viewbox-width: 188; viewbox-height: 188; commands: "M 65.6 16.9 L 134.4 16.9 L 183.1 65.6 L 183.1 134.4 L 134.4 183.1 L 65.6 183.1 L 16.9 134.4 L 16.9 65.6 Z"; fill: #111113; stroke: #ede7df40; stroke-width: 1px; }
+        Path { width: parent.width; height: parent.height; viewbox-x: 6; viewbox-y: 6; viewbox-width: 188; viewbox-height: 188; commands: "M 67.1 20.5 L 132.9 20.5 L 179.5 67.1 L 179.5 132.9 L 132.9 179.5 L 67.1 179.5 L 20.5 132.9 L 20.5 67.1 Z"; fill: #111113; stroke: #ede7df40; stroke-width: 1px; }
+        Path { width: parent.width; height: parent.height; viewbox-x: 6; viewbox-y: 6; viewbox-width: 188; viewbox-height: 188; commands: AppState.dial-fill(root.level, root.phase, 86); fill: @linear-gradient(180deg, Theme.accent-deep 0%, #8a2f07 100%); stroke: transparent; stroke-width: 0px; }
+        Icon { d: Icons.walk; size: parent.width * 0.0851; x: parent.width * 0.2606; y: parent.height * 0.1809; weight: 2.2; }
+        Text { x: parent.width * 0.1064; y: parent.height * 0.3426 - self.height / 2; width: parent.width * 0.3936; text: AppState.walk-km; font-size: parent.width * 0.0851; font-weight: 900; color: Theme.text; horizontal-alignment: center; }
+        Text { x: parent.width * 0.1064; y: parent.height * 0.4238 - self.height / 2; width: parent.width * 0.3936; text: "Distance"; font-size: parent.width * 0.0505; font-weight: 700; color: Theme.text; horizontal-alignment: center; }
+        Icon { d: Icons.clk; size: parent.width * 0.0851; x: parent.width * 0.6543; y: parent.height * 0.1809; weight: 2.2; }
+        Text { x: parent.width * 0.5000; y: parent.height * 0.3426 - self.height / 2; width: parent.width * 0.3936; text: AppState.walk-time; font-size: parent.width * 0.0851; font-weight: 900; color: Theme.text; horizontal-alignment: center; }
+        Text { x: parent.width * 0.5000; y: parent.height * 0.4238 - self.height / 2; width: parent.width * 0.3936; text: "Walking time"; font-size: parent.width * 0.0505; font-weight: 700; color: Theme.text; horizontal-alignment: center; }
+        Path { width: parent.width; height: parent.height; viewbox-x: 6; viewbox-y: 6; viewbox-width: 188; viewbox-height: 188; commands: "M 100 46 L 100 88 M 46 101 L 154 101"; fill: transparent; stroke: #ede7df40; stroke-width: 1.2px; }
+        Text { x: parent.width * 0.0000; y: parent.height * 0.6489 - self.height / 2; width: parent.width * 1.0000; text: AppState.steps-text; font-size: parent.width * 0.2128; font-weight: 900; color: Theme.text; horizontal-alignment: center; }
+        Text { x: parent.width * 0.0000; y: parent.height * 0.7924 - self.height / 2; width: parent.width * 1.0000; text: "of " + AppState.steps-goal + " steps"; font-size: parent.width * 0.0612; font-weight: 700; color: Theme.text; horizontal-alignment: center; }
+        TouchArea { clicked => { AppState.act("sheet-goal", 0); } }
+}
+
+component Corner inherits Rectangle {
+    in property <string> value;
+    in property <string> label;
+    background: Theme.s2;
+    border-radius: 16px;
+    height: 55px;
+    VerticalLayout {
+        alignment: center;
+        Text { text: root.value; font-size: 17px; font-weight: 700; color: Theme.text; horizontal-alignment: center; overflow: elide; }
+        Text { text: root.label; font-size: 11px; color: Theme.muted; horizontal-alignment: center; }
+    }
+}
+
+component Face inherits Rectangle {
+    in property <bool> stop;
+    background: stop ? Theme.s3 : Theme.accent;
+    if root.stop: Rectangle {
+        x: 0; y: (parent.height - 64px) / 2; width: 96px; height: 64px;
+        Path { width: 96px; height: 64px; viewbox-width: 96; viewbox-height: 64; commands: "M 20.1 27.4 L 23.9 27.4 L 26.6 30.1 L 26.6 33.9 L 23.9 36.6 L 20.1 36.6 L 17.4 33.9 L 17.4 30.1 Z"; fill: Theme.ok.with-alpha(0.75); }
+        Path { x: 0; y: 0; width: 96px; height: 64px; viewbox-width: 96; viewbox-height: 64; commands: "M 17.0 20.0 L 27.0 20.0 L 34.0 27.0 L 34.0 37.0 L 27.0 44.0 L 17.0 44.0 L 10.0 37.0 L 10.0 27.0 Z"; fill: transparent; stroke: Theme.text.with-alpha(0.22); stroke-width: 1.2px; }
+        Path { x: 0; y: 0; width: 96px; height: 64px; viewbox-width: 96; viewbox-height: 64; commands: "M 13.2 10.8 L 30.8 10.8 L 43.2 23.2 L 43.2 40.8 L 30.8 53.2 L 13.2 53.2 L 0.8 40.8 L 0.8 23.2 Z"; fill: transparent; stroke: Theme.text.with-alpha(0.14); stroke-width: 1.2px; }
+        Path { x: 0; y: 0; width: 96px; height: 64px; viewbox-width: 96; viewbox-height: 64; commands: "M 9.0 0.6 L 35.0 0.6 L 53.4 19.0 L 53.4 45.0 L 35.0 63.4 L 9.0 63.4 L -9.4 45.0 L -9.4 19.0 Z"; fill: transparent; stroke: Theme.text.with-alpha(0.09); stroke-width: 1.2px; }
+        Path { x: 0; y: 0; width: 96px; height: 64px; viewbox-width: 96; viewbox-height: 64; commands: "M 4.4 -10.5 L 39.6 -10.5 L 64.5 14.4 L 64.5 49.6 L 39.6 74.5 L 4.4 74.5 L -20.5 49.6 L -20.5 14.4 Z"; fill: transparent; stroke: Theme.text.with-alpha(0.05); stroke-width: 1.2px; }
+    }
+    if root.stop: Rectangle {
+        x: parent.width - 96px; y: (parent.height - 64px) / 2; width: 96px; height: 64px;
+        Path { width: 96px; height: 64px; viewbox-width: 96; viewbox-height: 64; commands: "M 72.1 27.4 L 75.9 27.4 L 78.6 30.1 L 78.6 33.9 L 75.9 36.6 L 72.1 36.6 L 69.4 33.9 L 69.4 30.1 Z"; fill: Theme.ok.with-alpha(0.75); }
+        Path { x: 0; y: 0; width: 96px; height: 64px; viewbox-width: 96; viewbox-height: 64; commands: "M 69.0 20.0 L 79.0 20.0 L 86.0 27.0 L 86.0 37.0 L 79.0 44.0 L 69.0 44.0 L 62.0 37.0 L 62.0 27.0 Z"; fill: transparent; stroke: Theme.text.with-alpha(0.22); stroke-width: 1.2px; }
+        Path { x: 0; y: 0; width: 96px; height: 64px; viewbox-width: 96; viewbox-height: 64; commands: "M 65.2 10.8 L 82.8 10.8 L 95.2 23.2 L 95.2 40.8 L 82.8 53.2 L 65.2 53.2 L 52.8 40.8 L 52.8 23.2 Z"; fill: transparent; stroke: Theme.text.with-alpha(0.14); stroke-width: 1.2px; }
+        Path { x: 0; y: 0; width: 96px; height: 64px; viewbox-width: 96; viewbox-height: 64; commands: "M 61.0 0.6 L 87.0 0.6 L 105.4 19.0 L 105.4 45.0 L 87.0 63.4 L 61.0 63.4 L 42.6 45.0 L 42.6 19.0 Z"; fill: transparent; stroke: Theme.text.with-alpha(0.09); stroke-width: 1.2px; }
+        Path { x: 0; y: 0; width: 96px; height: 64px; viewbox-width: 96; viewbox-height: 64; commands: "M 56.4 -10.5 L 91.6 -10.5 L 116.5 14.4 L 116.5 49.6 L 91.6 74.5 L 56.4 74.5 L 31.5 49.6 L 31.5 14.4 Z"; fill: transparent; stroke: Theme.text.with-alpha(0.05); stroke-width: 1.2px; }
+    }
+    HorizontalLayout {
+        alignment: center;
+        spacing: 8px;
+        VerticalLayout { alignment: center; Icon { d: Icons.walk; size: 19px; color: root.stop ? Theme.text : Theme.on-accent; } }
+        Text { text: root.stop ? "Pause counting" : "Start counting steps"; font-size: 15px; font-weight: 700; color: root.stop ? Theme.text : Theme.on-accent; vertical-alignment: center; }
+    }
+}
+
+// Press and hold for 800ms: the next state sweeps in from the left, then locks in.
+component TrackHold inherits Rectangle {
+    height: 52px;
+    property <bool> fired;
+    property <bool> down: ta.pressed && !root.fired;
+    property <float> p: root.down ? 1 : 0;
+    animate p {
+        duration: root.down ? 800ms : root.fired ? 0ms : 500ms;
+        easing: root.down ? cubic-bezier(0.45, 0.05, 0.35, 1) : cubic-bezier(0.4, 0, 0.15, 1);
+    }
+    transform-scale: root.down ? 0.975 : 1.0;
+    animate transform-scale { duration: root.down ? 240ms : 520ms; easing: cubic-bezier(0.3, 1.5, 0.4, 1); }
+    accessible-role: button;
+    accessible-label: AppState.tracking ? "Press and hold to pause counting" : "Press and hold to start counting steps";
+    accessible-action-default => { AppState.act("track-toggle", 0); }
+    Rectangle {
+        border-radius: 26px;
+        clip: true;
+        Face { width: parent.width; height: parent.height; stop: AppState.tracking; }
+        Rectangle {
+            x: 0; width: parent.width * root.p; height: parent.height; clip: true;
+            Face { x: 0; width: root.width; height: parent.height; stop: !AppState.tracking; }
+        }
+    }
+    ta := TouchArea {
+        changed pressed => { if (self.pressed) { root.fired = false; } }
+    }
+    Timer {
+        interval: 800ms;
+        running: root.down;
+        triggered => { root.fired = true; AppState.act("track-toggle", 0); }
+    }
+}
+
+export component StepDialCard inherits Card {
+    pad: 12px;
+    gap: 12px;
+    HorizontalLayout {
+        spacing: 8px;
+        Dial { horizontal-stretch: 1; preferred-width: 256px; }
+        VerticalLayout {
+            width: 70px;
+            alignment: center;
+            spacing: 8px;
+            Corner { value: AppState.corner-pct; label: "of goal"; }
+            Corner { value: AppState.corner-togo; label: AppState.corner-togo-label; }
+            Corner { value: AppState.corner-kcal; label: "kcal"; }
+            Corner { value: AppState.corner-min; label: AppState.corner-min-label; }
+        }
+    }
+    TrackHold { }
+}
+
+export component Shortcut inherits Card {
+    in property <string> icon;
+    in property <string> text;
+    callback clicked();
+    pad: 12px;
+    gap: 6px;
+    horizontal-stretch: 1;
+    preferred-width: 0px;
+    transform-scale: ta.pressed ? 0.96 : 1.0;
+    animate transform-scale { duration: 180ms; }
+    HorizontalLayout { alignment: center; Icon { d: root.icon; size: 22px; color: Theme.accent; } }
+    Text { text: root.text; font-size: 12.5px; color: Theme.muted; horizontal-alignment: center; }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}

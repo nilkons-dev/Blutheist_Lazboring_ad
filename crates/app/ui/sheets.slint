@@ -1,6 +1,6 @@
 import { Theme } from "theme.slint";
 import { AppState } from "state.slint";
-import { Card, Btn, Chip, Field, RoundBtn, SheetTitle, Label, Tile, Icon, IconBox, Seg, Big, H3, Mu, Eyebrow } from "components.slint";
+import { Card, Btn, Chip, Field, HoldBtn, RoundBtn, SheetTitle, Label, Tile, Icon, IconBox, Seg, Big, H3, Mu, Eyebrow } from "components.slint";
 import { Icons } from "icons.slint";
 
 // − / + button used by steppers.
@@ -70,17 +70,7 @@ component Milestone inherits VerticalLayout {
     alignment: start;
     Rectangle {
         height: 84px;
-        Rectangle {
-            width: 76px;
-            height: 76px;
-            border-radius: 38px;
-            background: root.bad ? Theme.danger.with-alpha(0.12) : Theme.accent.with-alpha(0.14);
-            border-width: 2px;
-            border-color: root.bad ? Theme.danger : Theme.accent;
-            drop-shadow-blur: 28px;
-            drop-shadow-color: root.bad ? Theme.danger.with-alpha(0.3) : Theme.accent.with-alpha(0.4);
-            Icon { size: 30px; weight: 2; d: root.bad ? Icons.fire : Icons.trophy; color: root.bad ? Theme.danger : Theme.accent-light; }
-        }
+        Icon { size: 80px; weight: 1.6; d: root.bad ? Icons.fire : Icons.trophy; color: root.bad ? Theme.danger : Theme.accent; }
     }
     Big { text: root.title; font-size: 36px; horizontal-alignment: center; wrap: word-wrap; }
     Text { text: root.body; font-size: 15px; color: Theme.muted; wrap: word-wrap; horizontal-alignment: center; }
@@ -126,19 +116,20 @@ export component SheetHost inherits Rectangle {
     }
     Timer { interval: 460ms; running: !root.open && root.shown != ""; triggered => { root.shown = ""; } }
     visible: root.open || root.shown != "";
-    background: #000000.with-alpha(0.62 * root.p);
+    background: #000000.with-alpha(0.72 * root.p);
     TouchArea { clicked => { AppState.act("close-sheet", 0); } }
     panel := Rectangle {
-        height: Math.min(content.preferred-height + 22px, parent.height * 0.92);
+        height: Math.min(content.preferred-height + 25px, parent.height * 0.92);
         y: parent.height - self.height * root.p + root.drag;
         background: Theme.sheet-bg;
         border-top-left-radius: 32px;
         border-top-right-radius: 32px;
         TouchArea { } // swallow taps inside the sheet
+        Rectangle { x: 28px; y: 0; width: parent.width - 56px; height: 1px; background: #ede7df1f; }
         // grab handle: drag down to dismiss
         Rectangle {
-            y: 0; height: 22px;
-            Rectangle { y: 9px; x: (parent.width - self.width) / 2; width: 44px; height: 5px; border-radius: 3px; background: #ffffff33; }
+            y: 0; height: 25px;
+            Rectangle { y: 10px; x: (parent.width - self.width) / 2; width: 42px; height: 5px; border-radius: 3px; background: #ede7df40; }
             grab := TouchArea {
                 moved => { if (self.pressed) { root.drag = Math.max(0px, root.drag + self.mouse-y - self.pressed-y); } }
                 pointer-event(e) => {
@@ -149,15 +140,15 @@ export component SheetHost inherits Rectangle {
             }
         }
         scroll := Flickable {
-            y: 22px;
-            height: parent.height - 22px;
+            y: 25px;
+            height: parent.height - 25px;
             content-height: content.preferred-height;
             content := VerticalLayout {
                 width: parent.width;
                 padding-left: 18px;
                 padding-right: 18px;
-                padding-top: 4px;
-                padding-bottom: 26px + AppState.inset-bottom;
+                padding-top: 0px;
+                padding-bottom: 22px + AppState.inset-bottom;
                 alignment: start;
                 spacing: 12px;
 
@@ -166,7 +157,7 @@ export component SheetHost inherits Rectangle {
                     SheetTitle { text: "Your height"; close => { AppState.act("close-sheet", 0); } }
                     Stepper { value: AppState.height-sheet; unit: "cm"; minus => { AppState.act("height-step", -1); } plus => { AppState.act("height-step", 1); } }
                     Text { text: "Used to estimate your stride length (height × 0.415) so walking distance is accurate."; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
-                    Btn { text: "Save"; clicked => { AppState.act("height-save", 0); } }
+                    HoldBtn { text: "Hold to save height"; done => { AppState.act("height-save", 0); } }
                 }
     
                 if root.shown == "goal": VerticalLayout {
@@ -174,48 +165,36 @@ export component SheetHost inherits Rectangle {
                     SheetTitle { text: "Daily step goal"; close => { AppState.act("close-sheet", 0); } }
                     Stepper { value: AppState.goal-sheet; unit: "steps"; minus => { AppState.act("goal-step", -500); } plus => { AppState.act("goal-step", 500); } }
                     Text { text: "The “Walk steps” rule is ticked automatically when you reach your goal."; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
-                    Btn { text: "Save"; clicked => { AppState.act("goal-save", 0); } }
+                    HoldBtn { text: "Hold to save goal"; done => { AppState.act("goal-save", 0); } }
                 }
     
                 if root.shown == "accent": VerticalLayout {
-                    spacing: 16px;
+                    spacing: 12px;
                     SheetTitle { text: "Accent colour"; close => { AppState.act("close-sheet", 0); } }
                     HorizontalLayout {
-                        spacing: 8px;
+                        alignment: space-between;
                         for sw[i] in AppState.swatches : VerticalLayout {
-                            horizontal-stretch: 1;
                             spacing: 6px;
                             Rectangle {
-                                height: 44px;
-                                Rectangle {
-                                    width: 44px;
-                                    height: 44px;
-                                    border-radius: 22px;
-                                    background: sw.color;
-                                    border-width: sw.on ? 3px : 0px;
-                                    border-color: Theme.text;
-                                    drop-shadow-blur: sw.on ? 14px : 0px;
-                                    drop-shadow-color: sw.color.with-alpha(0.55);
-                                }
+                                width: 64px; height: 64px; border-radius: 32px;
+                                border-width: sw.on ? 3px : 0px;
+                                border-color: Theme.text;
+                                Rectangle { width: 52px; height: 52px; border-radius: 26px; background: sw.color; }
                                 TouchArea { clicked => { AppState.act("accent-pick", i); } }
                             }
-                            Text { text: sw.name; font-size: 12px; color: sw.on ? Theme.text : Theme.muted; horizontal-alignment: center; }
+                            Text { text: sw.name; font-size: 12.5px; color: Theme.muted; horizontal-alignment: center; }
                         }
                     }
                 }
-    
+
                 if root.shown == "length": VerticalLayout {
                     spacing: 12px;
                     SheetTitle { text: "Challenge length"; close => { AppState.act("close-sheet", 0); } }
-                    Text { text: "Default length for new challenges."; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
-                    HorizontalLayout {
-                        spacing: 8px;
-                        for d in [14, 30, 60] : Chip { on: AppState.cl-days == d; text: d + " days"; clicked => { AppState.act("cl", d); } }
-                        Rectangle { horizontal-stretch: 1; }
-                    }
+                    Text { text: "Default length for new challenges."; font-size: 12.5px; color: Theme.muted; wrap: word-wrap; }
+                    Seg { items: ["14d", "30d", "60d", "75d", "90d"]; index: AppState.cl-days == 14 ? 0 : AppState.cl-days == 60 ? 2 : AppState.cl-days == 75 ? 3 : AppState.cl-days == 90 ? 4 : 1; picked(i) => { AppState.act("cl", i == 0 ? 14 : i == 1 ? 30 : i == 2 ? 60 : i == 3 ? 75 : 90); } }
                     Btn { text: "Save"; clicked => { AppState.act("length-save", 0); } }
                 }
-    
+
                 if root.shown == "reset": VerticalLayout {
                     spacing: 12px;
                     SheetTitle { text: "Reset challenge?"; close => { AppState.act("close-sheet", 0); } }
@@ -232,55 +211,47 @@ export component SheetHost inherits Rectangle {
                 }
     
                 if root.shown == "challenge": VerticalLayout {
-                    spacing: 16px;
+                    spacing: 12px;
                     SheetTitle { text: "New challenge"; close => { AppState.act("close-sheet", 0); } }
-                    Fieldset { title: "NAME"; Field { placeholder: "Challenge name"; text <=> AppState.f-challenge; accepted => { AppState.act("challenge-save", 0); } } }
-                    Fieldset {
-                        title: "LENGTH";
+                    Field { placeholder: "Challenge name"; text <=> AppState.f-challenge; accepted => { AppState.act("challenge-save", 0); } }
+                    Seg { items: ["14d", "30d", "60d", "75d", "90d"]; index: AppState.cl-days == 14 ? 0 : AppState.cl-days == 60 ? 2 : AppState.cl-days == 75 ? 3 : AppState.cl-days == 90 ? 4 : 1; picked(i) => { AppState.act("cl", i == 0 ? 14 : i == 1 ? 30 : i == 2 ? 60 : i == 3 ? 75 : 90); } }
+                    Btn { text: "Create challenge"; clicked => { AppState.act("challenge-save", 0); } }
+                    H3 { text: "Or join a popular one"; }
+                    for name[i] in AppState.join-names : Tile {
                         HorizontalLayout {
-                            spacing: 8px;
-                            for d in [14, 30, 60] : Chip { on: AppState.cl-days == d; text: d + " days"; clicked => { AppState.act("cl", d); } }
-                            Rectangle { horizontal-stretch: 1; }
+                            padding: 12px; padding-left: 14px; spacing: 10px;
+                            VerticalLayout {
+                                horizontal-stretch: 1; alignment: center;
+                                Text { text: name; font-size: 15px; font-weight: 800; color: Theme.text; overflow: elide; }
+                                Text { text: AppState.join-desc[i]; font-size: 12.5px; color: Theme.muted; wrap: word-wrap; }
+                            }
+                            VerticalLayout { alignment: center; Chip { on: !AppState.explore-joined[i]; text: AppState.explore-joined[i] ? "✓ Joined" : "Join"; clicked => { AppState.act("explore-join", i); } } }
                         }
                     }
-                    Btn { text: "Create challenge"; clicked => { AppState.act("challenge-save", 0); } }
                 }
-    
+
                 if root.shown == "target": VerticalLayout {
                     spacing: 16px;
                     SheetTitle { text: "New target"; close => { AppState.act("close-sheet", 0); } }
-                    Fieldset { title: "NAME"; Field { placeholder: "Target name"; text <=> AppState.f-target; } }
-                    Fieldset {
-                        title: "CATEGORY";
-                        HorizontalLayout {
-                            spacing: 8px;
-                            for c[i] in AppState.categories : Chip { on: c.on; text: c.label; clicked => { AppState.act("cat", i); } }
-                            Rectangle { horizontal-stretch: 1; }
-                        }
-                    }
-                    Fieldset { title: "TIME"; TimeRow { label: "Starts at"; } }
+                    Field { placeholder: "Target name"; text <=> AppState.f-target; }
+                    Seg { items: [AppState.categories[0].label, AppState.categories[1].label, AppState.categories[2].label, AppState.categories[3].label]; index: AppState.categories[1].on ? 1 : AppState.categories[2].on ? 2 : AppState.categories[3].on ? 3 : 0; picked(i) => { AppState.act("cat", i); } }
+                    TimeRow { label: "Starts at"; }
                     Btn { text: "Save target"; clicked => { AppState.act("target-save", 0); } }
                 }
     
                 if root.shown == "reminder": VerticalLayout {
                     spacing: 16px;
                     SheetTitle { text: "Add reminder"; close => { AppState.act("close-sheet", 0); } }
-                    Fieldset { title: "MESSAGE"; Field { placeholder: "What should we remind you?"; text <=> AppState.f-reminder; } }
-                    Fieldset { title: "TIME"; TimeRow { label: "Remind at"; } }
+                    Field { placeholder: "What should we remind you?"; text <=> AppState.f-reminder; }
+                    TimeRow { label: "Remind at"; }
                     Btn { text: "Save reminder"; clicked => { AppState.act("reminder-save", 0); } }
                 }
     
                 if root.shown == "journal": VerticalLayout {
                     spacing: 16px;
                     SheetTitle { text: AppState.sheet-title; close => { AppState.act("close-sheet", 0); } }
-                    Fieldset {
-                        title: "MOOD";
-                        HorizontalLayout {
-                            spacing: 8px;
-                            for m[i] in AppState.moods : Chip { horizontal-stretch: 1; on: m.on; text: m.label; clicked => { AppState.act("mood", i); } }
-                        }
-                    }
-                    Fieldset { title: "NOTES"; Area { placeholder: "How did today go?"; text <=> AppState.f-journal; } }
+                    Seg { items: [AppState.moods[0].label, AppState.moods[1].label, AppState.moods[2].label, AppState.moods[3].label]; index: AppState.moods[1].on ? 1 : AppState.moods[2].on ? 2 : AppState.moods[3].on ? 3 : 0; picked(i) => { AppState.act("mood", i); } }
+                    Area { placeholder: "How did today go?"; text <=> AppState.f-journal; }
                     Btn { text: "Save entry"; clicked => { AppState.act("journal-save", 0); } }
                 }
     
@@ -294,65 +265,46 @@ export component SheetHost inherits Rectangle {
                 if root.shown == "abandon": VerticalLayout {
                     spacing: 12px;
                     SheetTitle { text: "Abandon challenge?"; close => { AppState.act("close-sheet", 0); } }
-                    Rectangle {
-                        height: 74px;
-                        border-radius: 14px;
-                        background: Theme.danger.with-alpha(0.08);
-                        border-width: 1px;
-                        border-color: Theme.danger.with-alpha(0.3);
+                    Tile {
                         HorizontalLayout {
-                            padding: 14px;
-                            spacing: 12px;
-                            VerticalLayout { alignment: center;
-                                Rectangle {
-                                    width: 42px;
-                                    height: 42px;
-                                    border-radius: 21px;
-                                    background: Theme.danger.with-alpha(0.1);
-                                    border-width: 1px;
-                                    border-color: Theme.danger.with-alpha(0.3);
-                                    Icon { size: 20px; d: Icons.fire; color: Theme.danger; }
-                                }
-                            }
+                            padding: 12px; padding-left: 14px; spacing: 12px;
+                            VerticalLayout { alignment: center; Icon { size: 22px; d: Icons.fire; color: Theme.danger; } }
                             VerticalLayout {
-                                alignment: center;
-                                spacing: 2px;
-                                Text { text: AppState.abandon-warn; font-size: 14px; font-weight: 800; color: Theme.text; }
-                                Text { text: "Your history stays, but progress restarts."; font-size: 12px; color: Theme.muted; wrap: word-wrap; }
+                                horizontal-stretch: 1;
+                                Text { text: AppState.abandon-warn; font-size: 14px; font-weight: 800; color: Theme.text; wrap: word-wrap; }
+                                Text { text: "Your history stays, but progress restarts."; font-size: 12.5px; color: Theme.muted; wrap: word-wrap; }
                             }
                         }
                     }
-                    Text { text: AppState.abandon-text; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
+                    Text { text: AppState.abandon-text; font-size: 12.5px; color: Theme.muted; wrap: word-wrap; }
                     Btn { text: "Yes, abandon"; variant: "danger"; clicked => { AppState.act("abandon-yes", 0); } }
                     Btn { text: "Keep going"; variant: "outline"; clicked => { AppState.act("close-sheet", 0); } }
                 }
-    
+
                 if root.shown == "share": VerticalLayout {
                     spacing: 12px;
                     SheetTitle { text: "Share progress"; close => { AppState.act("close-sheet", 0); } }
                     Rectangle {
-                        height: 160px;
-                        border-radius: 18px;
-                        background: @radial-gradient(circle, Theme.accent.with-alpha(0.30) 0%, Theme.s2 85%);
+                        border-radius: 24px;
+                        background: #18181a;
                         border-width: 1px;
-                        border-color: Theme.accent.with-alpha(0.35);
+                        border-color: #ede7df1f;
                         VerticalLayout {
-                            alignment: center;
-                            spacing: 4px;
-                            Text { text: "LAZBORING"; font-size: 11px; font-weight: 700; color: Theme.accent-light; letter-spacing: 2.6px; horizontal-alignment: center; }
-                            Big { text: AppState.share-day; font-size: 64px; color: Theme.text; horizontal-alignment: center; }
-                            Text { text: AppState.share-sub; font-size: 14px; color: Theme.muted; horizontal-alignment: center; }
+                            padding: 18px;
+                            Text { text: "LAZBORING"; font-size: 11px; font-weight: 800; color: #aca7a1; letter-spacing: 1.4px; horizontal-alignment: center; }
+                            Big { text: AppState.share-day; font-size: 76px; color: #f4f0ea; horizontal-alignment: center; }
+                            Text { text: AppState.share-sub; font-size: 14px; color: #f4f0ea; horizontal-alignment: center; wrap: word-wrap; }
                         }
                     }
                     Btn { text: "Share or copy"; icon: Icons.sh; clicked => { AppState.act("share-go", 0); } }
                 }
-    
+
                 if root.shown == "routine": VerticalLayout {
                     spacing: 14px;
                     SheetTitle { text: AppState.re-title; close => { AppState.act("close-sheet", 0); } }
-                    Fieldset { title: "NAME"; Field { placeholder: "Routine name"; text <=> AppState.f-routine; } }
+                    Field { placeholder: "Routine name"; text <=> AppState.f-routine; }
                     Fieldset {
-                        title: "EXERCISES";
+                        title: "Exercises";
                         Flickable {
                             height: Math.min(list.preferred-height, 230px);
                             content-height: list.preferred-height;
@@ -379,7 +331,7 @@ export component SheetHost inherits Rectangle {
                         Btn { text: "Add exercise"; variant: "outline"; icon: Icons.plus; clicked => { AppState.act("re-add", 0); } }
                     }
                     Fieldset {
-                        title: "TRAIN ON";
+                        title: "Train on";
                         HorizontalLayout {
                             spacing: 5px;
                             for d[i] in AppState.re-days : Chip { horizontal-stretch: 1; pad: 0px; on: d.on; text: d.label; clicked => { AppState.act("re-day", i); } }
@@ -485,8 +437,8 @@ export component SheetHost inherits Rectangle {
                         Chip { text: "+1"; horizontal-stretch: 1; clicked => { AppState.act("body-goal-adj", 10); } }
                         Chip { text: "+5"; horizontal-stretch: 1; clicked => { AppState.act("body-goal-adj", 50); } }
                     }
-                    Btn { text: "Save goal"; clicked => { AppState.act("body-goal-save", 0); } }
-                    if AppState.body-goal-set: Btn { text: "Remove goal"; variant: "outline"; clicked => { AppState.act("body-goal-clear", 0); } }
+                    HoldBtn { text: "Hold to save goal"; done => { AppState.act("body-goal-save", 0); } }
+                    if AppState.body-goal-set: HoldBtn { text: "Hold to remove goal"; plain: true; done => { AppState.act("body-goal-clear", 0); } }
                 }
     
                 if root.shown == "measure": VerticalLayout {

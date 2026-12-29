@@ -1,14 +1,14 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { AppState } from "../state.slint";
-import { Card, Btn, RoundBtn, TopBar, Tile, Icon, Big, H3, Mu } from "../components.slint";
+import { Card, NumPill, Btn, RoundBtn, TopBar, Tile, Icon, Big, H3, Mu, Rise } from "../components.slint";
 
 component Nudge inherits Rectangle {
     in property <string> glyph;
     callback clicked();
     width: 30px;
     height: 30px;
-    border-radius: 11px;
+    border-radius: 15px;
     background: ta.pressed ? Theme.s3 : Theme.s2;
     transform-scale: ta.pressed ? 0.9 : 1.0;
     animate transform-scale { duration: 160ms; }
@@ -29,7 +29,7 @@ export component SessionScreen inherits Rectangle {
                 spacing: 12px;
                 alignment: start;
 
-                Tile {
+                Rise { n: 1; Tile {
                     height: 56px;
                     HorizontalLayout {
                         padding: 10px;
@@ -42,12 +42,13 @@ export component SessionScreen inherits Rectangle {
                         }
                         VerticalLayout { alignment: center; Nudge { glyph: "+"; clicked => { AppState.act("sess-date", 1); } } }
                     }
-                }
+                } }
                 Text { text: AppState.sess-meta; font-size: 13px; color: Theme.muted; horizontal-alignment: center; }
 
                 for e[ei] in AppState.sess-exercises : Card {
                     pad: 14px;
                     gap: 8px;
+                    lined: true;
                     H3 { text: e.name; wrap: word-wrap; }
                     HorizontalLayout {
                         Text { text: "SET"; font-size: 10px; font-weight: 600; letter-spacing: 1px; color: Theme.muted; min-width: 26px; }
@@ -59,12 +60,8 @@ export component SessionScreen inherits Rectangle {
                         spacing: 6px;
                         height: 34px;
                         Text { text: s.label; font-size: 14px; font-weight: 600; color: Theme.muted; vertical-alignment: center; min-width: 26px; }
-                        Nudge { glyph: "−"; clicked => { AppState.act("sess-set", ei * 10000 + si * 100 + 0); } }
-                        Big { text: s.weight; font-size: 20px; color: Theme.text; vertical-alignment: center; horizontal-alignment: center; horizontal-stretch: 1; }
-                        Nudge { glyph: "+"; clicked => { AppState.act("sess-set", ei * 10000 + si * 100 + 1); } }
-                        Nudge { glyph: "−"; clicked => { AppState.act("sess-set", ei * 10000 + si * 100 + 2); } }
-                        Big { text: s.reps; font-size: 20px; color: Theme.text; vertical-alignment: center; horizontal-alignment: center; horizontal-stretch: 1; }
-                        Nudge { glyph: "+"; clicked => { AppState.act("sess-set", ei * 10000 + si * 100 + 3); } }
+                        NumPill { value: s.weight; minus => { AppState.act("sess-set", ei * 10000 + si * 100 + 0); } plus => { AppState.act("sess-set", ei * 10000 + si * 100 + 1); } }
+                        NumPill { value: s.reps; minus => { AppState.act("sess-set", ei * 10000 + si * 100 + 2); } plus => { AppState.act("sess-set", ei * 10000 + si * 100 + 3); } }
                         Rectangle {
                             width: 30px;
                             height: 30px;

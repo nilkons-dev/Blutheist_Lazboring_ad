@@ -1,3 +1,73 @@
+# UI v3 port (started 2026-12-29) — read this first
+
+Visual spec: `docs/ui-v3/preview.html` (replaces ui-v2). Brand rule unchanged: logo, splash and wordmark stay.
+
+Phase 1 DONE: colours, Roboto + Lora fonts, neutral glow, dock colours, Home header, step dial (wave fill),
+press-and-hold start/pause button, Route/Training/Journal shortcuts (`ui/screens/home_top.slint`).
+The older Home cards stay below until their new places are built.
+
+Phase 2 DONE: Home day card, Today's tasks, Water shortcut and Water card on Stats (state.water / water_on). Core, freeze and 10/10 gesture checks pass; not tried on a phone. Known: older Home cards (countdown, step details, route, milestones, tiles, trend, training, journal) still sit under the tasks until their new places are built.
+
+Phase 3 DONE: 5-tab dock (Targets is the To-do half of Goals; screen index 3 kept), Goals and Train screens restyled, Quick start on Train, white-thumb segmented control, Roboto page titles. Core, freeze and 10/10 gesture checks pass; not tried on a phone. Next: (4) Stats, Profile, Settings; (5) setup, login; (6) sheets, sub-pages; (7) animations, move the old Home cards.
+
+Phase 4a DONE (Stats): Activity / Discipline / Records tabs as in the preview. Home trend, milestones and journal are
+also shown there (`screens/trend.slint` is shared). Core change (history only, no counting change): `State.step_days`
+(last 30 days) and `total_steps` are saved when the date rolls over, for "Steps this week" and all-time steps; days
+before this version are not known. Preview items with no data behind them: Insights "Best day" and "Hardest rule"
+(rule history is not stored), replaced by Completion, Days to go, 7-day average and Best score. 144 core tests,
+4 walker, freeze and 10/10 gestures pass; headless screenshots checked; not tried on a phone.
+Also changed for all screens: numbers use Roboto 400 (preview --num), card radius 24, solid progress bars.
+
+Phase 4b DONE (Profile): back button, scalloped hero, Weight/Height/BMI/Daily goal tiles, 5 badges (7/30/90/180/365,
+now matching the badge tap), All time = steps, distance, rules done, journal. "Days done" and "challenges won" moved to
+the Achievements header. All-time steps count only from this version on.
+
+Phase 4c DONE (Settings): Head with back button, scalloped "How your days work" hero, grouped rows, teal toggles
+(all toggles). All old rows kept. The preview's "My plan" group (Goal, Challenge length, Target increase) opens the
+setup flow, which does not exist yet: add it in Phase 5 with setup.
+**Next: Phase 5 (setup, login).** 144 core + 4 walker tests, freeze and 10/10 gestures pass. Not tried on a phone.
+Test command needs RUSTDOC=rustdoc-1.97 as well as RUSTC=rustc-1.97.
+
+Phase 5a DONE (login): preview layout (plain fields, chips in every mode, grey glow, light Guest button); wordmark,
+tagline and splash unchanged. Next: 5b setup flow + Settings "My plan".
+
+Phase 5b DONE (setup): 3 steps after Guest (`controller/setup.rs`, `screens/setup.slint`), again from Settings → My
+plan (keeps progress; "Hold to save plan"). Step 2 also offers Lifetime (∞), which the preview lacks. NEW behaviour from
+the preview, in core: "Raise my target" (0/1/2%) raises the step goal when the date changes after a reached day, up to
+twice the chosen goal (max 15,000; 9,000 from age 60). New saved fields: age, goal_type, goal_inc, goal_base. Phones
+already onboarded do not see setup unless opened from Settings. 145 core + 4 walker, freeze, 10/10 gestures pass; not
+tried on a phone (number keyboards in setup are untested).
+**Next: Phase 6 (bottom sheets, sub-pages), then 7 (animations, move old Home cards).**
+
+Phase 6a DONE (bottom sheets, `ui/sheets.slint`): v3 grab handle and veil; press-and-hold saves (height, step goal, weight
+goal, remove goal); field captions removed; segmented controls for length (14/30/60/75/90), target category and mood;
+New challenge also lists the popular ones with Join; new accent, abandon, share, streak-reset and day-complete looks.
+145 core + 4 walker, freeze and 10/10 gestures pass; 8 sheets checked in headless screenshots, the others were not
+looked at. Not tried on a phone. Not ported: the preview's "Add a task" sheet (the app has no per-challenge task list).
+Phase 6b DONE (sub-pages): reminders, challenge detail (scalloped hero, hold to complete day), library, exercise,
+history, saved workout and live workout (− value + pills, orange rest bar), body, training stats. 145 core + 4 walker,
+freeze and 10/10 gestures pass; headless screenshots checked. Not tried on a phone. Small differences left: History
+shows "This month" where the preview shows "Sets"; detail milestones and exercise numbers keep the app's own labels.
+**Phase 6 is finished.**
+
+Phase 7a DONE (old Home cards): Home is now header, step dial, shortcuts, day card, midnight warning (kept, not in the
+preview) and today's tasks. New "Route & analysis" page (`screens/route.slint`, `refresh_analysis` in
+`controller/stats.rs`) from the Route shortcut, holding the period totals plus the route map and the step counter card
+(vehicle ride, floors, height). Milestones, tiles, trend, training and journal were already on Stats. Periods only go
+back over the saved days (max 30). Not ported: the preview's route share card and Start/Finish map art.
+Phase 7b DONE (animations): check marks pop, weekly step bars and route bars grow in, History / Body / saved workout
+rise in card by card. Already there from earlier phases: page entrance, ring draw, dial wave, sheets, toast, confetti,
+progress bars. 145 core + 4 walker, freeze and 10/10 gestures pass (graph scrub checks now run on Stats). The new motion
+has not been watched on a real screen (stills only). Also fixed: the no-swipe band now applies on Stats only.
+**All 7 phases are done. Next: build the APK, try it on a phone, fix what the user reports.** Still unverified: APK
+build, aarch64 check, anything on a phone.
+
+Verified: 143 core + 4 walker tests, freeze test, 10/10 gesture checks, headless screenshots of Home.
+Not verified: APK build, aarch64 check, anything on a phone (wave frame rate and battery, hold feel).
+Fonts from @fontsource (Roboto, Lora); add their licence files before release.
+
+---
+
 # UI v2 port (started 2026-12-27) — read this first
 
 Goal and rules: `masterprompt.md`. Visual spec: `docs/ui-v2/preview.html`.

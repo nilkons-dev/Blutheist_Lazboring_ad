@@ -1,7 +1,7 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { AppState } from "../state.slint";
-import { Body, Ring, Card, Btn, Check, Head, Seg, RoundBtn, Rise, Big, H3, Mu } from "../components.slint";
+import { Body, Card, Btn, Check, Head, Seg, RoundBtn, Rise, H3, Mu } from "../components.slint";
 
 export component TargetsScreen inherits Rectangle {
     Flickable {
@@ -9,15 +9,16 @@ export component TargetsScreen inherits Rectangle {
             width: parent.width;
             alignment: start;
             Head {
-                eyebrow: AppState.targets-date;
-                title: "Targets";
-                Rectangle {
-                    width: 60px; height: 60px;
-                    Ring { width: 60px; height: 60px; value: AppState.targets-progress; thickness: 7px; }
-                    Big { text: AppState.targets-pct; font-size: 18px; horizontal-alignment: center; vertical-alignment: center; }
-                }
+                eyebrow: "YOUR CHALLENGES";
+                title: "Goals";
+                RoundBtn { accent: true; icon: Icons.plus; clicked => { AppState.act("sheet-target", 0); } }
             }
             Body {
+                Seg {
+                    items: ["Challenge", "To-do"];
+                    index: 1;
+                    picked(i) => { if (i == 0) { AppState.tab(1); } }
+                }
                 Seg {
                     items: ["Today", "Upcoming", "Done"];
                     index: AppState.targets-filter;
@@ -25,6 +26,10 @@ export component TargetsScreen inherits Rectangle {
                 }
                 Rise { n: 1; VerticalLayout {
                     spacing: 12px;
+                    HorizontalLayout {
+                        Text { text: "Today"; font-size: 15px; font-weight: 700; color: Theme.text; horizontal-stretch: 1; }
+                        Text { text: AppState.targets-pct + " of today done"; font-size: 12.5px; color: Theme.muted; }
+                    }
                     for t[i] in AppState.targets : Card {
                         pad: 14px;
                         HorizontalLayout {
@@ -55,7 +60,7 @@ export component TargetsScreen inherits Rectangle {
                             horizontal-alignment: center;
                         }
                     }
-                    Btn { text: "Add target"; icon: Icons.plus; clicked => { AppState.act("sheet-target", 0); } }
+                    Btn { text: "Add to-do"; icon: Icons.plus; clicked => { AppState.act("sheet-target", 0); } }
                 } }
             }
         }

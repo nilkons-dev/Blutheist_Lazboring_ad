@@ -18,7 +18,7 @@ export struct ChoiceItem { label: string, on: bool }
 export struct SwatchItem { name: string, color: color, on: bool }
 
 export struct WeekCell { label: string, planned: string, today: bool, trained: bool }
-export struct RoutineItem { name: string, sub: string, today: bool }
+export struct RoutineItem { name: string, sub: string, today: bool, id: int, count: string }
 export struct ExItem { name: string, meta: string, fav: bool }
 export struct EditEx { name: string, detail: string }
 
@@ -30,7 +30,15 @@ export struct SessSet { label: string, weight: string, reps: string }
 export struct SessEx { name: string, sets: [SessSet] }
 export struct PlateDraw { label: string, h: float }
 
+export struct DayDot { letter: string, num: string, ok: bool, today: bool }
+
 export global AppState {
+    in property <[DayDot]> week-days;
+    in property <float> today-progress;
+    in property <int> water;
+    in property <string> tasks-count;
+    in property <string> best-head;
+    in property <string> best-sub;
     // ---- navigation / chrome ----
     in-out property <string> screen: "login";
     in property <int> tab-index: 0;
@@ -85,6 +93,16 @@ export global AppState {
 
     // ---- home ----
     in property <string> greeting;
+    in property <string> date-line;
+    in property <bool> rem-dot;
+    in property <string> corner-pct;
+    in property <string> corner-togo;
+    in property <string> corner-togo-label;
+    in property <string> corner-kcal;
+    in property <string> corner-min;
+    in property <string> corner-min-label;
+    in property <string> walk-time;
+    pure callback dial-fill(float, float, int) -> string;
     in property <string> weekday-line;
     in property <string> avatar-initial;
     in property <string> hero-day;
@@ -155,6 +173,8 @@ export global AppState {
     in property <[string]> explore;
     in property <[string]> explore-desc;
     in property <[bool]> explore-joined;
+    in-out property <[string]> join-names;
+    in-out property <[string]> join-desc;
     in property <int> cl-days: 30;
 
     // ---- challenge detail ----
@@ -178,7 +198,41 @@ export global AppState {
     in property <string> time-text;
 
     // ---- progress ----
+    in property <[Pair]> profile-tiles;
+    in property <string> achievements-note;
+    // setup flow
+    in property <int> u-step;
+    in-out property <string> u-name;
+    in-out property <string> u-age;
+    in-out property <string> u-ht;
+    in-out property <string> u-wt;
+    in property <int> u-type;
+    in property <int> u-len: 1;
+    in property <int> u-inc;
+    in property <bool> u-editing;
+    in property <string> u-base;
+    in property <[float]> u-bars;
+    in property <string> u-day1;
+    in property <string> u-dayn;
+    in property <string> u-cap;
     in property <string> progress-month;
+    in property <int> stats-tab;
+    in property <int> route-period;
+    in property <string> route-sub;
+    in property <string> route-total;
+    in property <string> route-line;
+    in property <string> route-goal-note;
+    in property <float> route-frac;
+    in property <string> route-from;
+    in property <string> route-best;
+    in property <[Pair]> route-tiles;
+    in property <[Pair]> route-days;
+    in property <[BarItem]> route-bars;
+    in property <[BarItem]> step-bars;
+    in property <[string]> step-labels;
+    in property <string> step-week-total;
+    in property <string> trend-note;
+    in property <[Pair]> record-tiles;
     in property <[Pair]> progress-stats;
     in property <int> period-index: 0;
     in property <string> chart-avg;

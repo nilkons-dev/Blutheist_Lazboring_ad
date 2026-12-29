@@ -46,6 +46,7 @@ export component LibraryScreen inherits Rectangle {
                     Rectangle { height: 0px; }
                     for e[i] in AppState.lib-results : Card {
                         pad: 12px;
+                        lined: true;
                         Rectangle {
                             height: 46px;
                             HorizontalLayout {
@@ -71,6 +72,7 @@ export component LibraryScreen inherits Rectangle {
                     }
                     if AppState.lib-results.length == 0: Card {
                         pad: 22px;
+                        lined: true;
                         Mu { text: "No exercises match. Try fewer words or clear a filter."; horizontal-alignment: center; }
                     }
                     Rectangle { height: 30px + AppState.inset-bottom; }

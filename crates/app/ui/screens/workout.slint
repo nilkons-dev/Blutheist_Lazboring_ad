@@ -1,34 +1,7 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { AppState, WSet } from "../state.slint";
-import { Icon, Card, Btn, RoundBtn, Chip, Big, Eyebrow, H3, Mu } from "../components.slint";
-
-component Mini inherits Rectangle {
-    in property <string> text;
-    callback clicked();
-    width: 28px;
-    height: 34px;
-    border-radius: 11px;
-    background: ta.pressed ? Theme.s3 : Theme.s2;
-    transform-scale: ta.pressed ? 0.9 : 1.0;
-    animate transform-scale { duration: 160ms; }
-    Text { text: root.text; font-size: 17px; font-weight: 700; color: Theme.text; horizontal-alignment: center; vertical-alignment: center; }
-    ta := TouchArea { clicked => { root.clicked(); } }
-}
-
-component Num inherits HorizontalLayout {
-    in property <string> value;
-    in property <bool> dim;
-    callback minus();
-    callback plus();
-    spacing: 2px;
-    min-width: 80px;
-    preferred-width: 0px;
-    horizontal-stretch: 1;
-    VerticalLayout { alignment: center; Mini { text: "−"; clicked => { root.minus(); } } }
-    Big { text: root.value; min-width: 24px; horizontal-stretch: 1; font-size: 20px; color: root.dim ? Theme.muted : Theme.text; horizontal-alignment: center; vertical-alignment: center; }
-    VerticalLayout { alignment: center; Mini { text: "+"; clicked => { root.plus(); } } }
-}
+import { Icon, Card, NumPill, Btn, RoundBtn, Chip, Big, H3, Mu } from "../components.slint";
 
 component SetLine inherits Rectangle {
     in property <WSet> s;
@@ -37,17 +10,17 @@ component SetLine inherits Rectangle {
     height: 44px;
     border-radius: 14px;
     animate background { duration: 250ms; }
-    background: root.s.done ? Theme.accent.with-alpha(0.10) : transparent;
+    background: root.s.done ? Theme.accent.with-alpha(0.15) : transparent;
     HorizontalLayout {
         padding-left: 4px;
         padding-right: 4px;
-        spacing: 6px;
+        spacing: 5px;
         Text { width: 26px; text: root.s.label; font-size: 13px; font-weight: 700; color: root.s.warm ? Theme.accent-light : Theme.muted; horizontal-alignment: center; vertical-alignment: center; }
-        Num { value: root.s.weight; dim: root.s.done; minus => { AppState.act("wk-set", root.ex * 10000 + root.n * 100 + 0); } plus => { AppState.act("wk-set", root.ex * 10000 + root.n * 100 + 1); } }
-        Num { value: root.s.reps; dim: root.s.done; minus => { AppState.act("wk-set", root.ex * 10000 + root.n * 100 + 2); } plus => { AppState.act("wk-set", root.ex * 10000 + root.n * 100 + 3); } }
+        NumPill { value: root.s.weight; dim: root.s.done; minus => { AppState.act("wk-set", root.ex * 10000 + root.n * 100 + 0); } plus => { AppState.act("wk-set", root.ex * 10000 + root.n * 100 + 1); } }
+        NumPill { value: root.s.reps; dim: root.s.done; minus => { AppState.act("wk-set", root.ex * 10000 + root.n * 100 + 2); } plus => { AppState.act("wk-set", root.ex * 10000 + root.n * 100 + 3); } }
         if AppState.mod-effort: Rectangle {
             width: 34px;
-            Text { text: root.s.rir; font-size: 12px; font-weight: 600; color: root.s.rir == "–" ? #6a6a70 : Theme.accent-light; horizontal-alignment: center; vertical-alignment: center; }
+            Text { text: root.s.rir; font-size: 18px; font-weight: 600; color: root.s.rir == "–" ? #6a6a70 : Theme.accent-light; horizontal-alignment: center; vertical-alignment: center; }
             TouchArea { clicked => { AppState.act("wk-set", root.ex * 10000 + root.n * 100 + 5); } }
         }
         Rectangle {
@@ -70,7 +43,14 @@ component RestKey inherits VerticalLayout {
     in property <bool> on;
     callback clicked();
     alignment: center;
-    Chip { min-width: 54px; on: root.on; text: root.text; clicked => { root.clicked(); } }
+    Rectangle {
+        width: 54px; height: 36px; border-radius: 18px;
+        background: root.on ? #18181a : #d9560c;
+        Text { text: root.text; font-size: 13px; font-weight: 700; color: root.on ? #f26b1d : #18181a; horizontal-alignment: center; vertical-alignment: center; }
+        accessible-role: button;
+        accessible-label: root.text;
+        TouchArea { clicked => { root.clicked(); } }
+    }
 }
 
 // Rest timer; springs up from the bottom when it appears.
@@ -83,7 +63,7 @@ component RestBar inherits Rectangle {
     animate y { duration: 450ms; easing: cubic-bezier(0.32, 1.2, 0.45, 1); }
     Timer { interval: 1ms; running: !root.shown; triggered => { root.shown = true; } }
     border-radius: 26px;
-    background: Theme.s3;
+    background: #f26b1d;
     drop-shadow-blur: 30px;
     drop-shadow-offset-y: 10px;
     drop-shadow-color: #000000a0;
@@ -95,8 +75,8 @@ component RestBar inherits Rectangle {
         VerticalLayout {
             alignment: center;
             horizontal-stretch: 1;
-            Eyebrow { text: "REST"; }
-            Big { text: AppState.wk-rest; font-size: 34px; color: Theme.accent-light; }
+            Text { text: "REST"; font-size: 11px; font-weight: 800; letter-spacing: 1.4px; color: #57514b; }
+            Big { text: AppState.wk-rest; font-size: 34px; color: #18181a; }
         }
         RestKey { text: "−15"; clicked => { AppState.act("rest-add", -15); } }
         RestKey { text: "+15"; clicked => { AppState.act("rest-add", 15); } }
@@ -133,6 +113,7 @@ export component WorkoutScreen inherits Rectangle {
                 for e[ei] in AppState.wk-exercises : Card {
                     pad: 12px;
                     gap: 4px;
+                    lined: true;
                     H3 { text: e.name; font-size: 16px; overflow: elide; }
                     Mu { text: e.note; }
                     HorizontalLayout {

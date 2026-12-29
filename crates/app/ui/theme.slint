@@ -1,8 +1,8 @@
 // UI v2 design tokens (docs/ui-v2/preview.html). Accent colours switch at runtime.
 export global Theme {
     in-out property <color> accent: #f26b1d;
-    in-out property <color> accent-deep: #d9560c;
-    in-out property <color> accent-light: #ffa066;
+    in-out property <color> accent-deep: #d4560f;
+    in-out property <color> accent-light: #f4a672;
     out property <color> accent-soft: accent.with-alpha(0.14);
     out property <color> accent-line: accent.with-alpha(0.5);
 
@@ -11,13 +11,13 @@ export global Theme {
     out property <color> s2: #2b2b2f;
     out property <color> s3: #3a3a40;
     out property <color> card: s1;
-    out property <color> card-line: #00000000;
+    out property <color> card-line: #ede7df00;
     out property <color> tile: s2;
     out property <color> text: #f4f0ea;
     out property <color> muted: #aca7a1;
     out property <color> label: #ede7df;
     out property <color> ink: #18181a;          // text on white pills
-    out property <color> link: accent-light;
+    out property <color> link: accent;
     out property <color> danger: #ffb9ab;
     out property <color> on-accent: #18181a;
     out property <color> sheet-bg: s1;
@@ -28,9 +28,9 @@ export global Theme {
     out property <color> ok: #8dd3c7;
     out property <color> orange: accent-light;
     out property <color> gold: #f5c542;
-    out property <color> sky: #bfe3ec;
+    out property <color> sky: #7cc4ff;
 
-    // Barlow Condensed for numbers and titles, Manrope for everything else.
+    // numbers and titles (preview --num)
     out property <string> num: "Roboto";
     out property <duration> fast: 200ms;
 }

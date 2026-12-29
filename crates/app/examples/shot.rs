@@ -46,11 +46,37 @@ fn main() {
     shot("signup");
     st.invoke_act("auth-mode".into(), 0);
     st.invoke_act("guest".into(), 0);
+    if st.get_screen() == "setup" {
+        st.set_u_name("Nilkons".into());
+        st.set_u_age("25".into());
+        st.set_u_ht("172".into());
+        st.set_u_wt("70".into());
+        shot("setup-1");
+        st.invoke_act("u-next".into(), 0);
+        shot("setup-2");
+        st.invoke_act("u-next".into(), 0);
+        st.invoke_act("u-inc".into(), 1);
+        shot("setup-3");
+        st.invoke_act("u-finish".into(), 0);
+    }
     shot("home");
     for (i, n) in ["home", "goals", "train", "targets", "stats", "profile"].iter().enumerate().skip(1) {
         st.invoke_tab(i as i32);
         shot(n);
     }
+    st.invoke_tab(4);
+    st.invoke_act("stats-tab".into(), 1);
+    shot("stats-discipline");
+    st.set_shot_scroll(500.0);
+    shot("stats-discipline-2");
+    st.set_shot_scroll(0.0);
+    st.invoke_act("stats-tab".into(), 2);
+    shot("stats-records");
+    st.invoke_act("stats-tab".into(), 0);
+    st.invoke_tab(5);
+    st.set_shot_scroll(620.0);
+    shot("profile-2");
+    st.set_shot_scroll(0.0);
     st.invoke_nav("settings".into());
     shot("settings");
     st.invoke_nav("reminders".into());
@@ -59,6 +85,18 @@ fn main() {
     st.invoke_nav("detail".into());
     shot("detail");
     st.invoke_tab(0);
+    for n in ["sheet-height", "sheet-goal", "set-accent", "set-plan", "sheet-challenge", "sheet-target", "sheet-abandon", "sheet-share"] {
+        st.invoke_act(n.into(), 0);
+        shot(n);
+        st.invoke_act("close-sheet".into(), 0);
+    }
+    st.invoke_act("route-open".into(), 0);
+    shot("route");
+    st.invoke_act("route-period".into(), 1);
+    st.set_shot_scroll(560.0);
+    shot("route-2");
+    st.set_shot_scroll(0.0);
+    st.invoke_back();
     st.invoke_act("sheet-journal".into(), 0);
     shot("sheet-journal");
     st.invoke_act("close-sheet".into(), 0);

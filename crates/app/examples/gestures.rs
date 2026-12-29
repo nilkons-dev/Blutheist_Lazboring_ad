@@ -82,6 +82,15 @@ fn main() {
 
     d.run(200);
     st.invoke_act("guest".into(), 0);
+    if st.get_screen() == "setup" {
+        st.set_u_name("Nilkons".into());
+        st.set_u_age("25".into());
+        st.set_u_ht("172".into());
+        st.set_u_wt("70".into());
+        st.invoke_act("u-next".into(), 0);
+        st.invoke_act("u-next".into(), 0);
+        st.invoke_act("u-finish".into(), 0);
+    }
     d.run(900);
     d.drag((320.0, 420.0), (80.0, 425.0));
     check("swipe left goes to Goals", st.get_screen() == "challenges", st.get_screen().to_string());
@@ -98,9 +107,9 @@ fn main() {
     st.invoke_tab(3);
     st.invoke_act("sheet-target".into(), 0);
     d.run(900);
-    // top of the sheet: first run of sheet-coloured rows (#121418) near the left edge
+    // top of the sheet: first run of sheet-coloured rows (#212124) near the left edge
     let img = d.run(16);
-    let is_sheet = |y: usize| { let p = img[y * W + 8]; (p.red, p.green, p.blue) == (18, 20, 24) };
+    let is_sheet = |y: usize| { let p = img[y * W + 8]; (p.red, p.green, p.blue) == (33, 33, 36) };
     let top = (60..H - 40).find(|&y| (y..y + 30).all(is_sheet)).unwrap_or(H - 1);
     // column 8 starts inside the rounded corner, a little below the real top edge
     let handle = top as f32 - 11.0 + 11.0;
@@ -120,6 +129,11 @@ fn main() {
         let p = img[y * W + 60];
         p.red > 230 && p.green > 90 && p.green < 160 && p.blue < 80
     };
+    // scroll the orange "Start counting steps" button off screen, it is not the one under test
+    for _ in 0..2 {
+        d.drag((200.0, 600.0), (200.0, 380.0));
+        d.run(900);
+    }
     let mut found = None;
     'scroll: for _n in 0..12 {
         let img = d.run(100);
@@ -162,17 +176,15 @@ fn main() {
         }
     }
     // scrubbing the trend graph must not change the tab (quick drag, and press-and-hold then drag)
-    for _ in 0..10 {
-        d.drag((200.0, 650.0), (200.0, 150.0));
-    }
+    st.invoke_act("stats-open".into(), 1);
     let img = d.run(900);
     let line = (100..760).rev().find(|&y| { let p = img[y * W + 100]; p.red > 230 && p.green > 90 && p.green < 160 && p.blue < 80 });
     match line {
         Some(y) => {
             let y = y as f32 - 30.0;
             d.drag((300.0, y), (80.0, y));
-            check("quick graph scrub keeps the tab", st.get_screen() == "home", format!("{} y={y}", st.get_screen()));
-            st.invoke_tab(0);
+            check("quick graph scrub keeps the tab", st.get_screen() == "progress", format!("{} y={y}", st.get_screen()));
+            st.invoke_act("stats-open".into(), 1);
             d.press(80.0, y);
             d.run(300);
             for i in 1..=10 {
@@ -181,7 +193,7 @@ fn main() {
             }
             d.release(300.0, y);
             d.run(500);
-            check("slow graph scrub keeps the tab", st.get_screen() == "home", st.get_screen().to_string());
+            check("slow graph scrub keeps the tab", st.get_screen() == "progress", st.get_screen().to_string());
         }
         None => check("find the trend graph", false, "not found".into()),
     }

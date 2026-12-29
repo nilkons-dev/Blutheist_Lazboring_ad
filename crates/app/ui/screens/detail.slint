@@ -1,7 +1,7 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { AppState } from "../state.slint";
-import { Icon, Body, Ring, Card, Tile, Btn, Check, RoundBtn, TopBar, Field, Rise, Big, H3, Mu, Divider } from "../components.slint";
+import { Icon, Body, Ring, Card, Hero, HoldBtn, Tile, Btn, Check, RoundBtn, TopBar, Field, Rise, Big, H3, Mu, Divider } from "../components.slint";
 
 component DateTile inherits Tile {
     in property <string> label;
@@ -22,9 +22,8 @@ export component DetailScreen inherits Rectangle {
             TopBar { eyebrow: "CHALLENGE"; title: AppState.detail-title; }
             Body {
                 padding-bottom: 40px + AppState.inset-bottom;
-                Rise { n: 1; Card {
-                    hot: true;
-                    gap: 16px;
+                Rise { n: 1; Hero { VerticalLayout {
+                    spacing: 14px;
                     Rectangle {
                         height: 200px;
                         Ring { x: (parent.width - 200px) / 2; y: 0px; width: 200px; height: 200px; value: AppState.hero-progress; thickness: 13px; }
@@ -39,9 +38,10 @@ export component DetailScreen inherits Rectangle {
                         DateTile { width: (parent.width - 10px) / 2; label: "Started"; value: AppState.detail-started; }
                         DateTile { width: (parent.width - 10px) / 2; label: "Ends"; value: AppState.detail-ends; }
                     }
-                } }
+                } } }
                 Rise { n: 2; Card {
                     gap: 0px;
+                    lined: true;
                     H3 { text: "Milestones"; }
                     Rectangle { height: 10px; }
                     for m[i] in AppState.timeline : Rectangle {
@@ -96,7 +96,8 @@ export component DetailScreen inherits Rectangle {
                     }
                 } }
                 Rise { n: 4; spacing: 12px;
-                    Btn { text: AppState.complete-label; active: AppState.complete-enabled; clicked => { AppState.act("complete-day", 0); } }
+                    if AppState.complete-enabled: HoldBtn { text: "Hold to complete day"; icon: Icons.ok; done => { AppState.act("complete-day", 0); } }
+                    if !AppState.complete-enabled: Btn { text: AppState.complete-label; active: false; }
                     Btn { text: "Abandon challenge"; variant: "danger"; clicked => { AppState.act("sheet-abandon", 0); } }
                 }
             }

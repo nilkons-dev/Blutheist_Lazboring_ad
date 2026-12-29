@@ -1,0 +1,157 @@
+// Home, day card and today's tasks (UI16).
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { AppState } from "../state.slint";
+import { Icon, Card, Check, ProgressBar, HoldBtn, Btn, LinkBtn, Chip } from "../components.slint";
+
+component DayMark inherits Rectangle {
+    in property <bool> ok;
+    in property <bool> today;
+    in property <string> num;
+    property <float> p: Math.min(0.999, AppState.today-progress);
+    width: 30px; height: 30px; border-radius: 15px;
+    background: root.ok ? Theme.ok : root.today ? #111113 : Theme.track;
+    // today: a ring that fills with the share of tasks done
+    if root.today && !root.ok: Rectangle { border-radius: 15px; border-width: 3px; border-color: Theme.track; }
+    if root.today && !root.ok && root.p > 0: Path {
+        width: 30px; height: 30px; viewbox-width: 30; viewbox-height: 30;
+        commands: "M 15 1.5 A 13.5 13.5 0 " + (root.p > 0.5 ? "1" : "0") + " 1 " + (15 + 13.5 * Math.sin(root.p * 360deg)) + " " + (15 - 13.5 * Math.cos(root.p * 360deg));
+        stroke: Theme.accent; stroke-width: 3px; fill: transparent;
+    }
+    if root.ok: Icon { x: 7.5px; y: 7.5px; d: Icons.ok; size: 15px; weight: 3; color: #10201d; }
+    if !root.ok: Text { width: 100%; height: 100%; text: root.num; font-family: "Instrument Sans"; font-size: 12px; font-weight: 700; color: Theme.text; horizontal-alignment: center; vertical-alignment: center; }
+}
+
+// the scalloped lower edge of a black hero card
+export component Scallop inherits Rectangle {
+    height: 13px;
+    clip: true;
+        Path { x: 0; width: 360px; height: 13px; viewbox-width: 360; viewbox-height: 13; commands: "M 0 0 Q 15 22 30 0 M 30 0 Q 45 22 60 0 M 60 0 Q 75 22 90 0 M 90 0 Q 105 22 120 0 M 120 0 Q 135 22 150 0 M 150 0 Q 165 22 180 0 M 180 0 Q 195 22 210 0 M 210 0 Q 225 22 240 0 M 240 0 Q 255 22 270 0 M 270 0 Q 285 22 300 0 M 300 0 Q 315 22 330 0 M 330 0 Q 345 22 360 0"; fill: #111113; stroke: Theme.accent.with-alpha(0.75); stroke-width: 1.3px; }
+}
+
+export component DayCard inherits Rectangle {
+    property <[string]> lines: ["Small steps count when you take them daily.", "A finished day beats a perfect plan.", "Walk first. The mood will catch up.", "Keep the promise you made this morning."];
+    property <int> line;
+    height: box.preferred-height + 20px;
+    box := Rectangle {
+        y: 0;
+        height: self.preferred-height;
+        background: #111113;
+        border-top-left-radius: 26px;
+        border-top-right-radius: 26px;
+        VerticalLayout {
+            padding: 14px;
+            HorizontalLayout {
+                Rectangle {
+                    width: 68px;
+                    TouchArea { clicked => { AppState.nav("detail"); } }
+                    VerticalLayout {
+                    width: parent.width;
+                    alignment: center;
+                    Text { text: "DAY"; font-family: "Instrument Sans"; font-size: 11px; font-weight: 700; letter-spacing: 1.4px; color: Theme.muted; horizontal-alignment: center; }
+                    Text { text: AppState.hero-day; font-family: "Instrument Serif"; font-size: AppState.hero-day.character-count > 2 ? 46px : 82px; color: Theme.accent; horizontal-alignment: center; height: 72px; vertical-alignment: center; }
+                    Text { text: AppState.hero-of; font-family: "Instrument Sans"; font-size: 12.5px; color: Theme.muted; horizontal-alignment: center; }
+                    }
+                }
+                Rectangle { width: 1px; background: #ede7df1f; }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    padding-left: 12px;
+                    spacing: 8px;
+                    alignment: space-between;
+                    Rectangle {
+                        height: quote.preferred-height;
+                        quote := Text { width: parent.width; text: root.lines[root.line]; font-family: "Instrument Serif"; font-size: 23px; color: Theme.text; wrap: word-wrap; }
+                        TouchArea { clicked => { root.line = Math.mod(root.line + 1, root.lines.length); } }
+                    }
+                    Rectangle { height: 1px; background: #ede7df1f; }
+                    Rectangle {
+                        height: 36px;
+                        HorizontalLayout {
+                            spacing: 10px;
+                            Path { width: 36px; height: 36px; viewbox-width: 100; viewbox-height: 100; commands: "M 30 0 L 70 0 L 100 30 L 100 70 L 70 100 L 30 100 L 0 70 L 0 30 Z"; fill: Theme.track; stroke: transparent; }
+                            VerticalLayout {
+                                alignment: center;
+                                Text { text: AppState.best-head; font-family: "Instrument Sans"; font-size: 12px; font-weight: 700; color: Theme.text; overflow: elide; }
+                                Text { text: AppState.best-sub; font-family: "Instrument Sans"; font-size: 12px; color: Theme.muted; overflow: elide; }
+                            }
+                        }
+                        Icon { x: 9px; y: 9px; d: Icons.trophy; size: 18px; color: Theme.accent; }
+                        TouchArea { clicked => { AppState.tab(4); } }
+                    }
+                }
+            }
+            Rectangle { height: 16px; }
+            Rectangle { height: 1px; background: #ede7df1f; }
+            Rectangle { height: 14px; }
+            HorizontalLayout {
+                for d in AppState.week-days: VerticalLayout {
+                    horizontal-stretch: 1;
+                    preferred-width: 0px;
+                    spacing: 8px;
+                    Text { text: d.letter; font-family: "Instrument Sans"; font-size: 10.5px; font-weight: 700; color: d.today ? Theme.text : Theme.muted; horizontal-alignment: center; }
+                    HorizontalLayout { alignment: center; DayMark { ok: d.ok; today: d.today; num: d.num; } }
+                }
+            }
+        }
+    }
+    Scallop { y: box.height - 0.5px; }
+}
+
+export component TasksCard inherits Card {
+    pad: 16px;
+    gap: 0px;
+    HorizontalLayout {
+        Text { text: "Today’s tasks"; font-size: 15px; font-weight: 700; color: Theme.text; horizontal-stretch: 1; }
+        Text { text: AppState.tasks-count; font-size: 12.5px; color: Theme.muted; }
+    }
+    Rectangle { height: 10px; }
+    ProgressBar { value: AppState.today-progress; }
+    Rectangle { height: 4px; }
+    for rule[i] in AppState.rules : Rectangle {
+        height: 48px;
+        if i > 0: Rectangle { y: 0; height: 1px; background: #ede7df1f; }
+        HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout { alignment: center; Check { on: rule.done; } }
+            Rectangle {
+                horizontal-stretch: 1;
+                label := Text { x: 0; width: parent.width; height: parent.height; text: rule.name; font-size: 14px; vertical-alignment: center; overflow: elide; color: rule.done ? Theme.muted : Theme.text; }
+                if rule.done: Rectangle { x: 0; y: parent.height / 2; width: Math.min(label.preferred-width, parent.width); height: 1px; background: Theme.muted; }
+            }
+        }
+        TouchArea { clicked => { AppState.act("rule-toggle", i); } }
+    }
+    Rectangle { height: 8px; }
+    if AppState.complete-enabled: HoldBtn { text: "Hold to complete day"; icon: Icons.ok; done => { AppState.act("complete-day", 0); } }
+    if !AppState.complete-enabled: Btn { text: AppState.complete-label; active: false; }
+    if AppState.demo: LinkBtn { text: "Demo: end the day now →"; tint: Theme.muted; clicked => { AppState.act("demo-end", 0); } }
+    Rectangle { height: 8px; }
+    HorizontalLayout {
+        Chip { text: "+ Add task"; clicked => { AppState.nav("detail"); } }
+        Rectangle { horizontal-stretch: 1; }
+        LinkBtn { text: "Manage"; clicked => { AppState.nav("detail"); } }
+    }
+}
+
+export component WaterCard inherits Card {
+    gap: 10px;
+    HorizontalLayout {
+        Text { text: "Water"; font-size: 15px; font-weight: 700; color: Theme.text; horizontal-stretch: 1; }
+        Text { text: AppState.water + " of 8 glasses"; font-size: 12.5px; color: Theme.muted; }
+    }
+    HorizontalLayout {
+        spacing: 5px;
+        for i in 8: Rectangle {
+            height: 40px;
+            horizontal-stretch: 1;
+            border-radius: 10px;
+            background: i < AppState.water ? Theme.accent : Theme.track;
+            animate background { duration: 250ms; }
+            accessible-role: button;
+            accessible-label: (i + 1) + " glasses";
+            accessible-action-default => { AppState.act("water", i); }
+            TouchArea { clicked => { AppState.act("water", i); } }
+        }
+    }
+}

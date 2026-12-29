@@ -1,6 +1,7 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { AppState } from "../state.slint";
+import { Scallop } from "home_day.slint";
 import { Icon, IconBox, Body, Card, TapCard, Btn, Head, RoundBtn, Rise, Big, Eyebrow, H3, Mu } from "../components.slint";
 
 component DayCell inherits Rectangle {
@@ -10,10 +11,8 @@ component DayCell inherits Rectangle {
     in property <bool> trained;
     callback clicked();
     height: 76px;
-    border-radius: 18px;
-    background: root.today ? Theme.s3 : Theme.s1;
-    border-width: root.today ? 1.5px : 0px;
-    border-color: Theme.accent;
+    border-radius: self.width / 2;
+    background: root.today ? Theme.text : Theme.s1;
     transform-scale: ta.pressed ? 0.94 : 1.0;
     animate transform-scale { duration: 180ms; easing: cubic-bezier(0.32, 1.3, 0.45, 1); }
     accessible-role: button;
@@ -22,19 +21,25 @@ component DayCell inherits Rectangle {
     VerticalLayout {
         alignment: center;
         spacing: 7px;
-        Text { text: root.label; font-size: 10px; font-weight: 800; letter-spacing: 0.8px; color: root.today ? Theme.text : Theme.muted; horizontal-alignment: center; }
+        Text { text: root.label; font-size: 10px; font-weight: 800; letter-spacing: 0.8px; color: root.today ? Theme.ink : Theme.muted; horizontal-alignment: center; }
         Rectangle {
             height: 24px;
             Rectangle {
                 x: (parent.width - self.width) / 2;
                 width: 24px; height: 24px; border-radius: 12px;
-                background: root.trained ? Theme.accent : root.planned != "" ? Theme.accent.with-alpha(0.22) : Theme.s2;
-                if root.trained: Icon { x: 4px; y: 4px; size: 16px; weight: 3.2; d: Icons.ok; color: Theme.on-accent; }
-                if !root.trained && root.planned != "": Text { text: root.planned; font-size: 11px; font-weight: 800; color: Theme.accent-light; horizontal-alignment: center; vertical-alignment: center; }
+                background: root.trained ? Theme.ok : root.planned != "" ? Theme.track : root.today ? #18181a22 : Theme.track;
+                if root.trained: Icon { x: 4px; y: 4px; size: 16px; weight: 3.2; d: Icons.ok; color: #10201d; }
+                if !root.trained && root.planned != "": Text { text: root.planned; font-size: 11px; font-weight: 800; color: root.today ? Theme.ink : Theme.muted; horizontal-alignment: center; vertical-alignment: center; }
             }
         }
     }
     ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+component Section inherits Text {
+    font-size: 24px;
+    font-weight: 400;
+    color: Theme.text;
 }
 
 component ToolCard inherits TapCard {
@@ -43,7 +48,7 @@ component ToolCard inherits TapCard {
     pad: 14px;
     gap: 6px;
     label: root.text;
-    HorizontalLayout { alignment: center; Icon { d: root.icon; size: 22px; color: Theme.accent-light; } }
+    HorizontalLayout { alignment: center; Icon { d: root.icon; size: 22px; color: Theme.accent; } }
     Text { text: root.text; font-size: 12px; font-weight: 800; color: Theme.text; horizontal-alignment: center; }
 }
 
@@ -65,27 +70,59 @@ export component TrainScreen inherits Rectangle {
                     Big { text: AppState.train-active-name; font-size: 36px; overflow: elide; }
                     Btn { text: "Resume workout"; icon: Icons.dumbbell; clicked => { AppState.act("wk-resume", 0); } }
                 }
-                Rise { n: 1; Card {
-                    gap: 8px;
-                    hot: AppState.train-has-today;
+                Rise { n: 1; Rectangle {
+                    height: hero.preferred-height + 20px;
+                    hero := Rectangle {
+                    y: 0;
+                    height: self.preferred-height;
+                    background: #111113;
+                    border-top-left-radius: 26px;
+                    border-top-right-radius: 26px;
+                    VerticalLayout {
+                    padding: 18px;
+                    spacing: 8px;
                     Eyebrow { text: "TODAY"; }
                     if AppState.train-has-today: VerticalLayout {
                         spacing: 10px;
-                        Big { text: AppState.train-today-name; font-size: 52px; wrap: word-wrap; }
+                        Text { text: AppState.train-today-name; font-size: 52px; font-weight: 400; color: Theme.text; wrap: word-wrap; }
                         Mu { text: AppState.train-today-sub; }
                         Btn { text: AppState.train-active ? "Resume workout" : "Start workout"; icon: Icons.dumbbell; clicked => { AppState.act(AppState.train-active ? "wk-resume" : "wk-start", AppState.train-today-id); } }
                         Btn { text: "View routine"; variant: "outline"; clicked => { AppState.act("today-open", 0); } }
                     }
                     if !AppState.train-has-today: VerticalLayout {
                         spacing: 4px;
-                        Big { text: "Rest day"; font-size: 40px; }
+                        Text { text: "Rest day"; font-size: 40px; font-weight: 400; color: Theme.text; }
                         Mu { text: "Nothing planned. Tap a day below to schedule a routine."; }
+                    }
+                    }
+                    }
+                    Scallop { y: hero.height - 0.5px; }
+                } }
+                if AppState.routines.length > 0: Rise { n: 2; VerticalLayout {
+                    spacing: 8px;
+                    Section { text: "Quick start"; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        for i in [0, 1]: Rectangle {
+                            horizontal-stretch: 1;
+                            preferred-width: 0px;
+                            height: 68px;
+                            if i < AppState.routines.length: TapCard {
+                                width: parent.width;
+                                height: parent.height;
+                                pad: 14px;
+                                label: "Start " + AppState.routines[i].name;
+                                clicked => { AppState.act("wk-start", AppState.routines[i].id); }
+                                Text { text: AppState.routines[i].name; font-size: 15px; font-weight: 700; color: Theme.text; overflow: elide; }
+                                Mu { text: AppState.routines[i].count; }
+                            }
+                        }
                     }
                 } }
                 Rise { n: 2; VerticalLayout {
                     spacing: 8px;
                     HorizontalLayout {
-                        Big { text: "This week"; font-size: 24px; horizontal-stretch: 1; }
+                        Section { text: "This week"; horizontal-stretch: 1; }
                         Mu { text: AppState.train-week-note; wrap: no-wrap; vertical-alignment: center; }
                     }
                     HorizontalLayout {
@@ -108,7 +145,7 @@ export component TrainScreen inherits Rectangle {
                 } }
                 Rise { n: 4; VerticalLayout {
                     spacing: 12px;
-                    Big { text: "Routines"; font-size: 24px; }
+                    Section { text: "Routines"; }
                     for r[i] in AppState.routines : TapCard {
                         pad: 14px;
                         hot: r.today;

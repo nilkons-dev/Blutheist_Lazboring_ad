@@ -1,33 +1,31 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { AppState } from "../state.slint";
-import { Body, Card, Chip, Btn, TopBar, Divider, Rise, Big, Eyebrow, H3, Mu } from "../components.slint";
+import { Body, Card, Hero, Chip, Btn, TopBar, Divider, Rise, Big, Eyebrow, H3, Mu } from "../components.slint";
 
 export component ExerciseScreen inherits Rectangle {
     VerticalLayout {
-        TopBar { title: "Exercise"; }
+        TopBar { eyebrow: "EXERCISE"; title: AppState.ex-name; wrap: true; }
         Flickable {
             VerticalLayout {
                 width: parent.width;
                 alignment: start;
                 Body {
                     padding-bottom: 40px + AppState.inset-bottom;
-                    // full name, wrapped, so long names are never cut
-                    Big { text: AppState.ex-name; font-size: 34px; wrap: word-wrap; }
                     HorizontalLayout {
                         spacing: 8px;
                         alignment: start;
                         for t in AppState.ex-tags : Chip { text: t; on: true; }
                     }
-                    Rise { n: 1; Card {
-                        gap: 6px;
-                        hot: true;
+                    Rise { n: 1; Hero { VerticalLayout {
+                        spacing: 8px;
                         Eyebrow { text: "NEXT TARGET"; }
-                        Big { text: AppState.ex-target; font-size: 46px; wrap: word-wrap; }
+                        Big { text: AppState.ex-target; font-size: 52px; wrap: word-wrap; }
                         Mu { text: AppState.ex-target-why; }
-                    } }
+                    } } }
                     Rise { n: 2; Card {
                         gap: 8px;
+                        lined: true;
                         H3 { text: "Your numbers"; }
                         for p[i] in AppState.ex-numbers : VerticalLayout {
                             spacing: 8px;

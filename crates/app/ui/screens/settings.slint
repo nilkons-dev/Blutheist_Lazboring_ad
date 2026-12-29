@@ -1,7 +1,7 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { AppState } from "../state.slint";
-import { Icon, Body, Card, TopBar, Toggle, Divider, Rise, Eyebrow, Big, H3, Mu } from "../components.slint";
+import { Icon, Body, Head, Hero, Toggle, Rise, Eyebrow, Big, Mu } from "../components.slint";
 
 export component SettingsScreen inherits Rectangle {
     Flickable {
@@ -9,53 +9,63 @@ export component SettingsScreen inherits Rectangle {
         VerticalLayout {
             width: parent.width;
             alignment: start;
-            TopBar { eyebrow: "APP"; title: "Settings"; }
+            Head { back: true; eyebrow: "APP"; title: "Settings"; }
             Body {
                 padding-bottom: 40px + AppState.inset-bottom;
-                Rise { n: 1; Card {
-                    hot: true;
-                    gap: 14px;
-                    Eyebrow { text: "HOW YOUR DAYS WORK"; }
-                    for step[i] in [
-                        { t: "Set your daily rules", s: "Keep them short and clear" },
-                        { t: "Check them off before midnight", s: "Each full day adds to your streak" },
-                        { t: AppState.finish-title, s: AppState.finish-hint },
-                    ] : HorizontalLayout {
+                Rise { n: 1; Hero {
+                    VerticalLayout {
                         spacing: 12px;
-                        VerticalLayout {
-                            alignment: center;
-                            Rectangle {
-                                width: 34px; height: 34px; border-radius: 12px; background: Theme.s2;
-                                Big { text: i + 1; font-size: 18px; color: Theme.accent-light; horizontal-alignment: center; vertical-alignment: center; }
+                        Eyebrow { text: "HOW YOUR DAYS WORK"; }
+                        for step[i] in [
+                            { t: "Set your daily rules", s: "Keep them short and clear" },
+                            { t: "Check them off before midnight", s: "Each full day adds to your streak" },
+                            { t: AppState.finish-title, s: AppState.finish-hint },
+                        ] : HorizontalLayout {
+                            spacing: 12px;
+                            VerticalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    width: 34px; height: 34px; border-radius: 17px; background: Theme.s2;
+                                    Big { text: i + 1; font-size: 18px; horizontal-alignment: center; vertical-alignment: center; }
+                                }
                             }
-                        }
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            Text { text: step.t; font-size: 14px; font-weight: 800; color: Theme.text; wrap: word-wrap; }
-                            Mu { text: step.s; }
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                Text { text: step.t; font-size: 14px; font-weight: 700; color: Theme.text; wrap: word-wrap; }
+                                Mu { text: step.s; }
+                            }
                         }
                     }
                 } }
                 for group in AppState.settings : VerticalLayout {
                     spacing: 8px;
-                    Eyebrow { text: group.title.to-uppercase(); }
-                    Card {
-                        pad: 0px;
-                        for row[i] in group.rows : VerticalLayout {
-                            padding-left: 18px;
-                            padding-right: 18px;
-                            if i > 0: Divider { }
-                            Rectangle {
-                                height: 58px;
-                                HorizontalLayout {
-                                    spacing: 10px;
-                                    Text { text: row.title; font-size: 14.5px; font-weight: 700; color: row.action == "reset" ? Theme.danger : Theme.text; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
-                                    if row.kind == "toggle": VerticalLayout { alignment: center; Toggle { on: row.on; } }
-                                    if row.action == "accent": VerticalLayout { alignment: center; Rectangle { width: 16px; height: 16px; border-radius: 8px; background: Theme.accent; } }
-                                    if row.kind != "toggle": Mu { text: row.value; vertical-alignment: center; wrap: no-wrap; }
-                                    if row.kind != "toggle" && row.action != "version": VerticalLayout { alignment: center; Icon { d: Icons.ch; size: 16px; color: Theme.muted; } }
+                    HorizontalLayout { padding-left: 6px; Eyebrow { text: group.title.to-uppercase(); } }
+                    Rectangle {
+                        background: Theme.s1;
+                        border-radius: 24px;
+                        border-width: 1px;
+                        border-color: #ede7df14;
+                        VerticalLayout {
+                            padding: 4px;
+                            padding-left: 16px;
+                            padding-right: 16px;
+                            for row[i] in group.rows : VerticalLayout {
+                                if i > 0: Rectangle { height: 1px; background: #ede7df1f; }
+                                Rectangle {
+                                    height: 51px;
+                                    accessible-role: button;
+                                    accessible-label: row.title;
+                                    accessible-action-default => { AppState.act("set-" + row.action, 0); }
+                                    HorizontalLayout {
+                                        spacing: 12px;
+                                        Text { text: row.title; font-size: 14px; color: row.action == "reset" ? Theme.danger : Theme.text; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                                        if row.kind == "toggle": VerticalLayout { alignment: center; Toggle { on: row.on; } }
+                                        if row.action == "accent": VerticalLayout { alignment: center; Rectangle { width: 18px; height: 18px; border-radius: 9px; background: Theme.accent; border-width: 1px; border-color: Theme.muted; } }
+                                        if row.kind != "toggle": Mu { text: row.value; vertical-alignment: center; wrap: no-wrap; }
+                                        if row.kind != "toggle" && row.action != "version": VerticalLayout { alignment: center; Icon { d: Icons.ch; size: 20px; } }
+                                    }
+                                    TouchArea { clicked => { AppState.act("set-" + row.action, 0); } }
                                 }
-                                TouchArea { clicked => { AppState.act("set-" + row.action, 0); } }
                             }
                         }
                     }

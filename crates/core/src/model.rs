@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 pub const MILESTONES: [u32; 8] = [7, 30, 60, 90, 180, 365, 730, 1000];
 // (main, deep, light) per accent, from the design prototype.
 pub const ACCENTS: [&str; 5] = ["#f26b1d", "#e4570f", "#ffa23a", "#e9c9a0", "#ff8059"];
-pub const ACCENT_DEEP: [&str; 5] = ["#d9560c", "#c4480a", "#e88a1f", "#d4af80", "#eb6640"];
-pub const ACCENT_LIGHT: [&str; 5] = ["#ffa066", "#ff8a4d", "#ffc57d", "#f5dfc2", "#ffac92"];
+pub const ACCENT_DEEP: [&str; 5] = ["#d4560f", "#bf460a", "#e68a20", "#cfae84", "#e66a43"];
+pub const ACCENT_LIGHT: [&str; 5] = ["#f4a672", "#ee8d5c", "#ffc37a", "#f4dfc2", "#ffaa8f"];
 pub const ACCENT_NAMES: [&str; 5] = ["Ember", "Deep orange", "Amber", "Sand", "Coral"];
 pub const CATEGORIES: [&str; 4] = ["Health", "Work", "Study", "Personal"];
 pub const MOODS: [&str; 4] = ["Great", "Good", "Okay", "Low"];
@@ -91,8 +91,28 @@ pub struct State {
     /// Default length (days) for new challenges.
     pub dl: u32,
     pub act: Activity,
+    /// Steps of finished days as (ISO date, steps), newest last, at most 30. For the weekly chart.
+    pub step_days: Vec<(String, u32)>,
+    /// Steps of all finished days since this was first recorded (today is in `act`).
+    pub total_steps: u64,
+    /// Answers from the setup flow (0 / empty until it has been done).
+    pub age: u32,
+    /// 0 = stay fit, 1 = walk more, 2 = lose weight.
+    pub goal_type: u32,
+    /// Daily step goal rise in percent after a day it is reached (0 = off).
+    pub goal_inc: u32,
+    /// Step goal chosen in setup; the rise stops at twice this.
+    pub goal_base: u32,
     /// ISO date of the last day that was processed.
     pub last: String,
+    /// ISO date on which a day was last completed by hand (for the week strip on Home).
+    #[serde(default)]
+    pub done_on: String,
+    /// Glasses of water drunk on `water_on` (0..=8).
+    #[serde(default)]
+    pub water: u32,
+    #[serde(default)]
+    pub water_on: String,
     /// ISO date the challenge started.
     pub start: String,
     /// Training module data (routines, sessions, body log).
@@ -103,6 +123,15 @@ pub struct State {
 impl Default for State {
     fn default() -> Self {
         State {
+            done_on: String::new(),
+            water: 0,
+            water_on: String::new(),
+            step_days: Vec::new(),
+            total_steps: 0,
+            age: 0,
+            goal_type: 0,
+            goal_inc: 0,
+            goal_base: 0,
             plan: 90,
             strict: true,
             name: "Champion".into(),

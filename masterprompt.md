@@ -20,11 +20,12 @@ untouched; keep it that way. Everything else is redesigned.
 3. Where the preview is simpler than the app (extra fields, warnings, validation, diagnostics), keep the app's
    feature and style it in the new look.
 4. Do not change tracking/counting logic in `crates/core` or `platform/`.
-5. Verify after each phase: `cargo test --locked` (143 core, 4 virtual walker, 1 freeze test must pass) and
+5. Verify after each phase: `cargo test --locked` (145 core, 4 virtual walker, 1 freeze test must pass) and
    screenshots: `LAZBORING_DATA=/tmp/lz cargo run -p lazboring --example shot -- out_dir` (writes raw RGBA 390x844;
    convert with Pillow).
 6. After each phase: update HANDOFF.md, zip the project (without `target/` and `.git/`), send it.
 
-## Current state (28 Dec 2026)
-All phases are complete (see HANDOFF.md). Remaining work comes from the user's phone testing. Before sending any UI
-change also run `LAZBORING_DATA=<fresh dir> cargo run -p lazboring --example gestures` (all checks must pass).
+## Current state (29 Dec 2026)
+The user approved a newer design: `docs/ui-v3/preview.html`. It replaces ui-v2 as the visual spec. See the top of
+`HANDOFF.md` for the phase list. Also run the `gestures` example before sending UI changes.
+Phases 1-5 are done; next is Phase 6 (bottom sheets, sub-pages).
